@@ -12,12 +12,13 @@ backend
   api/routes/*_routes.py     HTTP only: parse input, call one service, return output
   api/deps.py                who is asking + their database session (UserContext)
   services/*_service.py      business rules: what happens, in what order
-  agents/ (Day 2+)           LangGraph: router, clarifier, curriculum, critic, replanner...
+  agents/                    LangGraph planner: safety gate, router, clarifier, curriculum, critic
   skills/                    pure, tested calculators: no database, no model, no network
+  integrations/              outside services other than the model (web search: Tavily, Exa)
   repositories/              all SQL
   models/                    table definitions
   db/session.py              connections; sets app.user_id for row-level security
-Postgres (Neon)              tables + RLS policies + 3 helper functions (migration 0001)
+Postgres (Neon)              tables + RLS policies + helper functions (migrations 0001, 0002)
 ```
 
 **What each layer may do**
@@ -40,13 +41,37 @@ Postgres (Neon)              tables + RLS policies + 3 helper functions (migrati
    A user sees their personal space and the team spaces they belong to — nothing else.
 4. **Roles inside a team:** `services/space_access.py` (viewers can read, not write).
 
-## Data model (Day 1)
+## Data model (Day 2)
 
 ```text
 users 1-* memberships *-1 spaces 1-* goals 1-* steps 1-* work_sessions
                                spaces 1-* events
 users 1-1 preferences          goals 1-* goal_answers        goals 1-* plan_changes
+checkpoints / checkpoint_blobs / checkpoint_writes   LangGraph chat memory, thread id '<user_id>:<uuid>'
 ```
+
+Migration 0002 adds `goals.domain` (free text), `goals.plan_shape` (effort | countdown | routine |
+itinerary), makes `goal_type` optional, adds `users.terms_accepted_at`, and creates the LangGraph
+checkpoint tables with RLS (`app_owns_thread`), so the app role only sees its own conversations.
+
+## The planner (Day 2)
+
+```text
+POST /chat (SSE) -> chat_service -> graph:
+  safety_gate -> router -> conversation                      (chat, questions about progress)
+                        -> clarifier -> ask_questions [interrupt] -> safety_recheck
+                           -> research (web search) -> curriculum -> critic (one revision)
+                           -> await_approval [interrupt]
+POST /chat/{thread}/resume  answers | approve | feedback
+```
+
+- The model picks labels (plan shape, step size, lead time, which search result is the source) and
+  writes text. Minutes, dates and the timetable come from `skills/` via `plan_service`.
+- Dates, level, sessions per week and weeks are asked by fixed questions (`skills/plan_inputs.py`),
+  never invented by the model.
+- On approve, `plan_service.approve_plan` books the goal, answers, steps and work sessions in its own
+  committed transaction, then the graph is resumed to say "Done".
+
 
 ## Time
 
