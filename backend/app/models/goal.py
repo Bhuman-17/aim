@@ -32,8 +32,8 @@ class GoalType(StrEnum):
 
 
 class GoalStatus(StrEnum):
-    DRAFT = "draft"        # still asking questions / plan not approved
-    PLANNED = "planned"    # plan approved, sessions booked
+    DRAFT = "draft"  # still asking questions / plan not approved
+    PLANNED = "planned"  # plan approved, sessions booked
     DONE = "done"
     ARCHIVED = "archived"
 
@@ -41,7 +41,9 @@ class GoalStatus(StrEnum):
 class Goal(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "goals"
 
-    space_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="CASCADE"))
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="CASCADE")
+    )
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     goal_type: Mapped[str] = mapped_column(String(16))
     title: Mapped[str] = mapped_column(String(300))

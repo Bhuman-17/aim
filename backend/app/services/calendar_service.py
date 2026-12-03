@@ -49,15 +49,24 @@ def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[Cale
         for block in _event_blocks(ctx, event, start, end):
             items.append(
                 CalendarItemOut(
-                    item_type="event", id=event.id, title=event.title,
-                    starts_at=block.start, ends_at=block.end, kind=event.kind,
+                    item_type="event",
+                    id=event.id,
+                    title=event.title,
+                    starts_at=block.start,
+                    ends_at=block.end,
+                    kind=event.kind,
                 )
             )
     for session, step_title in work_session_repository.list_sessions_with_titles(ctx.db, start, end):
         items.append(
             CalendarItemOut(
-                item_type="work_session", id=session.id, title=step_title,
-                starts_at=session.starts_at, ends_at=session.ends_at, kind="flexible", status=session.status,
+                item_type="work_session",
+                id=session.id,
+                title=step_title,
+                starts_at=session.starts_at,
+                ends_at=session.ends_at,
+                kind="flexible",
+                status=session.status,
             )
         )
     return sorted(items, key=lambda item: item.starts_at)
@@ -96,14 +105,21 @@ def free_slots(ctx: UserContext, start: datetime, end: datetime, min_minutes: in
     return [FreeSlotOut(starts_at=s.start, ends_at=s.end, minutes=s.minutes) for s in slots]
 
 
-def add_event(ctx: UserContext, data: EventCreate, source: EventSource = EventSource.MANUAL) -> EventCreatedOut:
+def add_event(
+    ctx: UserContext, data: EventCreate, source: EventSource = EventSource.MANUAL
+) -> EventCreatedOut:
     space_id = resolve_writable_space(ctx, data.space_id)
     event = event_repository.add_event(
         ctx.db,
         Event(
-            space_id=space_id, owner_id=ctx.user_id, title=data.title.strip(),
-            starts_at=data.starts_at, ends_at=data.ends_at,
-            kind=data.kind, recurrence=data.recurrence, source=source,
+            space_id=space_id,
+            owner_id=ctx.user_id,
+            title=data.title.strip(),
+            starts_at=data.starts_at,
+            ends_at=data.ends_at,
+            kind=data.kind,
+            recurrence=data.recurrence,
+            source=source,
         ),
     )
     return EventCreatedOut(event=EventOut.model_validate(event), clashes=_clashes_for(ctx, event))
@@ -137,7 +153,8 @@ def _clashes_for(ctx: UserContext, event: Event) -> list[ClashOut]:
     event_block = TimeBlock(event.starts_at.astimezone(ctx.tz), event.ends_at.astimezone(ctx.tz))
     sessions = [
         PlannedSession(
-            session_id=str(s.id), step_id=str(s.step_id),
+            session_id=str(s.id),
+            step_id=str(s.step_id),
             block=TimeBlock(s.starts_at.astimezone(ctx.tz), s.ends_at.astimezone(ctx.tz)),
             is_flexible=not s.is_pinned,
         )
@@ -145,9 +162,12 @@ def _clashes_for(ctx: UserContext, event: Event) -> list[ClashOut]:
     ]
     return [
         ClashOut(
-            session_id=c.session.session_id, step_id=c.session.step_id,
-            starts_at=c.session.block.start, ends_at=c.session.block.end,
-            action=c.action, minutes_done=c.minutes_done,
+            session_id=c.session.session_id,
+            step_id=c.session.step_id,
+            starts_at=c.session.block.start,
+            ends_at=c.session.block.end,
+            action=c.action,
+            minutes_done=c.minutes_done,
         )
         for c in find_conflicts(event_block, sessions, now=ctx.now())
     ]

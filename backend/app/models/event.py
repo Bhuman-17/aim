@@ -25,7 +25,7 @@ from app.db.base import Base, CreatedAtMixin, IdMixin
 
 
 class EventKind(StrEnum):
-    FIXED = "fixed"        # never moved by Pilot
+    FIXED = "fixed"  # never moved by Pilot
     FLEXIBLE = "flexible"  # Pilot may propose moving it
 
 
@@ -39,7 +39,9 @@ class Event(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "events"
     __table_args__ = (CheckConstraint("ends_at > starts_at", name="ck_events_end_after_start"),)
 
-    space_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="CASCADE"))
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="CASCADE")
+    )
     owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     title: Mapped[str] = mapped_column(String(300))
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

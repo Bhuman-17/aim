@@ -28,7 +28,9 @@ def add_event(data: EventCreate, ctx: UserContext = Depends(get_user_context)) -
 
 
 @router.patch("/{event_id}", response_model=EventCreatedOut)
-def update_event(event_id: uuid.UUID, changes: EventUpdate, ctx: UserContext = Depends(get_user_context)) -> EventCreatedOut:
+def update_event(
+    event_id: uuid.UUID, changes: EventUpdate, ctx: UserContext = Depends(get_user_context)
+) -> EventCreatedOut:
     return calendar_service.update_event(ctx, event_id, changes)
 
 

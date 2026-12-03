@@ -34,7 +34,9 @@ def get_personal_space(db: Session, user_id: uuid.UUID) -> Space | None:
 
 
 def get_role(db: Session, space_id: uuid.UUID, user_id: uuid.UUID) -> str | None:
-    return db.scalar(select(Membership.role).where(Membership.space_id == space_id, Membership.user_id == user_id))
+    return db.scalar(
+        select(Membership.role).where(Membership.space_id == space_id, Membership.user_id == user_id)
+    )
 
 
 def get_preferences(db: Session, user_id: uuid.UUID) -> Preference | None:

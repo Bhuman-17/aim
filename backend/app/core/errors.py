@@ -54,7 +54,9 @@ class UnauthorizedError(PilotError):
 def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(PilotError)
     async def handle_pilot_error(_: Request, error: PilotError) -> JSONResponse:
-        return JSONResponse(status_code=error.status_code, content={"code": error.code, "message": error.message})
+        return JSONResponse(
+            status_code=error.status_code, content={"code": error.code, "message": error.message}
+        )
 
     @app.exception_handler(Exception)
     async def handle_unexpected(_: Request, error: Exception) -> JSONResponse:

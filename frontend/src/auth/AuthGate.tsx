@@ -13,7 +13,7 @@ function Auth0Session({ children }: { children: ReactNode }) {
   const { isLoading, isAuthenticated, loginWithRedirect, getAccessTokenSilently, error } = useAuth0();
 
   useEffect(() => {
-    setTokenGetter(() => getAccessTokenSilently());
+    setTokenGetter(async () => (await getAccessTokenSilently()) ?? null);
   }, [getAccessTokenSilently]);
 
   if (isLoading) return <p className="p-8 text-slate-500">Signing you in…</p>;

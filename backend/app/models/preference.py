@@ -24,7 +24,7 @@ from app.db.base import Base
 
 
 class ApprovalMode(StrEnum):
-    ASK = "ask"    # show a preview and wait for "Yes" before moving sessions
+    ASK = "ask"  # show a preview and wait for "Yes" before moving sessions
     AUTO = "auto"  # move clashing sessions straight away and tell the user
 
 

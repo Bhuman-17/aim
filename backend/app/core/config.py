@@ -32,10 +32,10 @@ ROOT_ENV_FILE = PROJECT_ROOT / ".env"
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=ROOT_ENV_FILE,       # a missing file is fine (e.g. on Render, values come from the dashboard)
+        env_file=ROOT_ENV_FILE,  # a missing file is fine (e.g. on Render, values come from the dashboard)
         env_file_encoding="utf-8",
-        env_ignore_empty=True,        # "NAME=" with no value -> use the default
-        extra="ignore",               # VITE_*, E2E_* and FinDoc leftovers are ignored here
+        env_ignore_empty=True,  # "NAME=" with no value -> use the default
+        extra="ignore",  # VITE_*, E2E_* and FinDoc leftovers are ignored here
     )
 
     # ===== App =====
@@ -128,7 +128,9 @@ class Settings(BaseSettings):
 
     @property
     def web_search_ready(self) -> bool:
-        return (self.tavily_enabled and bool(self.tavily_api_key)) or (self.exa_enabled and bool(self.exa_api_key))
+        return (self.tavily_enabled and bool(self.tavily_api_key)) or (
+            self.exa_enabled and bool(self.exa_api_key)
+        )
 
 
 @lru_cache

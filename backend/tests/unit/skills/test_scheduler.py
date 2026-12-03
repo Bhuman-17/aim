@@ -2,6 +2,7 @@
 
 import random
 from datetime import datetime, timedelta
+from itertools import pairwise
 
 from app.skills.scheduler import (
     FocusLevel,
@@ -22,14 +23,18 @@ def evening(day_offset: int, start_hour: int = 19, end_hour: int = 23) -> TimeBl
 
 def test_sessions_follow_focus_length():
     steps = [StepToSchedule("s1", "Embeddings", 180)]
-    result = schedule_steps(steps, [evening(0), evening(1)], rules_for_focus(FocusLevel.HIGH), MONDAY + timedelta(days=7))
+    result = schedule_steps(
+        steps, [evening(0), evening(1)], rules_for_focus(FocusLevel.HIGH), MONDAY + timedelta(days=7)
+    )
     assert result.fits
     assert [s.block.minutes for s in result.sessions] == [90, 90]
 
 
 def test_steps_keep_prerequisite_order():
     steps = [StepToSchedule("a", "First", 120), StepToSchedule("b", "Second", 60)]
-    result = schedule_steps(steps, [evening(0), evening(1)], SchedulingRules(session_minutes=60), MONDAY + timedelta(days=7))
+    result = schedule_steps(
+        steps, [evening(0), evening(1)], SchedulingRules(session_minutes=60), MONDAY + timedelta(days=7)
+    )
     last_a = max(s.block.end for s in result.sessions if s.step_id == "a")
     first_b = min(s.block.start for s in result.sessions if s.step_id == "b")
     assert last_a <= first_b
@@ -38,7 +43,12 @@ def test_steps_keep_prerequisite_order():
 def test_nothing_booked_after_deadline_and_leftover_reported():
     deadline = MONDAY + timedelta(days=1)  # only Monday evening is usable: 4 h
     steps = [StepToSchedule("a", "Big step", 600)]
-    result = schedule_steps(steps, [evening(0), evening(1)], SchedulingRules(session_minutes=60, max_sessions_per_day=10), deadline)
+    result = schedule_steps(
+        steps,
+        [evening(0), evening(1)],
+        SchedulingRules(session_minutes=60, max_sessions_per_day=10),
+        deadline,
+    )
     assert all(s.block.end <= deadline for s in result.sessions)
     assert not result.fits
     assert result.leftover_minutes == 600 - sum(s.block.minutes for s in result.sessions)
@@ -57,7 +67,9 @@ def test_daily_session_cap():
 def test_short_gaps_get_shorter_sessions():
     gap = TimeBlock(MONDAY.replace(hour=19), MONDAY.replace(hour=19, minute=40))
     steps = [StepToSchedule("a", "Step", 60)]
-    result = schedule_steps(steps, [gap], SchedulingRules(session_minutes=60, min_session_minutes=30), MONDAY + timedelta(days=1))
+    result = schedule_steps(
+        steps, [gap], SchedulingRules(session_minutes=60, min_session_minutes=30), MONDAY + timedelta(days=1)
+    )
     assert [s.block.minutes for s in result.sessions] == [30]
     assert result.unscheduled_minutes == {"a": 30}
 
@@ -72,7 +84,10 @@ def test_property_no_overlaps_and_inside_free_slots():
             length = rng.randint(30, 240)
             start = (MONDAY + timedelta(days=day)).replace(hour=start_hour)
             slots.append(TimeBlock(start, start + timedelta(minutes=length)))
-        steps = [StepToSchedule(f"s{i}", f"Step {i}", rng.choice([15, 45, 60, 120, 300])) for i in range(rng.randint(1, 6))]
+        steps = [
+            StepToSchedule(f"s{i}", f"Step {i}", rng.choice([15, 45, 60, 120, 300]))
+            for i in range(rng.randint(1, 6))
+        ]
         rules = SchedulingRules(
             session_minutes=rng.choice([30, 60, 90]),
             min_session_minutes=30,
@@ -82,7 +97,7 @@ def test_property_no_overlaps_and_inside_free_slots():
         result = schedule_steps(steps, slots, rules, MONDAY + timedelta(days=11))
 
         blocks = sorted(s.block for s in result.sessions)
-        for first, second in zip(blocks, blocks[1:]):
+        for first, second in pairwise(blocks):
             assert not first.overlaps(second)
         for block in blocks:
             assert any(slot.contains(block) for slot in slots)

@@ -11,8 +11,8 @@ which maths" in one readable place, the same idea as FinDoc's governed.py.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from app.skills.conflict_checker import find_conflicts
 from app.skills.effort_estimator import estimate_step_minutes

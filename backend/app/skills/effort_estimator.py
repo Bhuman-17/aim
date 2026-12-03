@@ -17,9 +17,9 @@ from enum import StrEnum
 
 
 class StepSize(StrEnum):
-    SMALL = "small"    # e.g. "Set up an OpenAI API key"
+    SMALL = "small"  # e.g. "Set up an OpenAI API key"
     MEDIUM = "medium"  # e.g. "Learn embeddings and try them"
-    LARGE = "large"    # e.g. "Build the retrieval pipeline"
+    LARGE = "large"  # e.g. "Build the retrieval pipeline"
 
 
 class SkillLevel(StrEnum):

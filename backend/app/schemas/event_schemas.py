@@ -24,7 +24,9 @@ class EventCreate(BaseModel):
     starts_at: AwareDatetime
     ends_at: AwareDatetime
     kind: EventKind = EventKind.FIXED
-    recurrence: str | None = Field(default=None, max_length=300, examples=["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"])
+    recurrence: str | None = Field(
+        default=None, max_length=300, examples=["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"]
+    )
     space_id: uuid.UUID | None = None  # None = the user's personal space
 
     @model_validator(mode="after")
