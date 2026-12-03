@@ -4,11 +4,14 @@
 export type GoalType = "study" | "project" | "work" | "trip" | "personal";
 export type Priority = "low" | "medium" | "high";
 export type Importance = "flexible" | "normal" | "critical";
+export type PlanShape = "effort" | "countdown" | "routine" | "itinerary";
 
 export interface Goal {
   id: string;
   space_id: string;
-  goal_type: GoalType;
+  goal_type: GoalType | null;
+  domain: string | null;
+  plan_shape: PlanShape;
   title: string;
   deadline: string;
   priority: Priority;
@@ -46,6 +49,7 @@ export interface Me {
   display_name: string | null;
   email: string | null;
   timezone: string;
+  terms_accepted_at: string | null; // null = show the consent screen first
   spaces: Space[];
   preferences: Preferences;
 }
@@ -93,3 +97,71 @@ export interface FreeSlot {
   ends_at: string;
   minutes: number;
 }
+
+// ----- Chat (Day 2): backend/app/schemas/chat_schemas.py and services/chat_service.py -----
+
+export interface QuestionOption {
+  label: string;
+  value: string;
+}
+
+export interface Question {
+  id: string;
+  text: string;
+  kind: "choice" | "date";
+  options: QuestionOption[];
+  allow_free_text: boolean;
+}
+
+export interface SourceRef {
+  kind: "url" | "document";
+  url?: string;
+  title?: string;
+  page?: number;
+}
+
+export interface PreviewStep {
+  position: number;
+  title: string;
+  description: string;
+  est_minutes: number;
+  optional: boolean;
+  source_ref: SourceRef | null;
+  latest_by: string | null;
+}
+
+export interface PreviewSession {
+  step_position: number;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface PlanPreview {
+  title: string;
+  domain: string;
+  plan_shape: PlanShape;
+  summary: string;
+  steps: PreviewStep[];
+  sessions: PreviewSession[];
+  fits: boolean;
+  needed_minutes: number;
+  available_minutes: number;
+  leftover_minutes: number;
+  options: ("more_time" | "later_date" | "drop_optional")[];
+  ends_on: string;
+  care_area: "health" | "money" | "legal" | null;
+  care_note: string | null;
+  disclaimer: string;
+  flags: string[];
+}
+
+export type ChatEvent =
+  | { event: "status"; data: { step: string } }
+  | { event: "message"; data: { text: string } }
+  | { event: "questions"; data: { questions: Question[]; round: number } }
+  | { event: "plan"; data: PlanPreview }
+  | { event: "done"; data: { thread_id: string; goal_id: string | null } }
+  | { event: "error"; data: { message: string } };
+
+export type ResumeBody = { answers: Record<string, string> } | { approve: true } | { feedback: string };

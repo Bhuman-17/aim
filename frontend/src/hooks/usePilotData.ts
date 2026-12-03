@@ -7,6 +7,14 @@ import type { EventCreate, GoalCreate, Preferences } from "../types/api";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: meApi.get });
 
+export function useAcceptTerms() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: meApi.acceptTerms,
+    onSuccess: (me) => client.setQueryData(["me"], me),
+  });
+}
+
 export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: goalsApi.list });
 
 export function useCreateGoal() {

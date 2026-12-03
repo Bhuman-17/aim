@@ -1,5 +1,7 @@
-// App.tsx — Page routing. Every page sits inside the layout and its own ErrorBoundary.
+// App.tsx — Page routing. Every page sits inside the layout and its own ErrorBoundary,
+// behind the consent screen (ConsentGate) until the user has accepted it.
 import { Navigate, Route, Routes } from "react-router-dom";
+import { ConsentGate } from "./components/common/ConsentGate";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { AppLayout } from "./components/layout/AppLayout";
 import { CalendarPage } from "./pages/CalendarPage";
@@ -18,13 +20,15 @@ const pages = [
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route index element={<Navigate to="/calendar" replace />} />
-        {pages.map(({ path, element }) => (
-          <Route key={path} path={path} element={<ErrorBoundary>{element}</ErrorBoundary>} />
-        ))}
-      </Route>
-    </Routes>
+    <ConsentGate>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route index element={<Navigate to="/chat" replace />} />
+          {pages.map(({ path, element }) => (
+            <Route key={path} path={path} element={<ErrorBoundary>{element}</ErrorBoundary>} />
+          ))}
+        </Route>
+      </Routes>
+    </ConsentGate>
   );
 }

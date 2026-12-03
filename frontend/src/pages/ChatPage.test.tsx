@@ -1,0 +1,119 @@
+// ChatPage.test.tsx — The chat flow with a mocked stream: questions → answers → plan → approve.
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { chatApi } from "../api/chatApi";
+import { CARE_NOTES, PLAN_PREVIEW_LINE } from "../content/disclaimers";
+import { renderWithProviders } from "../test/renderWithProviders";
+import type { ChatEvent, PlanPreview } from "../types/api";
+import { ChatPage } from "./ChatPage";
+
+const PLAN: PlanPreview = {
+  title: "Crack GATE 2027",
+  domain: "exam prep",
+  plan_shape: "effort",
+  summary: "Syllabus first, then practice.",
+  steps: [
+    {
+      position: 1,
+      title: "Read the syllabus",
+      description: "Know what's in.",
+      est_minutes: 90,
+      optional: false,
+      source_ref: { kind: "url", url: "https://example.org/syllabus", title: "Official syllabus" },
+      latest_by: null,
+    },
+    { position: 2, title: "Past papers", description: "Practise.", est_minutes: 540, optional: true, source_ref: null, latest_by: null },
+  ],
+  sessions: [{ step_position: 1, title: "Read the syllabus", starts_at: "2026-12-04T13:30:00Z", ends_at: "2026-12-04T15:00:00Z" }],
+  fits: false,
+  needed_minutes: 630,
+  available_minutes: 300,
+  leftover_minutes: 330,
+  options: ["more_time", "later_date", "drop_optional"],
+  ends_on: "2027-01-31T18:30:00Z",
+  care_area: "health",
+  care_note: CARE_NOTES.health,
+  disclaimer: PLAN_PREVIEW_LINE,
+  flags: ["Step 2 has no source."],
+};
+
+const emit = (events: ChatEvent[]) => async (...args: unknown[]) => {
+  const onEvent = args.find((a) => typeof a === "function") as (e: ChatEvent) => void;
+  events.forEach(onEvent);
+};
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+});
+
+test("questions, then a plan with the disclaimer above Add to my calendar, then booking", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "status", data: { step: "Checking your request" } },
+      {
+        event: "questions",
+        data: {
+          round: 1,
+          questions: [
+            {
+              id: "level",
+              text: "How much experience do you have?",
+              kind: "choice",
+              allow_free_text: true,
+              options: [
+                { label: "New to this", value: "beginner" },
+                { label: "Confident", value: "advanced" },
+              ],
+            },
+          ],
+        },
+      },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: null } },
+    ]),
+  );
+  const resume = vi.spyOn(chatApi, "resume").mockImplementationOnce(
+    emit([
+      { event: "plan", data: PLAN },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: null } },
+    ]),
+  );
+
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Crack GATE" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("How much experience do you have?")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Answer 1 more" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "New to this" }));
+  fireEvent.click(screen.getByRole("button", { name: "Build my plan" }));
+  expect(resume).toHaveBeenCalledWith("u1:t1", { answers: { level: "beginner" } }, expect.any(Function));
+
+  const cards = await screen.findAllByRole("article", { name: "Plan preview" });
+  const card = within(cards[0]);
+  expect(card.getByText(/Doesn't fit/)).toBeInTheDocument();
+  expect(card.getByText("Drop the optional steps")).toBeInTheDocument();
+  expect(card.getByRole("link", { name: /Source: Official syllabus/ })).toHaveAttribute("href", "https://example.org/syllabus");
+  expect(card.getByText(CARE_NOTES.health)).toBeInTheDocument();
+  const line = card.getByText(PLAN_PREVIEW_LINE);
+  const add = card.getByRole("button", { name: "Add to my calendar" });
+  expect(line.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  resume.mockImplementationOnce(
+    emit([
+      { event: "message", data: { text: "Done! Your plan is in your calendar." } },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: "g1" } },
+    ]),
+  );
+  fireEvent.click(add);
+  expect(resume).toHaveBeenLastCalledWith("u1:t1", { approve: true }, expect.any(Function));
+  await waitFor(() => expect(screen.getByText(/See it in your calendar/)).toBeInTheDocument());
+  expect(screen.queryByRole("article", { name: "Plan preview" })).not.toBeInTheDocument();
+});
+
+test("an error from the server is shown, not hidden", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation(emit([{ event: "error", data: { message: "Please read and accept how AIm works first." } }]));
+  renderWithProviders(<ChatPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Crack GATE by February" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Please read and accept");
+});

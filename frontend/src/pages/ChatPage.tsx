@@ -1,12 +1,131 @@
-// ChatPage.tsx — Day 2: chat with AIm. Tap-option questions from the Clarifier, then a plan
-// preview card with Approve. Streams from POST /api/v1/chat (Server-Sent Events).
+// ChatPage.tsx — Chat with AIm: tell it a goal, answer tap-option questions, approve the plan.
+// Called by: App.tsx.  Calls: hooks/useChat.ts, components/chat/*.  Tested in: ChatPage.test.tsx.
+// Phones: one column. Laptops (≥1024 px): the plan preview sits beside the conversation.
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
+import { QuestionCard } from "../components/chat/QuestionCard";
+import { useChat } from "../hooks/useChat";
+
+const EXAMPLES = ["Crack GATE by February", "Plan my sister's wedding on 14 Feb", "Run 5 km in 8 weeks"];
+
 export function ChatPage() {
+  const chat = useChat();
+  const [draft, setDraft] = useState("");
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+  }, [chat.lines.length, chat.questions, chat.plan, chat.status]);
+
+  const submit = () => {
+    chat.send(draft);
+    setDraft("");
+  };
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <h1 className="text-2xl font-semibold">Chat</h1>
-      <p className="mt-2 text-slate-500">
-        Coming on Day 2: tell AIm a goal, answer a few questions, approve your timetable.
-      </p>
+    <div className={`mx-auto grid gap-6 ${chat.plan ? "max-w-[1200px] lg:grid-cols-2" : "max-w-2xl"}`}>
+      <section aria-label="Conversation" className="flex min-w-0 flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold">Chat</h1>
+          {chat.lines.length > 0 && (
+            <button className="min-h-11 px-2 text-sm text-muted underline" onClick={chat.startOver}>
+              New conversation
+            </button>
+          )}
+        </div>
+
+        {chat.lines.length === 0 && (
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <p className="font-display text-xl font-semibold">
+              What's your <span className="text-accent">AI</span>m?
+            </p>
+            <p className="mt-1 text-sm text-muted">Tell me any goal. I'll ask a few questions and fit a plan into your week.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {EXAMPLES.map((example) => (
+                <button
+                  key={example}
+                  className="min-h-11 rounded-full border border-border px-4 text-sm hover:border-accent"
+                  onClick={() => chat.send(example)}
+                  disabled={chat.busy}
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <ul className="flex flex-col gap-3" aria-live="polite">
+          {chat.lines.map((line) => (
+            <li
+              key={line.id}
+              className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${
+                line.role === "user" ? "self-end bg-accent text-white" : "self-start border border-border bg-surface"
+              }`}
+            >
+              {line.text}
+            </li>
+          ))}
+        </ul>
+
+        {chat.status && (
+          <p role="status" className="text-sm text-muted">
+            {chat.status}…
+          </p>
+        )}
+        {chat.error && (
+          <p role="alert" className="rounded-lg bg-care px-3 py-2 text-sm text-care-ink">
+            {chat.error}
+          </p>
+        )}
+        {chat.booked && (
+          <p className="rounded-lg bg-success-soft px-3 py-2 text-sm text-success-ink">
+            Booked. <Link to="/calendar" className="underline">See it in your calendar</Link>
+          </p>
+        )}
+        {chat.questions && <QuestionCard questions={chat.questions} disabled={chat.busy} onSubmit={chat.answer} />}
+        {chat.plan && (
+          <div className="lg:hidden">
+            <PlanPreviewCard plan={chat.plan} disabled={chat.busy} onApprove={chat.approve} onChange={chat.change} />
+          </div>
+        )}
+        <div ref={endRef} />
+
+        <form
+          className="sticky bottom-20 flex gap-2 rounded-2xl border border-border bg-surface p-2 lg:bottom-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <label htmlFor="chat-input" className="sr-only">
+            Message AIm
+          </label>
+          <input
+            id="chat-input"
+            value={draft}
+            maxLength={2000}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Tell me a goal…"
+            className="min-h-11 min-w-0 flex-1 rounded-xl px-3 outline-none"
+          />
+          <button
+            disabled={chat.busy || !draft.trim()}
+            className="min-h-11 rounded-xl bg-accent px-5 font-medium text-white disabled:opacity-50"
+          >
+            Send
+          </button>
+        </form>
+      </section>
+
+      {chat.plan && (
+        <aside className="hidden lg:block">
+          <div className="sticky top-8">
+            <PlanPreviewCard plan={chat.plan} disabled={chat.busy} onApprove={chat.approve} onChange={chat.change} />
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

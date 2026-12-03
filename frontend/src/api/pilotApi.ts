@@ -6,6 +6,7 @@ import { apiRequest } from "./apiClient";
 
 export const meApi = {
   get: () => apiRequest<Me>("/me"),
+  acceptTerms: () => apiRequest<Me>("/me/accept-terms", { method: "POST" }),
   updatePreferences: (changes: Partial<Preferences>) =>
     apiRequest<Preferences>("/me/preferences", { method: "PUT", body: JSON.stringify(changes) }),
 };

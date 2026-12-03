@@ -1,0 +1,62 @@
+// chatApi.ts — Talks to the planning chat: POST /chat and POST /chat/{thread_id}/resume.
+// Called by: hooks/useChat.ts.  Calls: fetch with apiClient's auth headers.
+// The backend answers with Server-Sent Events over a POST (so not EventSource): we read the
+// body as a stream and split it into events. Tested in: chatApi.test.ts (parseSseBlocks).
+
+import type { ChatEvent, ResumeBody } from "../types/api";
+import { API_URL, authHeaders } from "./apiClient";
+
+/** Split buffered SSE text into complete events; returns the events and the unfinished rest. */
+export function parseSseBlocks(buffer: string): { events: ChatEvent[]; rest: string } {
+  const normalised = buffer.replace(/\r\n/g, "\n");
+  const blocks = normalised.split("\n\n");
+  const rest = blocks.pop() ?? "";
+  const events: ChatEvent[] = [];
+  for (const block of blocks) {
+    let name = "message";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) name = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).trim());
+    }
+    if (data.length === 0) continue;
+    try {
+      events.push({ event: name, data: JSON.parse(data.join("\n")) } as ChatEvent);
+    } catch {
+      events.push({ event: "error", data: { message: "The reply could not be read." } });
+    }
+  }
+  return { events, rest };
+}
+
+async function stream(path: string, body: unknown, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: await authHeaders(),
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    const detail = await response.json().catch(() => ({}));
+    onEvent({ event: "error", data: { message: detail.message ?? "AIm couldn't answer. Please try again." } });
+    return;
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const parsed = parseSseBlocks(buffer);
+    buffer = parsed.rest;
+    parsed.events.forEach(onEvent);
+  }
+  parseSseBlocks(`${buffer}\n\n`).events.forEach(onEvent);
+}
+
+export const chatApi = {
+  send: (message: string, threadId: string | null, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
+    stream("/chat", { message, thread_id: threadId }, onEvent, signal),
+  resume: (threadId: string, body: ResumeBody, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
+    stream(`/chat/${encodeURIComponent(threadId)}/resume`, body, onEvent, signal),
+};
