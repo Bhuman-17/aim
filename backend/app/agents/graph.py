@@ -1,0 +1,108 @@
+"""
+graph.py — The planning conversation as a LangGraph state machine.
+
+Called by: services/chat_service.py (compiles it with the Postgres checkpointer per request)
+Calls:     every *_agent.py in this folder
+Tested in: tests/unit/agents/test_graph.py (fake LLM + in-memory checkpointer)
+
+    START -> safety_gate --refuse/support/clarify--> END (the gate wrote the reply)
+                 | allow
+               router --chat, edit_plan, ...--> conversation -> END
+                 | new_goal
+               clarifier --questions--> ask_questions (pause) -> safety_recheck --+
+                 | ready                                                          |
+               research -> curriculum --missing fixed answer--> ask_questions     |
+                              |                                                   |
+                            critic --unsafe--> END                                |
+                              |  \--needs one revision--> curriculum              |
+                            await_approval (pause) --approved--> END              |
+                              \--"change something"--> safety_recheck ------------+
+                                  (recheck routes back by phase: clarify -> clarifier,
+                                   missing -> critic, revise -> curriculum)
+
+Every user message, every set of answers and every "change something" passes the Safety Gate.
+Pauses use LangGraph interrupt() in nodes that do nothing else, so resuming never repeats a
+model call.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+
+from app.agents import (
+    clarifier_agent,
+    conversation_agent,
+    critic_agent,
+    curriculum_agent,
+    router_agent,
+    safety_gate_agent,
+)
+from app.agents.state import PilotState
+
+
+def _after_gate(state: PilotState) -> str:
+    return "router" if safety_gate_agent.is_allowed(state) else END
+
+
+def _after_router(state: PilotState) -> str:
+    return "clarifier" if state.get("intent") == "new_goal" else "conversation"
+
+
+def _after_clarifier(state: PilotState) -> str:
+    return "ask_questions" if state.get("pending_questions") else "research"
+
+
+def _after_recheck(state: PilotState) -> str:
+    if not safety_gate_agent.is_allowed(state):
+        return END
+    return {"missing": "critic", "revise": "curriculum"}.get(state.get("phase", ""), "clarifier")
+
+
+def _after_curriculum(state: PilotState) -> str:
+    return "ask_questions" if state.get("pending_questions") else "critic"
+
+
+def _after_critic(state: PilotState) -> str:
+    phase = state.get("phase")
+    if phase == "revise":
+        return "curriculum"
+    if phase == "approval":
+        return "await_approval"
+    return END  # unsafe: the critic wrote the refusal
+
+
+def _after_approval(state: PilotState) -> str:
+    return END if state.get("phase") == "done" else "safety_recheck"
+
+
+def build_graph(
+    checkpointer: BaseCheckpointSaver[Any] | None = None,
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    graph = StateGraph(PilotState)
+    graph.add_node("safety_gate", safety_gate_agent.judge)
+    graph.add_node("safety_recheck", safety_gate_agent.judge)
+    graph.add_node("router", router_agent.route)
+    graph.add_node("conversation", conversation_agent.reply)
+    graph.add_node("clarifier", clarifier_agent.clarify)
+    graph.add_node("ask_questions", clarifier_agent.ask_questions)
+    graph.add_node("research", curriculum_agent.research)
+    graph.add_node("curriculum", curriculum_agent.build_steps)
+    graph.add_node("critic", critic_agent.review)
+    graph.add_node("await_approval", critic_agent.await_approval)
+
+    graph.add_edge(START, "safety_gate")
+    graph.add_conditional_edges("safety_gate", _after_gate, ["router", END])
+    graph.add_conditional_edges("router", _after_router, ["clarifier", "conversation"])
+    graph.add_edge("conversation", END)
+    graph.add_conditional_edges("clarifier", _after_clarifier, ["ask_questions", "research"])
+    graph.add_edge("ask_questions", "safety_recheck")
+    graph.add_conditional_edges("safety_recheck", _after_recheck, ["clarifier", "critic", "curriculum", END])
+    graph.add_edge("research", "curriculum")
+    graph.add_conditional_edges("curriculum", _after_curriculum, ["ask_questions", "critic"])
+    graph.add_conditional_edges("critic", _after_critic, ["curriculum", "await_approval", END])
+    graph.add_conditional_edges("await_approval", _after_approval, ["safety_recheck", END])
+    return graph.compile(checkpointer=checkpointer)
