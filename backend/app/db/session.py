@@ -21,16 +21,32 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
+from typing import Any
 
-from sqlalchemy import Engine, create_engine, text
+import psycopg
+from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+from app.db.connect_retry import connect_with_retry
 
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().db_url, pool_size=5, max_overflow=5, pool_pre_ping=True)
+    engine = create_engine(get_settings().db_url, pool_size=5, max_overflow=5, pool_pre_ping=True)
+    add_connect_retry(engine)
+    return engine
+
+
+def add_connect_retry(engine: Engine) -> None:
+    """Retry a failed *connect* (Neon waking up, a one-off DNS failure); see db/connect_retry.py."""
+
+    @event.listens_for(engine, "do_connect")
+    def _connect(dialect: Any, conn_rec: Any, cargs: Any, cparams: Any) -> Any:
+        return connect_with_retry(
+            lambda: dialect.loaded_dbapi.connect(*cargs, **cparams),
+            retry_on=(psycopg.OperationalError,),
+        )
 
 
 @lru_cache

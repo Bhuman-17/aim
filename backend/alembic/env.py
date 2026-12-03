@@ -12,10 +12,11 @@ from logging.config import fileConfig
 
 from sqlalchemy import create_engine, pool
 
+import app.models  # noqa: F401  (registers every table on Base.metadata)
 from alembic import context
 from app.core.config import get_settings
 from app.db.base import Base
-import app.models  # noqa: F401  (registers every table on Base.metadata)
+from app.db.session import add_connect_retry
 
 config = context.config
 if config.config_file_name is not None:
@@ -32,6 +33,7 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     engine = create_engine(get_settings().db_migration_url, poolclass=pool.NullPool)
+    add_connect_retry(engine)  # Neon may need a moment to wake up
     with engine.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():
