@@ -9,5 +9,6 @@ Check:
 3. Step sizes are sensible (a "small" step is about an hour of work).
 4. The order makes sense and nothing essential for the goal is missing.
 
-Set approved=true when the plan is good enough to show. Otherwise list the issues and write short
-revision_instructions for the planner.
+Set approved=true when the plan is good enough to show (it does not need to be perfect).
+Otherwise list at most 5 issues, each ONE short sentence, and write short revision_instructions
+(at most 3 sentences) for the planner.

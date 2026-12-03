@@ -77,3 +77,9 @@ def test_routine_numbers_are_bounded():
 def test_itinerary_is_scheduled_as_a_countdown_until_day_6():
     assert scheduling_shape(Shape.ITINERARY) == Shape.COUNTDOWN
     assert scheduling_shape(Shape.ROUTINE) == Shape.ROUTINE
+
+
+def test_a_deadline_answers_a_countdown_date_too():
+    assert required_questions(Shape.COUNTDOWN, TODAY, {"deadline"}) == []
+    inputs = parse_plan_inputs(Shape.COUNTDOWN, {"deadline": "2027-02-14"}, TODAY)
+    assert inputs.fixed_date == date(2027, 2, 14)

@@ -216,19 +216,27 @@ def test_critic_gets_one_revision_then_flags_what_is_left():
     say(graph, config, "Crack GATE")
     plan = interrupt_of(resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "advanced"}}))
     assert llm.count("CurriculumOutput") == 2  # one revision, not more
-    assert plan["flags"] == ["Step 1 has no source.", "Step 2 has no source.", "Step 2 is too big"]
+    assert plan["flags"] == ["Step 1 has no source.", "Step 2 has no source."]
 
 
-def test_shape_change_asks_the_missing_fixed_question():
+def test_shape_change_to_countdown_reuses_the_deadline():
     countdown = STEPS.model_copy(update={"plan_shape": "countdown"})
     graph, config, _ = run(planner_script(CurriculumOutput=[countdown]))
     say(graph, config, "Plan my sister's wedding")
+    plan = interrupt_of(resume(graph, config, {"answers": {"deadline": "2027-02-14", "level": "beginner"}}))
+    assert plan["type"] == "plan" and plan["draft"]["plan_shape"] == "countdown"
+
+
+def test_shape_change_to_routine_asks_only_the_missing_fixed_questions():
+    routine = STEPS.model_copy(update={"plan_shape": "routine"})
+    graph, config, _ = run(planner_script(CurriculumOutput=[routine]))
+    say(graph, config, "Get fit")
     missing = interrupt_of(
         resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}})
     )
-    assert [q["id"] for q in missing["questions"]] == ["fixed_date"]
-    plan = interrupt_of(resume(graph, config, {"answers": {"fixed_date": "2027-02-14"}}))
-    assert plan["type"] == "plan" and plan["draft"]["plan_shape"] == "countdown"
+    assert [q["id"] for q in missing["questions"]] == ["sessions_per_week", "weeks"]
+    plan = interrupt_of(resume(graph, config, {"answers": {"sessions_per_week": "3", "weeks": "8"}}))
+    assert plan["type"] == "plan" and plan["draft"]["plan_shape"] == "routine"
 
 
 def test_change_something_revises_the_plan():

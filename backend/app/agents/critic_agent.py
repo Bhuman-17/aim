@@ -9,8 +9,8 @@ Checks, in order:
   1. Code: every step has a source (no model needed for that).
   2. Model: the same safety rules as the Safety Gate, sensible sizes and order.
 An unsafe plan is never shown: the user gets the refusal text instead.
-Other problems get ONE revision by the Curriculum agent; anything left after that is shown to the
-user as a flag on the plan card ("Step 3 has no source").
+Other problems get ONE revision by the Curriculum agent. The plan card then flags only steps that
+still have no source ("Step 3 has no source."); the Critic's other notes are not shown to the user.
 
 await_approval() pauses the graph with the plan (LangGraph interrupt). chat_service adds the
 timetable preview from plan_service and, when the user approves, books the plan BEFORE resuming,
@@ -65,8 +65,8 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         note = "\n".join([*out.issues, *no_source, out.revision_instructions]).strip()
         return {"revisions": revisions + 1, "revision_note": note, "phase": "revise"}
 
-    flags = no_source + ([] if out.approved else out.issues)
-    return {"critic_flags": flags, "phase": "approval"}
+    # The user sees only the missing-source flags; the Critic's other notes were used for the revision.
+    return {"critic_flags": no_source, "phase": "approval"}
 
 
 def await_approval(state: PilotState) -> dict[str, Any]:

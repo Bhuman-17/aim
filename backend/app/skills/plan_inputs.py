@@ -104,6 +104,19 @@ REQUIRED_BY_SHAPE: dict[Shape, tuple[str, ...]] = {
 }
 
 
+# A deadline and a countdown's fixed date are the same answer ("the date"); if the plan shape changes
+# between effort and countdown, the user is not asked for it twice.
+DATE_ALIASES = {"deadline": "fixed_date", "fixed_date": "deadline"}
+
+
+def with_date_aliases(answers: dict[str, str]) -> dict[str, str]:
+    filled = dict(answers)
+    for qid, other in DATE_ALIASES.items():
+        if not filled.get(qid, "").strip() and filled.get(other, "").strip():
+            filled[qid] = filled[other]
+    return filled
+
+
 def scheduling_shape(shape: Shape) -> Shape:
     """The shape AIm can actually schedule today (itinerary arrives on Day 6)."""
     return Shape.COUNTDOWN if shape == Shape.ITINERARY else shape
@@ -137,12 +150,14 @@ def fixed_question(question_id: str, shape: Shape, today: date) -> Question:
 
 def required_questions(shape: Shape, today: date, answered: set[str] | None = None) -> list[Question]:
     """The fixed questions this shape still needs (skipping those already answered)."""
-    answered = answered or set()
+    answered = set(answered or set())
+    answered |= {DATE_ALIASES[q] for q in answered if q in DATE_ALIASES}
     return [fixed_question(qid, shape, today) for qid in REQUIRED_BY_SHAPE[shape] if qid not in answered]
 
 
 def parse_plan_inputs(shape: Shape, answers: dict[str, str], today: date) -> PlanInputs:
     """Check the answers fit the shape and turn them into typed values. Raises on missing/invalid."""
+    answers = with_date_aliases(answers)
     missing = [qid for qid in REQUIRED_BY_SHAPE[shape] if not answers.get(qid, "").strip()]
     if missing:
         raise MissingAnswersError(missing)
