@@ -1,0 +1,36 @@
+# Local development: Postgres 16 with pgvector, exactly like Neon.
+#   docker compose up -d db
+#   cd backend && uv run alembic upgrade head
+# The init script creates the `pilot_app` role with a local-only password.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: pilot_owner
+      POSTGRES_PASSWORD: pilot_owner
+      POSTGRES_DB: pilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pilot_owner -d pilot"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: ./.env
+    environment:
+      DB_URL: postgresql+psycopg://pilot_app:pilot_app@db:5432/pilot
+      DB_MIGRATION_URL: postgresql+psycopg://pilot_owner:pilot_owner@db:5432/pilot
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["full"]
+
+volumes:
+  pgdata:

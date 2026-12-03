@@ -1,0 +1,169 @@
+"""
+scheduler.py — Places a goal's steps into free time, in order, before the deadline.
+
+Called by: services/plan_service.py (to build the timetable preview the user approves)
+Calls:     skills/time_block.py
+Tested in: tests/unit/skills/test_scheduler.py
+
+Rules it guarantees (each one has a test):
+  1. Sessions never overlap each other or any busy time (they only use the free slots given).
+  2. Steps are done in order: step 2 never starts before step 1's last session ends.
+  3. Nothing is booked after the deadline.
+  4. Session length follows the user's focus level (fixes the old bug where every session was 30 min).
+  5. At most `max_sessions_per_day` sessions per day for one goal, so a goal can't eat a whole day.
+  6. If the plan doesn't fit, it says exactly how many minutes are left over instead of failing silently.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from enum import StrEnum
+
+from app.skills.time_block import TimeBlock
+
+
+class FocusLevel(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+SESSION_MINUTES_BY_FOCUS = {FocusLevel.LOW: 30, FocusLevel.MEDIUM: 60, FocusLevel.HIGH: 90}
+SHORTEST_SESSION_MINUTES = 15
+
+
+@dataclass(frozen=True)
+class StepToSchedule:
+    """One step of a goal. Steps are passed to the scheduler already in prerequisite order."""
+
+    step_id: str
+    title: str
+    minutes: int
+
+
+@dataclass(frozen=True)
+class SchedulingRules:
+    session_minutes: int = 60
+    min_session_minutes: int = 30
+    max_sessions_per_day: int = 2
+    break_minutes: int = 10
+
+
+@dataclass(frozen=True)
+class ScheduledSession:
+    step_id: str
+    title: str
+    block: TimeBlock
+
+
+@dataclass
+class ScheduleResult:
+    sessions: list[ScheduledSession] = field(default_factory=list)
+    unscheduled_minutes: dict[str, int] = field(default_factory=dict)
+    needed_minutes: int = 0
+    available_minutes: int = 0
+
+    @property
+    def leftover_minutes(self) -> int:
+        return sum(self.unscheduled_minutes.values())
+
+    @property
+    def fits(self) -> bool:
+        return self.leftover_minutes == 0
+
+
+def rules_for_focus(focus: FocusLevel, max_sessions_per_day: int = 2) -> SchedulingRules:
+    """Build scheduling rules from the user's focus level."""
+    session = SESSION_MINUTES_BY_FOCUS[focus]
+    return SchedulingRules(
+        session_minutes=session,
+        min_session_minutes=min(30, session),
+        max_sessions_per_day=max_sessions_per_day,
+    )
+
+
+def schedule_steps(
+    steps: list[StepToSchedule],
+    free_slots: list[TimeBlock],
+    rules: SchedulingRules,
+    deadline: datetime,
+) -> ScheduleResult:
+    """Greedy, in-order placement: each session goes into the earliest slot that can hold it."""
+    slots = sorted(slot for slot in free_slots if slot.start < deadline)
+    result = ScheduleResult(
+        needed_minutes=sum(step.minutes for step in steps),
+        available_minutes=sum(_clip_to_deadline(slot, deadline).minutes for slot in slots),
+    )
+    sessions_per_day: dict[date, int] = {}
+    earliest_start = slots[0].start if slots else deadline
+    blocked = False  # once a step can't be finished, later steps can't start (order rule)
+
+    for step in steps:
+        if blocked:
+            result.unscheduled_minutes[step.step_id] = step.minutes
+            continue
+
+        remaining = step.minutes
+        while remaining > 0:
+            placed = _place_one_session(slots, sessions_per_day, earliest_start, deadline, rules, remaining)
+            if placed is None:
+                result.unscheduled_minutes[step.step_id] = remaining
+                blocked = True
+                break
+            result.sessions.append(ScheduledSession(step.step_id, step.title, placed))
+            remaining -= placed.minutes
+            earliest_start = placed.end
+
+    return result
+
+
+def _place_one_session(
+    slots: list[TimeBlock],
+    sessions_per_day: dict[date, int],
+    earliest_start: datetime,
+    deadline: datetime,
+    rules: SchedulingRules,
+    remaining: int,
+) -> TimeBlock | None:
+    """Try the normal session length first, then the minimum length, so fragmented days still get used."""
+    for wanted in _lengths_to_try(remaining, rules):
+        for index, slot in enumerate(slots):
+            start = max(slot.start, earliest_start)
+            end = start + timedelta(minutes=wanted)
+            if end > slot.end or end > deadline:
+                continue
+            if sessions_per_day.get(start.date(), 0) >= rules.max_sessions_per_day:
+                continue
+            booked = TimeBlock(start, end)
+            _consume(slots, index, booked, rules.break_minutes)
+            sessions_per_day[start.date()] = sessions_per_day.get(start.date(), 0) + 1
+            return booked
+    return None
+
+
+def _lengths_to_try(remaining: int, rules: SchedulingRules) -> list[int]:
+    first = min(rules.session_minutes, remaining)
+    if remaining < rules.min_session_minutes:
+        return [max(remaining, SHORTEST_SESSION_MINUTES)]
+    lengths = [first]
+    if rules.min_session_minutes < first:
+        lengths.append(rules.min_session_minutes)
+    return lengths
+
+
+def _consume(slots: list[TimeBlock], index: int, booked: TimeBlock, break_minutes: int) -> None:
+    """Remove the booked time (plus a short break after it) from the free slot it came from."""
+    slot = slots.pop(index)
+    pieces: list[TimeBlock] = []
+    if booked.start > slot.start:
+        pieces.append(TimeBlock(slot.start, booked.start))
+    after_break = booked.end + timedelta(minutes=break_minutes)
+    if after_break < slot.end:
+        pieces.append(TimeBlock(after_break, slot.end))
+    for offset, piece in enumerate(pieces):
+        slots.insert(index + offset, piece)
+
+
+def _clip_to_deadline(slot: TimeBlock, deadline: datetime) -> TimeBlock:
+    return slot if slot.end <= deadline else TimeBlock(slot.start, deadline)

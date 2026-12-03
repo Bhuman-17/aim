@@ -1,0 +1,153 @@
+"""
+calendar_service.py — Business logic for the calendar: events, busy time, free time, clashes.
+
+Called by: api/routes/event_routes.py, api/routes/calendar_routes.py,
+           agents/replanner_agent.py (Day 3), services/plan_service.py (Day 2)
+Calls:     repositories/event_repository.py, repositories/work_session_repository.py,
+           repositories/user_repository.py, skills/recurrence.py, skills/slot_finder.py,
+           skills/conflict_checker.py
+Tested in: tests/unit/services/test_calendar_service.py
+
+This file decides WHAT happens; the skills do the time maths; the repositories do the SQL.
+Day 1: adding an event reports which sessions it clashes with. Day 3: the re-planner moves them.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from app.core.errors import NotFoundError, ValidationFailedError
+from app.core.user_context import UserContext
+from app.models.event import Event, EventSource
+from app.repositories import event_repository, user_repository, work_session_repository
+from app.schemas.event_schemas import (
+    CalendarItemOut,
+    ClashOut,
+    EventCreate,
+    EventCreatedOut,
+    EventOut,
+    EventUpdate,
+    FreeSlotOut,
+)
+from app.services.space_access import resolve_writable_space
+from app.skills.conflict_checker import PlannedSession, find_conflicts
+from app.skills.recurrence import expand_occurrences
+from app.skills.slot_finder import DayWindow, find_free_slots
+from app.skills.time_block import TimeBlock
+
+
+def _event_blocks(ctx: UserContext, event: Event, start: datetime, end: datetime) -> list[TimeBlock]:
+    """All occurrences of one event in the range, in the user's time zone (so weekdays are right)."""
+    first = TimeBlock(event.starts_at.astimezone(ctx.tz), event.ends_at.astimezone(ctx.tz))
+    return expand_occurrences(first, event.recurrence, start.astimezone(ctx.tz), end.astimezone(ctx.tz))
+
+
+def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[CalendarItemOut]:
+    items: list[CalendarItemOut] = []
+    for event in event_repository.list_events_touching(ctx.db, start, end):
+        for block in _event_blocks(ctx, event, start, end):
+            items.append(
+                CalendarItemOut(
+                    item_type="event", id=event.id, title=event.title,
+                    starts_at=block.start, ends_at=block.end, kind=event.kind,
+                )
+            )
+    for session, step_title in work_session_repository.list_sessions_with_titles(ctx.db, start, end):
+        items.append(
+            CalendarItemOut(
+                item_type="work_session", id=session.id, title=step_title,
+                starts_at=session.starts_at, ends_at=session.ends_at, kind="flexible", status=session.status,
+            )
+        )
+    return sorted(items, key=lambda item: item.starts_at)
+
+
+def busy_blocks(ctx: UserContext, start: datetime, end: datetime) -> list[TimeBlock]:
+    """Everything that occupies time: event occurrences plus planned work sessions."""
+    blocks: list[TimeBlock] = []
+    for event in event_repository.list_events_touching(ctx.db, start, end):
+        blocks.extend(_event_blocks(ctx, event, start, end))
+    for session in work_session_repository.list_planned_sessions(ctx.db, start, end):
+        blocks.append(TimeBlock(session.starts_at.astimezone(ctx.tz), session.ends_at.astimezone(ctx.tz)))
+    return blocks
+
+
+def day_window_for_user(ctx: UserContext) -> DayWindow:
+    preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
+    if preferences is None:
+        return DayWindow()
+    return DayWindow(
+        day_start=preferences.day_start,
+        day_end=preferences.day_end,
+        weekdays=frozenset(preferences.work_weekdays),
+    )
+
+
+def free_slots(ctx: UserContext, start: datetime, end: datetime, min_minutes: int = 30) -> list[FreeSlotOut]:
+    slots = find_free_slots(
+        busy=busy_blocks(ctx, start, end),
+        window_start=start.astimezone(ctx.tz),
+        window_end=end.astimezone(ctx.tz),
+        day_window=day_window_for_user(ctx),
+        now=ctx.now(),
+        min_minutes=min_minutes,
+    )
+    return [FreeSlotOut(starts_at=s.start, ends_at=s.end, minutes=s.minutes) for s in slots]
+
+
+def add_event(ctx: UserContext, data: EventCreate, source: EventSource = EventSource.MANUAL) -> EventCreatedOut:
+    space_id = resolve_writable_space(ctx, data.space_id)
+    event = event_repository.add_event(
+        ctx.db,
+        Event(
+            space_id=space_id, owner_id=ctx.user_id, title=data.title.strip(),
+            starts_at=data.starts_at, ends_at=data.ends_at,
+            kind=data.kind, recurrence=data.recurrence, source=source,
+        ),
+    )
+    return EventCreatedOut(event=EventOut.model_validate(event), clashes=_clashes_for(ctx, event))
+
+
+def update_event(ctx: UserContext, event_id: uuid.UUID, changes: EventUpdate) -> EventCreatedOut:
+    event = event_repository.get_event(ctx.db, event_id)
+    if event is None:
+        raise NotFoundError("Event")
+    resolve_writable_space(ctx, event.space_id)
+    for field, value in changes.model_dump(exclude_unset=True).items():
+        setattr(event, field, value)
+    if event.ends_at <= event.starts_at:
+        raise ValidationFailedError("The event must end after it starts.")
+    ctx.db.flush()
+    return EventCreatedOut(event=EventOut.model_validate(event), clashes=_clashes_for(ctx, event))
+
+
+def delete_event(ctx: UserContext, event_id: uuid.UUID) -> None:
+    event = event_repository.get_event(ctx.db, event_id)
+    if event is None:
+        raise NotFoundError("Event")
+    resolve_writable_space(ctx, event.space_id)
+    event_repository.delete_event(ctx.db, event)
+
+
+def _clashes_for(ctx: UserContext, event: Event) -> list[ClashOut]:
+    """Which planned sessions this (one-off) event overlaps. Recurring routines are checked on Day 3."""
+    if event.recurrence:
+        return []
+    event_block = TimeBlock(event.starts_at.astimezone(ctx.tz), event.ends_at.astimezone(ctx.tz))
+    sessions = [
+        PlannedSession(
+            session_id=str(s.id), step_id=str(s.step_id),
+            block=TimeBlock(s.starts_at.astimezone(ctx.tz), s.ends_at.astimezone(ctx.tz)),
+            is_flexible=not s.is_pinned,
+        )
+        for s in work_session_repository.list_planned_sessions(ctx.db, event.starts_at, event.ends_at)
+    ]
+    return [
+        ClashOut(
+            session_id=c.session.session_id, step_id=c.session.step_id,
+            starts_at=c.session.block.start, ends_at=c.session.block.end,
+            action=c.action, minutes_done=c.minutes_done,
+        )
+        for c in find_conflicts(event_block, sessions, now=ctx.now())
+    ]

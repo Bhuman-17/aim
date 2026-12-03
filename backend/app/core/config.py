@@ -1,0 +1,136 @@
+"""
+config.py — Reads every environment variable into one typed Settings object.
+
+Called by: almost everything (via `get_settings()`)
+Calls:     pydantic-settings, which reads the ONE master `.env` at the project root
+Tested in: tests/unit/core/test_env_parsing.py (list parsing)
+
+Rules:
+  * No other file calls os.getenv(). Need a setting? Add it here with a type and a default,
+    and add its NAME (never its value) to the root `.env.example`.
+  * There is one `.env` for the whole project (backend + frontend). The backend reads every
+    name without the VITE_ prefix; Vite reads only VITE_* names (see frontend/vite.config.ts).
+  * Empty values in `.env` count as "not set", so the default below is used.
+  * Lists (ALGORITHMS, ADMIN_ROLES) may be written as JSON (["a","b"]) or comma-separated (a,b).
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import AliasChoices, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.core.env_parsing import parse_list
+
+# backend/app/core/config.py -> parents[3] is the project root, where the master .env lives.
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+ROOT_ENV_FILE = PROJECT_ROOT / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ROOT_ENV_FILE,       # a missing file is fine (e.g. on Render, values come from the dashboard)
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,        # "NAME=" with no value -> use the default
+        extra="ignore",               # VITE_*, E2E_* and FinDoc leftovers are ignored here
+    )
+
+    # ===== App =====
+    app_env: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+    frontend_url: str = "http://localhost:5173"
+    bootstrap_demo_data: bool = False
+
+    # ===== Sign-in =====
+    auth_mode: Literal["local", "auth0"] = "local"
+    local_user_name: str = "Local Developer"
+    local_user_email: str = "dev@aim.local"
+    local_user_role: str = "admin"
+    auth0_domain: str = ""
+    api_audience: str = ""
+    algorithms_raw: str = Field(default="RS256", validation_alias=AliasChoices("ALGORITHMS", "algorithms"))
+    auth0_role_namespace: str = ""
+    admin_roles_raw: str = Field(default="admin", validation_alias=AliasChoices("ADMIN_ROLES", "admin_roles"))
+
+    # ===== Database (app connects as a NON-owner role so row-level security always applies) =====
+    db_url: str = "postgresql+psycopg://pilot_app:pilot_app@localhost:5432/pilot"
+    db_migration_url: str = "postgresql+psycopg://pilot_owner:pilot_owner@localhost:5432/pilot"
+    embed_dim: int = 1536
+
+    # ===== AI models (SMART: Safety review, Clarifier, Curriculum, Critic · FAST: Router, chat) =====
+    llm_provider: Literal["openai"] = "openai"
+    openai_api_key: str = ""
+    llm_model_smart: str = "gpt-5-mini"
+    llm_model_fast: str = "gpt-5-mini"
+    embedding_model: str = "text-embedding-3-small"
+    chat_reasoning_effort: str = "low"
+    chat_agent_planner_effort: str = "medium"
+    provider_requests_per_minute: int = 60
+
+    # ===== Web search (Tavily first, Exa as fallback; through MCP when enabled) =====
+    mcp_enabled: bool = True
+    tavily_enabled: bool = True
+    tavily_api_key: str = ""
+    tavily_mcp_url: str = "https://mcp.tavily.com/mcp/"
+    exa_enabled: bool = True
+    exa_api_key: str = ""
+    exa_mcp_url: str = "https://mcp.exa.ai/mcp"
+    open_web_searches_per_minute: int = 10
+
+    # ===== RAG =====
+    retrieval_candidate_k: int = 24
+    retrieval_answer_top_k: int = 6
+    retrieval_llm_rerank: bool = False
+    retrieval_max_context_chars: int = 12000
+
+    # ===== Tracing and errors =====
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    sentry_dsn: str = ""
+
+    # ===== Email =====
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    application_email: str = ""
+    support_email: str = ""
+
+    # ===== Storage and cache (used from hosting onwards) =====
+    r2_bucket_name: str = ""
+    r2_endpoint_url: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    redis_enabled: bool = False
+    redis_url: str = ""
+    redis_key_prefix: str = "aim:"
+
+    default_timezone: str = "Asia/Kolkata"
+
+    # ALGORITHMS / ADMIN_ROLES are read as raw text (see the aliases above) and parsed here,
+    # so both JSON (["RS256"]) and comma-separated (RS256) values from FinDoc's .env work.
+    @property
+    def algorithms(self) -> list[str]:
+        return parse_list(self.algorithms_raw) or ["RS256"]
+
+    @property
+    def admin_roles(self) -> list[str]:
+        return parse_list(self.admin_roles_raw)
+
+    @property
+    def local_auth_allowed(self) -> bool:
+        """The fake local login works only on a developer machine, never in production."""
+        return self.auth_mode == "local" and self.app_env != "production"
+
+    @property
+    def web_search_ready(self) -> bool:
+        return (self.tavily_enabled and bool(self.tavily_api_key)) or (self.exa_enabled and bool(self.exa_api_key))
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,48 @@
+"""
+user_repository.py — All SQL about users, spaces, memberships and preferences.
+
+Called by: services/me_service.py, services/goal_service.py, services/calendar_service.py
+Calls:     SQLAlchemy, models/
+Tested in: tests/integration/test_repositories.py
+
+Note there is no "WHERE user_id = ..." on most queries: row-level security already limits
+every query to what the current user may see. Filters here are for meaning, not security.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.preference import Preference
+from app.models.space import Membership, Space, SpaceKind
+from app.models.user import User
+
+
+def get_user(db: Session, user_id: uuid.UUID) -> User | None:
+    return db.get(User, user_id)
+
+
+def list_spaces(db: Session) -> list[Space]:
+    return list(db.scalars(select(Space).order_by(Space.kind.desc(), Space.name)))
+
+
+def get_personal_space(db: Session, user_id: uuid.UUID) -> Space | None:
+    return db.scalar(select(Space).where(Space.kind == SpaceKind.PERSONAL, Space.owner_id == user_id))
+
+
+def get_role(db: Session, space_id: uuid.UUID, user_id: uuid.UUID) -> str | None:
+    return db.scalar(select(Membership.role).where(Membership.space_id == space_id, Membership.user_id == user_id))
+
+
+def get_preferences(db: Session, user_id: uuid.UUID) -> Preference | None:
+    return db.get(Preference, user_id)
+
+
+def update_preferences(db: Session, preference: Preference, changes: dict[str, object]) -> Preference:
+    for field, value in changes.items():
+        setattr(preference, field, value)
+    db.flush()
+    return preference

@@ -1,0 +1,62 @@
+"""
+me_schemas.py — The signed-in user, their spaces and their preferences.
+
+Called by: api/routes/me_routes.py
+Calls:     pydantic
+Tested in: tests/unit/schemas/test_me_schemas.py
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import time
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.models.preference import ApprovalMode
+from app.skills.scheduler import FocusLevel
+
+
+class SpaceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    kind: str
+    name: str
+
+
+class PreferencesOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    day_start: time
+    day_end: time
+    work_weekdays: list[int]
+    focus_level: str
+    max_sessions_per_day: int
+    approval_mode: str
+
+
+class PreferencesUpdate(BaseModel):
+    day_start: time | None = None
+    day_end: time | None = None
+    work_weekdays: list[int] | None = Field(default=None, description="0 = Monday ... 6 = Sunday")
+    focus_level: FocusLevel | None = None
+    max_sessions_per_day: int | None = Field(default=None, ge=1, le=8)
+    approval_mode: ApprovalMode | None = None
+
+    @model_validator(mode="after")
+    def valid_values(self) -> PreferencesUpdate:
+        if self.work_weekdays is not None and any(d not in range(7) for d in self.work_weekdays):
+            raise ValueError("Weekdays must be numbers from 0 (Monday) to 6 (Sunday).")
+        if self.day_start and self.day_end and self.day_end <= self.day_start:
+            raise ValueError("The working day must end after it starts.")
+        return self
+
+
+class MeOut(BaseModel):
+    id: uuid.UUID
+    display_name: str | None
+    email: str | None
+    timezone: str
+    spaces: list[SpaceOut]
+    preferences: PreferencesOut

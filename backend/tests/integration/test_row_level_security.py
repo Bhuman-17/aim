@@ -1,0 +1,72 @@
+"""
+Row-level security tests: one user must never see or change another user's data.
+
+Needs a real Postgres with migration 0001 applied. Set TEST_DB_OWNER_URL, e.g.
+    TEST_DB_OWNER_URL=postgresql://pilot_owner@localhost:5432/pilot_test
+The test switches to the `pilot_app` role inside each transaction, exactly like the app.
+Skipped automatically when TEST_DB_OWNER_URL is not set (so the default test run needs no database).
+"""
+
+import os
+import uuid
+
+import pytest
+
+psycopg = pytest.importorskip("psycopg")
+DB_URL = os.environ.get("TEST_DB_OWNER_URL")
+pytestmark = pytest.mark.skipif(not DB_URL, reason="TEST_DB_OWNER_URL not set")
+
+
+def as_user(cur, user_id):
+    cur.execute("SET LOCAL ROLE pilot_app")
+    if user_id is not None:
+        cur.execute("SELECT set_config('app.user_id', %s, true)", (str(user_id),))
+
+
+@pytest.fixture()
+def two_users():
+    suffix = uuid.uuid4().hex[:8]
+    with psycopg.connect(DB_URL, autocommit=False) as conn, conn.cursor() as cur:
+        as_user(cur, None)
+        cur.execute("SELECT app_get_or_create_user(%s, NULL, 'Alice')", (f"test|alice-{suffix}",))
+        alice = cur.fetchone()[0]
+        cur.execute("SELECT app_get_or_create_user(%s, NULL, 'Bob')", (f"test|bob-{suffix}",))
+        bob = cur.fetchone()[0]
+        conn.commit()
+    return alice, bob
+
+
+def test_no_user_set_sees_nothing(two_users):
+    with psycopg.connect(DB_URL) as conn, conn.cursor() as cur:
+        as_user(cur, None)
+        cur.execute("SELECT count(*) FROM users")
+        assert cur.fetchone()[0] == 0
+
+
+def test_users_cannot_see_or_change_each_others_goals(two_users):
+    alice, bob = two_users
+    with psycopg.connect(DB_URL) as conn:
+        with conn.cursor() as cur:
+            as_user(cur, alice)
+            cur.execute("SELECT id FROM spaces WHERE kind = 'personal'")
+            alice_space = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO goals (space_id, created_by, goal_type, title, deadline) "
+                "VALUES (%s, %s, 'project', 'Agentic RAG', now() + interval '30 days')",
+                (alice_space, alice),
+            )
+        conn.commit()
+
+        with conn.cursor() as cur:
+            as_user(cur, bob)
+            cur.execute("SELECT count(*) FROM goals WHERE space_id = %s", (alice_space,))
+            assert cur.fetchone()[0] == 0
+            cur.execute("UPDATE goals SET title = 'changed by bob' WHERE space_id = %s", (alice_space,))
+            assert cur.rowcount == 0
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                cur.execute(
+                    "INSERT INTO goals (space_id, created_by, goal_type, title, deadline) "
+                    "VALUES (%s, %s, 'project', 'Hijack', now())",
+                    (alice_space, bob),
+                )
+        conn.rollback()

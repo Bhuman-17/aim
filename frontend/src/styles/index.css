@@ -1,0 +1,12 @@
+/* index.css — Tailwind plus a few app-wide basics. Components style themselves with Tailwind classes. */
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  min-height: 100dvh; /* dvh, not vh: the FinDoc phone-scrolling lesson */
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}

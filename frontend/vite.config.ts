@@ -1,0 +1,14 @@
+// vite.config.ts — Dev server, build and test settings for the frontend.
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  envDir: "..", // the one .env in the project root; Vite exposes only VITE_* values to the browser
+  server: { port: 5173 },
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./src/test/setup.ts"],
+  },
+});
