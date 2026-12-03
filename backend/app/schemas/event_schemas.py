@@ -87,6 +87,8 @@ class CalendarItemOut(BaseModel):
     ends_at: datetime
     kind: str
     status: str | None = None
+    recurring: bool = False  # an occurrence of a repeating event: edit the series, not this one
+    is_pinned: bool = False  # a work session the user placed by hand: the re-planner leaves it
 
 
 class FreeSlotOut(BaseModel):

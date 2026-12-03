@@ -82,6 +82,59 @@ export interface Clash {
   minutes_done: number;
 }
 
+// ----- Re-planning (Day 3): backend/app/schemas/replan_schemas.py -----
+
+export interface TimeRange {
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface PlanChangeItem {
+  session_id: string;
+  title: string;
+  action: "move" | "shorten" | "keep" | "rebook";
+  before: TimeRange;
+  kept: TimeRange | null;
+  new: TimeRange[];
+  minutes_done: number;
+  unplaced_minutes: number;
+}
+
+export interface PlanChange {
+  id: string;
+  status: "proposed" | "applied" | "rejected" | "undone";
+  reason: string;
+  items: PlanChangeItem[];
+  fits: boolean;
+  leftover_minutes: number;
+}
+
+export interface EventCreated {
+  event: CalendarEvent;
+  clashes: Clash[];
+  plan_change: PlanChange | null;
+}
+
+export interface WorkSession {
+  id: string;
+  step_id: string;
+  starts_at: string;
+  ends_at: string;
+  status: "planned" | "done" | "partial" | "missed";
+  actual_minutes: number | null;
+  is_pinned: boolean;
+}
+
+export interface SessionUpdated {
+  session: WorkSession;
+  plan_change: PlanChange | null;
+}
+
+export interface SessionMark {
+  status: "done" | "partial" | "missed";
+  actual_minutes?: number | null;
+}
+
 export interface CalendarItem {
   item_type: "event" | "work_session";
   id: string;
@@ -90,6 +143,8 @@ export interface CalendarItem {
   ends_at: string;
   kind: string;
   status: string | null;
+  recurring: boolean;
+  is_pinned: boolean;
 }
 
 export interface FreeSlot {

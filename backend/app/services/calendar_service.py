@@ -57,6 +57,7 @@ def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[Cale
                     starts_at=block.start,
                     ends_at=block.end,
                     kind=event.kind,
+                    recurring=bool(event.recurrence),
                 )
             )
     for session, step_title in work_session_repository.list_sessions_with_titles(ctx.db, start, end):
@@ -69,6 +70,7 @@ def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[Cale
                 ends_at=session.ends_at,
                 kind="flexible",
                 status=session.status,
+                is_pinned=session.is_pinned,
             )
         )
     return sorted(items, key=lambda item: item.starts_at)

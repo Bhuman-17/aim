@@ -77,3 +77,14 @@ POST /chat/{thread}/resume  answers | approve | feedback
 
 Every datetime crossing the API carries a time zone. Services convert to the user's time zone
 (`UserContext.tz`) before calling skills, so "weekday" and "working hours" mean the user's local day.
+
+## Re-planning (Day 3)
+
+```text
+POST /events (clash) or POST /sessions/{id}/mark (missed / partial)
+  -> replan_service -> skills/replanner.py -> plan_changes row (before / after)
+  -> approval_mode ask: "proposed" -> POST /plan-changes/{id}/approve | reject
+     approval_mode auto: applied at once
+  -> POST /plan-changes/{id}/undo puts `before` back
+PATCH /sessions/{id}   a drag by the user: the session is pinned there (the replanner never moves it)
+```

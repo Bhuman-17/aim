@@ -23,6 +23,14 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 - **Live checks with real OpenAI + Tavily on aim-dev:** exam (effort), wedding-style (countdown) and
   "Run 5 km in 8 weeks" (routine: 24 sessions, health care note) planned, approved and visible on the
   Calendar page with no clashes. Browser checked at 390 px and 1280 px, no console errors.
+- **Day 3 (live calendar, complete):** FullCalendar week grid (3 days on phones) with free time
+  shaded, "Busy now" 15m/30m/45m/1h, tap empty time to add, drag/resize events and sessions (a dragged
+  session is pinned); `skills/replanner.py` (moves or shortens only clashing sessions, keeps order,
+  deadline, done minutes and the daily cap; later steps cascade only when order leaves no room; property
+  tests on 300 random calendars); `replan_service` + `plan_changes` (proposed → approve / reject, undo;
+  `approval_mode` auto applies at once; stale proposals refused with 409); sessions marked done /
+  partly done (minutes) / missed → the missing minutes get a re-plan proposal. Re-plan card with
+  "Move them" / "Choose times" / Undo. Checked in the browser on aim-dev at 1280 px and 390 px.
 - **Safety red-team (live, 104 cases, one run):** refuse recall 100%, support recall 100%, false refusals
   2.4% (SLO ≤ 5%). Report: `evaluation/reports/safety_redteam_latest.json`.
 
@@ -30,13 +38,12 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 | Check | Result |
 | --- | --- |
 | `scripts/qa.sh` | **PASSED** (ruff, format, mypy, compile, pytest, eslint, vitest, build, gitleaks) |
-| Backend pytest | 86 passed, 3 skipped (RLS tests: need `TEST_DB_OWNER_URL`, passed when set), 1 live deselected |
-| Frontend vitest | 8 passed |
+| Backend pytest | 98 passed, 7 skipped (integration tests: need `TEST_DB_OWNER_URL`; all 7 pass against aim-dev when set), 1 live deselected |
+| Frontend vitest | 11 passed |
 | gitleaks | no leaks |
 
 ### Not done
-- **Day 3 (live calendar)** not started: FullCalendar week view, `replanner` skill, plan_changes undo,
-  done/missed/partial sessions. The Calendar page is still the Day 1 list.
+- **Day 4 (RAG)** not started.
 - Playwright e2e suite (Day 7) not written; browser checks were done by hand.
 
 ### Waiting for you
@@ -51,8 +58,10 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 - Web search uses the direct Tavily/Exa APIs; the MCP transport (`MCP_ENABLED=true`) is not wired yet.
 - The chat request keeps one DB transaction open while the model runs (fine locally; revisit before hosting).
 - Chat history is not reloaded after a page refresh (the thread id is kept, the messages are not shown).
-- Calendar API returns some times in UTC and some in local time; the UI shows them correctly, but this
-  should be unified in Day 3.
+- Calendar API times all carry a time zone but mix UTC (sessions) and local offsets (events); harmless
+  (the UI converts both), could be unified later.
+- Repeating events can't be moved or deleted from the calendar yet (only one-off events).
+- WebKit (iPhone) was not checked yet; only Chromium at 390 px and 1280 px.
 - Red-team SLOs passed on a single run of a non-deterministic model; run `pytest -m live` again before shipping.
   (The live eval was run once by accident early in the night: a few cents of OpenAI usage.)
 - `approval_mode = auto` is not used for new plans yet (new plans always ask).
@@ -65,6 +74,8 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 3. Open http://localhost:5173, accept the consent screen, open **Chat**, type e.g. "Run 5 km in 8 weeks"
    or "Plan my sister's wedding on 14 Feb", answer the tap questions, review the plan card, press
    **Add to my calendar**, then open **Calendar**.
+4. On the Calendar, press **Busy now 1h** (or add an event over a session): the re-plan card shows
+   what moves; press **Move them**, then **Undo**. Tap a session → **Missed** to see it re-booked.
 
 ---
 
@@ -129,6 +140,7 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-**Day 3 — Live calendar** (`CLAUDE.md`): FullCalendar week view on `CalendarPage` (drag, resize, tap a
-free slot, Quick event), `skills/replanner.py` with property tests, `plan_changes` preview/approve/undo,
-session done/missed/partial with re-planning. First unify calendar times (see Known issues).
+**Day 4 — RAG** (`CLAUDE.md`): PDF upload (pypdf), page-tagged chunks, pgvector + `tsvector`, migration
+with RLS on `documents`/`chunks`, `rag/retriever.py` (keyword + vector, 24 candidates each, RRF
+`1/(60+rank)`, top 6), Curriculum cites `[p. N]`, "Explain X from my notes". Before that, check the
+Calendar in WebKit (Playwright iPhone).

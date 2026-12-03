@@ -6,7 +6,8 @@ Calls:     skills/time_block.py, skills/conflict_checker.py, skills/scheduler.py
 Tested in: tests/unit/skills/test_replanner.py (incl. property tests on random calendars)
 
 Rules it guarantees (each one has a test):
-  1. Only the sessions that clash (or were missed) change; every other session stays where it is.
+  1. Only the sessions that clash (or were missed) change, plus - only when step order leaves no room -
+     the same goal's later sessions, which shift along in order (rule 3b). Nothing else moves.
   2. New blocks never overlap each other, the event, or any busy time (they only use the free slots given).
   3. Step order is kept: a re-booked session of step N starts after every unmoved session of an earlier
      step of the same goal ends, and ends before the first unmoved session of a later step starts.
@@ -27,7 +28,7 @@ from datetime import date, datetime, timedelta
 
 from app.skills.conflict_checker import PlannedSession, find_conflicts
 from app.skills.scheduler import SHORTEST_SESSION_MINUTES, consume_slot
-from app.skills.time_block import TimeBlock
+from app.skills.time_block import TimeBlock, merge_blocks
 
 BREAK_MINUTES = 10
 
@@ -174,32 +175,73 @@ def _rebook(
 
     placed_end: dict[tuple[str, int], datetime] = {}  # (goal, order) -> end of the last new block
     result = ReplanResult()
+
+    def record(session: GoalSession, w: _Work | None, blocks: list[TimeBlock], unplaced: int) -> None:
+        if blocks:
+            key = (session.goal_id, session.order)
+            placed_end[key] = max([placed_end.get(key, blocks[-1].end)] + [b.end for b in blocks])
+        result.changes.append(
+            SessionChange(
+                session_id=session.session_id,
+                step_id=session.step_id,
+                goal_id=session.goal_id,
+                action=w.action if w else "move",
+                before=session.block,
+                kept=w.kept if w else None,
+                new_blocks=tuple(blocks),
+                minutes_done=w.minutes_done if w else 0,
+                unplaced_minutes=unplaced,
+            )
+        )
+
     for w in sorted(work, key=lambda w: (w.session.goal_id, w.session.order, w.session.block.start)):
         s = w.session
+        deadline = deadlines.get(s.goal_id, datetime.max.replace(tzinfo=now.tzinfo))
         lo = max([now] + [x.block.end for x in staying if x.goal_id == s.goal_id and x.order < s.order])
         lo = max([lo] + [end for (g, o), end in placed_end.items() if g == s.goal_id and o < s.order])
         if w.kept is not None:
             lo = max(lo, w.kept.end)
-        hi_candidates = [x.block.start for x in staying if x.goal_id == s.goal_id and x.order > s.order]
-        hi = min(hi_candidates + [deadlines.get(s.goal_id, datetime.max.replace(tzinfo=now.tzinfo))])
-        blocks, unplaced = _place(w.minutes, slots, lo, hi, s.goal_id, per_day, max_per_day)
-        if blocks:
-            step_key = (s.goal_id, s.order)
-            placed_end[step_key] = max([placed_end.get(step_key, blocks[-1].end)] + [b.end for b in blocks])
-        result.changes.append(
-            SessionChange(
-                session_id=s.session_id,
-                step_id=s.step_id,
-                goal_id=s.goal_id,
-                action=w.action,
-                before=s.block,
-                kept=w.kept,
-                new_blocks=tuple(blocks),
-                minutes_done=w.minutes_done,
-                unplaced_minutes=unplaced,
-            )
-        )
+        later = [x for x in staying if x.goal_id == s.goal_id and x.order > s.order]
+
+        tail = _cascade_tail(later, lo)
+        hard_hi = min([x.block.start for x in later if x not in tail] + [deadline])
+        # Rule 3b: if the next steps' sessions block the way, free them one at a time (in order) until
+        # the work fits; each freed session is then placed right after the work before it.
+        queue: list[tuple[GoalSession, _Work | None]] = [(s, w)]
+        cursor = lo
+        while queue:
+            current, current_work = queue[0]
+            minutes = current_work.minutes if current_work else current.block.minutes
+            hi = min(tail[0].block.start, hard_hi) if tail else hard_hi
+            trial_slots, trial_per_day = list(slots), dict(per_day)
+            blocks, unplaced = _place(minutes, trial_slots, cursor, hi, s.goal_id, trial_per_day, max_per_day)
+            if unplaced > 0 and tail:
+                freed = tail.pop(0)
+                staying.remove(freed)
+                per_day[(freed.goal_id, freed.block.start.date())] -= 1
+                slots[:] = merge_blocks([*slots, freed.block])
+                queue.append((freed, None))
+                continue
+            slots[:], per_day = trial_slots, trial_per_day
+            queue.pop(0)
+            if current_work is None and unplaced == 0 and blocks == [current.block]:
+                staying.append(current)  # it landed back on its own place: not a change
+            else:
+                record(current, current_work, blocks, unplaced)
+            cursor = blocks[-1].end if blocks else cursor
     return result
+
+
+def _cascade_tail(later: list[GoalSession], lo: datetime) -> list[GoalSession]:
+    """The later-step sessions that may shift: in plan order, up to the first pinned one."""
+    tail: list[GoalSession] = []
+    for x in sorted(later, key=lambda x: (x.order, x.block.start)):
+        if x.block.start < lo:
+            continue
+        if not x.is_flexible:
+            break
+        tail.append(x)
+    return tail
 
 
 def _place(

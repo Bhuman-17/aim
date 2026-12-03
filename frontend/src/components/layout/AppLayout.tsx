@@ -35,7 +35,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 flex justify-around border-t border-border bg-surface p-2 lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-border bg-surface p-2 lg:hidden">
         {tabs.map((tab) => (
           <NavLink key={tab.to} to={tab.to} className={linkClass}>
             {tab.label}

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from itertools import combinations
 
 from app.skills.replanner import GoalSession, rebook_missed, replan_for_event
-from app.skills.time_block import TimeBlock
+from app.skills.time_block import TimeBlock, merge_blocks
 
 MONDAY = datetime(2026, 12, 7)
 FAR = MONDAY + timedelta(days=30)
@@ -62,6 +62,35 @@ def test_rule_3_later_step_is_not_moved_before_an_earlier_step():
     assert all(nb.start >= a.block.end for nb in change.new_blocks)
 
 
+def test_rule_3b_later_sessions_cascade_when_order_leaves_no_room():
+    # Step 1 at 06:30, step 2 right after it at 07:40; an event takes 06:30-07:30.
+    a = session("a", 1, block(0, 6, 60, minute=30))
+    b = session("b", 2, block(0, 7, 60, minute=40))
+    other_goal = session("x", 1, block(0, 9, 60), goal="other")
+    free = [
+        TimeBlock(at(0, 7, 30), at(0, 7, 40)),
+        TimeBlock(at(0, 8, 50), at(0, 9)),
+        TimeBlock(at(0, 10), at(0, 22)),
+    ]
+    result = replan_for_event(
+        block(0, 6, 60, minute=30), [a, b, other_goal], free, {"g": FAR, "other": FAR}, at(0, 0)
+    )
+    assert result.fits
+    by_id = {c.session_id: c for c in result.changes}
+    assert set(by_id) == {"a", "b"}  # the other goal is untouched
+    assert by_id["a"].new_blocks[-1].end <= by_id["b"].new_blocks[0].start  # order kept
+    assert all(not nb.overlaps(other_goal.block) for c in result.changes for nb in c.new_blocks)
+
+
+def test_rule_3b_cascade_stops_at_a_pinned_session():
+    a = session("a", 1, block(0, 18, 60))
+    pinned = session("p", 2, block(0, 19, 60), flexible=False)
+    free = [TimeBlock(at(0, 20), at(0, 22))]
+    result = replan_for_event(block(0, 18, 60), [a, pinned], free, {"g": FAR}, at(0, 9))
+    assert [c.session_id for c in result.changes] == ["a"]
+    assert result.changes[0].unplaced_minutes == 60  # honest: no room before the pinned step 2
+
+
 def test_rule_4_deadline_and_leftover_reported():
     a = session("a", 1, block(0, 18, 60))
     result = replan_for_event(
@@ -104,13 +133,13 @@ def test_rule_7_pinned_session_is_kept():
 
 def test_rule_9_daily_cap_counts_staying_sessions():
     a = session("a", 1, block(0, 18, 60))
-    stay1 = session("s1", 2, block(1, 18, 30))
-    stay2 = session("s2", 2, block(1, 19, 30))
+    stay1 = session("s1", 0, block(1, 18, 30))  # an earlier step, so `a` must come after it anyway
+    stay2 = session("s2", 0, block(1, 19, 30))
     free = [TimeBlock(at(1, 20), at(1, 22)), TimeBlock(at(2, 18), at(2, 22))]
     result = replan_for_event(
         block(0, 18, 60), [a, stay1, stay2], free, {"g": FAR}, at(0, 9), max_sessions_per_day=2
     )
-    # Tuesday already has two sessions of this goal; Tuesday's free time is also after step 2 (order)
+    # Tuesday already has two sessions of this goal, so the moved work goes to Wednesday
     assert all(nb.start.date() != at(1, 0).date() for nb in result.changes[0].new_blocks)
 
 
@@ -148,6 +177,8 @@ def test_property_random_calendars():
         changed = {c.session_id for c in result.changes}
         staying = [s for s in sessions if s.session_id not in changed]
         new_blocks = [nb for c in result.changes for nb in c.new_blocks]
+        # usable time: the free slots plus the old places of the sessions that moved (cascade)
+        usable = merge_blocks(free + [c.before for c in result.changes])
         for c in result.changes:
             original = c.before.minutes
             kept = c.kept.minutes if c.kept else 0
@@ -156,7 +187,7 @@ def test_property_random_calendars():
             for nb in c.new_blocks:
                 assert nb.start >= now and nb.end <= deadlines[s.goal_id]  # rule 4
                 assert not nb.overlaps(event)
-                assert any(f.contains(nb) for f in free)  # rule 2
+                assert any(f.contains(nb) for f in usable)  # rule 2
                 for other in staying:
                     assert not nb.overlaps(other.block)
                     if other.goal_id == s.goal_id and other.order < s.order:
@@ -165,6 +196,16 @@ def test_property_random_calendars():
                         assert nb.end <= other.block.start  # rule 3
         for x, y in combinations(new_blocks, 2):
             assert not x.overlaps(y)
+        by_id = {x.session_id: x for x in sessions}
+        for c1, c2 in combinations(result.changes, 2):  # rule 3b: moved sessions keep step order too
+            s1, s2 = by_id[c1.session_id], by_id[c2.session_id]
+            if s1.goal_id != s2.goal_id or s1.order == s2.order or not (c1.new_blocks and c2.new_blocks):
+                continue
+            first, second = (c1, c2) if s1.order < s2.order else (c2, c1)
+            assert first.new_blocks[-1].end <= second.new_blocks[0].start
+        for c in result.changes:
+            if c.action == "move" and c.new_blocks:
+                assert by_id[c.session_id].is_flexible  # rule 7
 
 
 def _free_between(windows: list[TimeBlock], busy: list[TimeBlock], now: datetime) -> list[TimeBlock]:

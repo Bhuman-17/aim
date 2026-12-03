@@ -2,7 +2,7 @@
 
 Update this file whenever a feature adds a step to a path.
 
-## 1. "I'm meeting a friend Saturday 5 to 8 pm" (works today, Day 1)
+## 1. "I'm meeting a friend Saturday 5 to 8 pm" (Day 1 + Day 3 re-planning)
 
 1. Frontend sends `POST /api/v1/events` with title, `starts_at`, `ends_at` (with time zone).
 2. `backend/app/main.py` — the router for `/api/v1/events` was registered here.
@@ -15,9 +15,22 @@ Update this file whenever a feature adds a step to a path.
    - `repositories/event_repository.py` inserts the row (RLS's WITH CHECK confirms the space);
    - `_clashes_for` loads planned sessions in that time (`repositories/work_session_repository.py`)
      and calls `skills/conflict_checker.py` → which sessions clash and whether to move or shorten.
-6. The reply is `EventCreatedOut`: the event + its clashes. The transaction commits.
-7. **Day 3 adds:** `skills/replanner.py` moves the clashing sessions → a `plan_changes` row →
-   preview → approve or undo.
+6. If anything clashes, `services/replan_service.py` → `replan_after_event`: loads the open sessions
+   with step position and goal deadline, free time WITHOUT the clashing sessions
+   (`calendar_service.free_blocks(exclude_session_ids=...)`), then `skills/replanner.py` → which
+   sessions move / shorten / stay (and, only if order leaves no room, which later ones cascade).
+   The result is a `plan_changes` row (`before` = the sessions as they were, `after` = the proposal):
+   "proposed" when `approval_mode` is ask, applied at once when auto.
+7. The reply is `EventCreatedOut`: the event, its clashes and the `plan_change`. The transaction commits.
+8. The Calendar shows the re-plan card. "Move them" → `POST /plan-changes/{id}/approve` (checks the
+   proposal isn't stale, 409 if it is) → sessions updated. "Undo" → `/undo` puts `before` back and
+   deletes the sessions the change created.
+
+## 1b. "I missed yesterday's session" (Day 3)
+
+Tap the session → Missed (or Partly + minutes) → `POST /sessions/{id}/mark` →
+`replan_service.mark_session`: saves the status and `actual_minutes`, then `skills/replanner.py` →
+`rebook_missed` finds new time for the minutes still to do → a `plan_changes` proposal, as above.
 
 ## 2. "What free time do I have this week?" (works today, Day 1)
 

@@ -1,98 +1,217 @@
-// CalendarPage.tsx — Day 1: this week's events and sessions, free time, and quick events.
-// Day 3 replaces the list with FullCalendar (drag, resize, tap a free slot) and adds re-planning.
-import { useMemo, useState, type FormEvent } from "react";
-import { useCalendarRange, useCreateEvent } from "../hooks/usePilotData";
-import type { Clash } from "../types/api";
-import { addDays, addMinutes, formatDay, formatTime, localInputToIso, startOfToday } from "../utils/time";
+// CalendarPage.tsx — The live calendar: week grid (3 days on phones), "Busy now" chips, add / drag /
+// resize, tap a session to mark it done / partly done / missed, and the re-plan card with Undo.
+// Called by: App.tsx (route /calendar).  Calls: hooks/usePilotData.ts, components/calendar/*.
+// Tested in: pages/CalendarPage.test.tsx (busy-now -> re-plan card -> approve -> undo).
+import { useCallback, useState } from "react";
+import { AddEventSheet } from "../components/calendar/AddEventSheet";
+import { ItemSheet } from "../components/calendar/ItemSheet";
+import { ReplanCard } from "../components/calendar/ReplanCard";
+import { WeekCalendar } from "../components/calendar/WeekCalendar";
+import {
+  useCalendarRange,
+  useCreateEvent,
+  useDeleteEvent,
+  useMarkSession,
+  useMoveSession,
+  usePlanChangeAction,
+  useUpdateEvent,
+} from "../hooks/usePilotData";
+import type { CalendarItem, PlanChange, SessionMark } from "../types/api";
+import { addDays, addMinutes, startOfToday } from "../utils/time";
 
 const QUICK_MINUTES = [15, 30, 45, 60];
 
+const nextHalfHour = () => {
+  const d = new Date();
+  d.setSeconds(0, 0);
+  d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
+  return d;
+};
+
 export function CalendarPage() {
-  const start = useMemo(() => startOfToday(), []);
-  const end = useMemo(() => addDays(start, 7), [start]);
-  const { items, freeSlots } = useCalendarRange(start, end);
+  const [range, setRange] = useState(() => ({ start: startOfToday(), end: addDays(startOfToday(), 7) }));
+  const { items, freeSlots } = useCalendarRange(range.start, range.end);
   const createEvent = useCreateEvent();
-  const [clashes, setClashes] = useState<Clash[]>([]);
-  const [title, setTitle] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const updateEvent = useUpdateEvent();
+  const deleteEvent = useDeleteEvent();
+  const moveSession = useMoveSession();
+  const markSession = useMarkSession();
+  const changeAction = usePlanChangeAction();
+
+  const [change, setChange] = useState<PlanChange | null>(null);
+  const [adding, setAdding] = useState<{ start: Date; end: Date } | null>(null);
+  const [open, setOpen] = useState<CalendarItem | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const onRangeChange = useCallback((start: Date, end: Date) => {
+    setRange((r) => (r.start.getTime() === start.getTime() && r.end.getTime() === end.getTime() ? r : { start, end }));
+  }, []);
+
+  const showChange = (next: PlanChange | null) => {
+    setChange(next);
+    setNotice(null);
+  };
 
   const addBusyNow = (minutes: number) => {
     const now = new Date();
     createEvent.mutate(
-      { title: "Busy", starts_at: now.toISOString(), ends_at: addMinutes(now, minutes).toISOString() },
-      { onSuccess: (result) => setClashes(result.clashes) },
+      { title: `Busy (${minutes} min)`, starts_at: now.toISOString(), ends_at: addMinutes(now, minutes).toISOString() },
+      {
+        onSuccess: (result) => {
+          showChange(result.plan_change);
+          if (!result.plan_change) setNotice(`Busy for ${minutes} min added. Nothing in your plan needed to move.`);
+        },
+        onError: (e) => setNotice(e.message),
+      },
     );
   };
 
-  const addEvent = (e: FormEvent) => {
-    e.preventDefault();
-    createEvent.mutate(
-      { title, starts_at: localInputToIso(from), ends_at: localInputToIso(to) },
+  const onMove = async (item: CalendarItem, start: Date, end: Date) => {
+    const times = { starts_at: start.toISOString(), ends_at: end.toISOString() };
+    try {
+      if (item.item_type === "work_session") {
+        await moveSession.mutateAsync({ id: item.id, ...times });
+        setNotice(`"${item.title}" moved. AIm will leave it there.`);
+      } else {
+        const result = await updateEvent.mutateAsync({ id: item.id, changes: times });
+        showChange(result.plan_change);
+      }
+      return true;
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Couldn't move that.");
+      return false;
+    }
+  };
+
+  const onMark = (mark: SessionMark) => {
+    if (!open) return;
+    markSession.mutate(
+      { id: open.id, mark },
       {
         onSuccess: (result) => {
-          setClashes(result.clashes);
-          setTitle("");
+          setOpen(null);
+          showChange(result.plan_change);
+          if (!result.plan_change) setNotice(mark.status === "done" ? "Nice work — marked as done." : "Saved.");
+        },
+      },
+    );
+  };
+
+  const onDelete = () => {
+    if (!open) return;
+    deleteEvent.mutate(open.id, { onSuccess: () => setOpen(null) });
+  };
+
+  const act = (action: "approve" | "reject" | "undo") => {
+    if (!change) return;
+    changeAction.mutate(
+      { id: change.id, action },
+      {
+        onSuccess: (result) => setChange(result),
+        onError: (e) => {
+          setChange(null);
+          setNotice(e.message);
         },
       },
     );
   };
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">This week</h1>
-        <div className="flex gap-2">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-semibold">Calendar</h1>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Busy now">
           {QUICK_MINUTES.map((m) => (
-            <button key={m} onClick={() => addBusyNow(m)} className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-sm">
-              Busy now {m}m
+            <button
+              key={m}
+              onClick={() => addBusyNow(m)}
+              disabled={createEvent.isPending}
+              className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-medium hover:bg-accent-soft disabled:opacity-60"
+            >
+              Busy now {m === 60 ? "1h" : `${m}m`}
             </button>
           ))}
+          <button
+            onClick={() => setAdding({ start: nextHalfHour(), end: addMinutes(nextHalfHour(), 60) })}
+            className="min-h-11 rounded-full bg-accent px-4 text-sm font-medium text-white"
+          >
+            Add event
+          </button>
         </div>
       </header>
 
-      {createEvent.error && <p className="text-sm text-red-600">{createEvent.error.message}</p>}
-      {clashes.length > 0 && (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          That clashes with {clashes.length} planned session{clashes.length > 1 ? "s" : ""}. Re-planning arrives on Day 3.
+      {notice && (
+        <p role="status" className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent-ink">
+          {notice}
         </p>
       )}
+      {(items.error || freeSlots.error) && (
+        <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">Couldn't load your calendar. Please refresh.</p>
+      )}
 
-      <form onSubmit={addEvent} className="grid gap-2 rounded-xl bg-white p-4 shadow-sm sm:grid-cols-4">
-        <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Meet a friend" className="rounded border p-2 sm:col-span-4" />
-        <input required type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded border p-2 sm:col-span-2" />
-        <input required type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} className="rounded border p-2 sm:col-span-2" />
-        <button className="rounded-lg bg-slate-900 px-4 py-2 text-white sm:col-span-4" disabled={createEvent.isPending}>
-          Add event
-        </button>
-      </form>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="min-w-0 flex-1">
+          <WeekCalendar
+            items={items.data ?? []}
+            freeSlots={freeSlots.data ?? []}
+            onRangeChange={onRangeChange}
+            onAdd={(start, end) => setAdding({ start, end })}
+            onOpen={setOpen}
+            onMove={onMove}
+          />
+        </div>
+        {change && (
+          <div className="order-first lg:order-none lg:sticky lg:top-4 lg:w-80">
+            <ReplanCard
+              change={change}
+              busy={changeAction.isPending}
+              onApprove={() => act("approve")}
+              onReject={() => act("reject")}
+              onUndo={() => act("undo")}
+              onClose={() => setChange(null)}
+            />
+          </div>
+        )}
+      </div>
 
-      <section>
-        <h2 className="mb-2 font-medium">On your calendar</h2>
-        {items.isLoading && <p className="text-slate-500">Loading…</p>}
-        {items.data?.length === 0 && <p className="text-slate-500">Nothing yet. Add an event or plan a goal.</p>}
-        <ul className="flex flex-col gap-2">
-          {items.data?.map((item) => (
-            <li key={`${item.id}-${item.starts_at}`} className="rounded-lg bg-white p-3 shadow-sm">
-              <span className="text-sm text-slate-500">
-                {formatDay(item.starts_at)} · {formatTime(item.starts_at)}–{formatTime(item.ends_at)}
-              </span>
-              <p>{item.title}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <p className="text-xs text-muted">
+        Light green = your free time. Tap empty time to add an event, drag to move, tap a session to mark it done.
+      </p>
 
-      <section>
-        <h2 className="mb-2 font-medium">Free time</h2>
-        <ul className="flex flex-col gap-1 text-sm">
-          {freeSlots.data?.map((slot) => (
-            <li key={slot.starts_at} className="text-slate-700">
-              {formatDay(slot.starts_at)} {formatTime(slot.starts_at)}–{formatTime(slot.ends_at)} ({slot.minutes} min)
-            </li>
-          ))}
-        </ul>
-      </section>
+      {adding && (
+        <AddEventSheet
+          start={adding.start}
+          end={adding.end}
+          busy={createEvent.isPending}
+          error={createEvent.error?.message}
+          onClose={() => {
+            setAdding(null);
+            createEvent.reset();
+          }}
+          onSave={(event) =>
+            createEvent.mutate(event, {
+              onSuccess: (result) => {
+                setAdding(null);
+                showChange(result.plan_change);
+              },
+            })
+          }
+        />
+      )}
+      {open && (
+        <ItemSheet
+          item={open}
+          busy={markSession.isPending || deleteEvent.isPending}
+          error={markSession.error?.message ?? deleteEvent.error?.message}
+          onMark={onMark}
+          onDelete={onDelete}
+          onClose={() => {
+            setOpen(null);
+            markSession.reset();
+            deleteEvent.reset();
+          }}
+        />
+      )}
     </div>
   );
 }
