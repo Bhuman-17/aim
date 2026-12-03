@@ -93,8 +93,9 @@ def day_window_for_user(ctx: UserContext) -> DayWindow:
     )
 
 
-def free_slots(ctx: UserContext, start: datetime, end: datetime, min_minutes: int = 30) -> list[FreeSlotOut]:
-    slots = find_free_slots(
+def free_blocks(ctx: UserContext, start: datetime, end: datetime, min_minutes: int = 30) -> list[TimeBlock]:
+    """Free time inside the user's working hours, in their time zone (used by plan_service too)."""
+    return find_free_slots(
         busy=busy_blocks(ctx, start, end),
         window_start=start.astimezone(ctx.tz),
         window_end=end.astimezone(ctx.tz),
@@ -102,6 +103,10 @@ def free_slots(ctx: UserContext, start: datetime, end: datetime, min_minutes: in
         now=ctx.now(),
         min_minutes=min_minutes,
     )
+
+
+def free_slots(ctx: UserContext, start: datetime, end: datetime, min_minutes: int = 30) -> list[FreeSlotOut]:
+    slots = free_blocks(ctx, start, end, min_minutes)
     return [FreeSlotOut(starts_at=s.start, ends_at=s.end, minutes=s.minutes) for s in slots]
 
 

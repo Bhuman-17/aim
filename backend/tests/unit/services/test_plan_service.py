@@ -1,0 +1,69 @@
+"""Tests for services/plan_service.compute_schedule: the preview numbers, without a database."""
+
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from app.services.plan_service import compute_schedule, options_when_short, plan_window
+from app.skills.effort_estimator import SkillLevel
+from app.skills.plan_inputs import PlanInputs, Shape
+from app.skills.scheduler import FocusLevel
+from app.skills.time_block import TimeBlock
+
+TZ = ZoneInfo("Asia/Kolkata")
+NOW = datetime(2026, 12, 7, 8, 0, tzinfo=TZ)  # Monday morning
+
+
+def evenings(days: int, hours: int = 3) -> list[TimeBlock]:
+    out = []
+    for d in range(days):
+        start = (NOW + timedelta(days=d)).replace(hour=19, minute=0)
+        out.append(TimeBlock(start, start + timedelta(hours=hours)))
+    return out
+
+
+def draft(shape: str, minutes=(60, 120), optional=(False, False), leads=("early", "late")):
+    return {
+        "title": "Goal",
+        "domain": "test",
+        "plan_shape": shape,
+        "summary": "",
+        "steps": [
+            {"position": i + 1, "title": f"Step {i + 1}", "est_minutes": m, "optional": o, "lead_time": lead}
+            for i, (m, o, lead) in enumerate(zip(minutes, optional, leads, strict=True))
+        ],
+    }
+
+
+def test_effort_plan_fits_before_the_deadline_day():
+    inputs = PlanInputs(Shape.EFFORT, SkillLevel.BEGINNER, deadline=date(2026, 12, 14))
+    out = compute_schedule(draft("effort"), inputs, evenings(10), FocusLevel.MEDIUM, 2, NOW, TZ)
+    assert out.fits and out.needed_minutes == 180
+    assert out.ends_on == datetime(2026, 12, 14, 0, 0, tzinfo=TZ)
+    assert all(block.end <= out.ends_on for _, block in out.sessions)
+    assert [pos for pos, _ in out.sessions] == [1, 2, 2]
+
+
+def test_effort_plan_that_does_not_fit_reports_leftover_and_options():
+    inputs = PlanInputs(Shape.EFFORT, deadline=date(2026, 12, 8))
+    plan = draft("effort", minutes=(600, 60), optional=(False, True))
+    out = compute_schedule(plan, inputs, evenings(1), FocusLevel.HIGH, 2, NOW, TZ)
+    assert not out.fits and out.leftover_minutes > 0
+    assert options_when_short(plan, out) == ["more_time", "later_date", "drop_optional"]
+
+
+def test_countdown_books_each_task_before_its_latest_by_date():
+    inputs = PlanInputs(Shape.COUNTDOWN, fixed_date=date(2027, 3, 7))
+    out = compute_schedule(draft("countdown"), inputs, evenings(90), FocusLevel.MEDIUM, 2, NOW, TZ)
+    assert out.fits
+    assert out.latest_by[1] < out.latest_by[2] < out.ends_on
+    for pos, block in out.sessions:
+        assert block.end <= out.latest_by[pos]
+
+
+def test_routine_spreads_sessions_and_maps_weeks_to_phases():
+    inputs = PlanInputs(Shape.ROUTINE, SkillLevel.BEGINNER, sessions_per_week=3, weeks=4)
+    out = compute_schedule(draft("routine"), inputs, evenings(28), FocusLevel.LOW, 2, NOW, TZ)
+    assert out.fits and len(out.sessions) == 12
+    first_half = [pos for pos, block in out.sessions if block.start < NOW + timedelta(days=14)]
+    assert set(first_half) == {1}  # weeks 1-2 -> phase 1, weeks 3-4 -> phase 2
+    assert plan_window(inputs, NOW, TZ) == NOW + timedelta(days=28)

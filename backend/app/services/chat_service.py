@@ -1,0 +1,244 @@
+"""
+chat_service.py — Runs the planning conversation and streams what happens as server-sent events.
+
+Called by: api/routes/chat_routes.py (POST /chat and POST /chat/{thread_id}/resume)
+Calls:     agents/graph.py, agents/llm.py, integrations/web_search.py, services/plan_service.py,
+           db/checkpointer.py, repositories/user_repository.py
+Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpointer)
+
+One request = one run of the graph until it ends or pauses:
+  * a new message starts at the Safety Gate;
+  * a resume answers the questions, approves the plan or asks for a change.
+On approval the plan is booked here (plan_service.approve_plan) in its OWN transaction, committed
+BEFORE the graph is resumed, so a cut-off stream can't leave a "Done!" without the booking.
+
+Events (each is "event: <name>" + one JSON "data:" line):
+  status    {"step": "Checking your request"}     progress while agents work
+  message   {"text": "..."}                       an assistant reply
+  questions {"questions": [...], "round": n}      tap-option questions (resume with answers)
+  plan      {PlanPreviewOut}                      the preview card (resume with approve/feedback)
+  done      {"thread_id": "...", "goal_id": ...}  the run finished or paused
+  error     {"message": "..."}                    something failed; nothing was booked
+The user must have accepted the consent screen before any of this runs.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
+from functools import lru_cache
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.types import Command
+
+from app.agents.common import AgentDeps
+from app.agents.graph import build_graph
+from app.agents.llm import LlmGateway, OpenAIGateway
+from app.core.config import get_settings
+from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
+from app.core.user_context import UserContext
+from app.db.checkpointer import user_checkpointer
+from app.integrations.web_search import WebSearch, build_web_search
+from app.repositories import user_repository
+from app.schemas.chat_schemas import ChatMessageIn, ResumeIn
+from app.services import plan_service
+
+logger = logging.getLogger(__name__)
+
+NODE_LABELS = {
+    "safety_gate": "Checking your request",
+    "safety_recheck": "Checking your answers",
+    "router": "Understanding your message",
+    "clarifier": "Thinking of questions",
+    "research": "Finding good sources",
+    "curriculum": "Building your plan",
+    "critic": "Double-checking the plan",
+}
+
+OpenContext = Callable[[], AbstractContextManager[UserContext]]
+Checkpointer = Callable[[uuid.UUID], AbstractContextManager[BaseCheckpointSaver[Any]]]
+
+
+@lru_cache
+def _langfuse_ready() -> bool:
+    settings = get_settings()
+    if not (settings.langfuse_public_key and settings.langfuse_secret_key):
+        return False
+    from langfuse import Langfuse
+
+    Langfuse(
+        public_key=settings.langfuse_public_key,
+        secret_key=settings.langfuse_secret_key,
+        base_url=settings.langfuse_base_url,
+        environment=settings.app_env,
+    )
+    return True
+
+
+def default_gateway() -> LlmGateway:
+    settings = get_settings()
+    callbacks: list[Any] = []
+    if _langfuse_ready():
+        from langfuse.langchain import CallbackHandler
+
+        callbacks.append(CallbackHandler(public_key=settings.langfuse_public_key))
+    return OpenAIGateway(settings, callbacks)
+
+
+@lru_cache
+def default_search() -> WebSearch:
+    return build_web_search(get_settings())
+
+
+def sse(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, default=str, ensure_ascii=False)}\n\n"
+
+
+def stream_message(
+    open_ctx: OpenContext,
+    body: ChatMessageIn,
+    gateway: Callable[[], LlmGateway] = default_gateway,
+    search: Callable[[], WebSearch] = default_search,
+    checkpointer: Checkpointer = user_checkpointer,
+) -> Iterator[str]:
+    yield from _run(open_ctx, body.thread_id, None, body.message, gateway, search, checkpointer)
+
+
+def stream_resume(
+    open_ctx: OpenContext,
+    thread_id: str,
+    body: ResumeIn,
+    gateway: Callable[[], LlmGateway] = default_gateway,
+    search: Callable[[], WebSearch] = default_search,
+    checkpointer: Checkpointer = user_checkpointer,
+) -> Iterator[str]:
+    yield from _run(open_ctx, thread_id, body, None, gateway, search, checkpointer)
+
+
+def _run(
+    open_ctx: OpenContext,
+    thread_id: str | None,
+    resume: ResumeIn | None,
+    message: str | None,
+    gateway: Callable[[], LlmGateway],
+    search: Callable[[], WebSearch],
+    checkpointer: Checkpointer,
+) -> Iterator[str]:
+    try:
+        goal_id: str | None = None
+        if resume is not None and resume.approve:
+            goal_id = _book_approved_plan(open_ctx, thread_id or "", checkpointer)  # committed first
+        with open_ctx() as ctx:
+            _require_terms(ctx)
+            thread = _own_thread(ctx, thread_id)
+            deps = AgentDeps(
+                llm=gateway(), search=search(), today=ctx.now().date(), preferences_note=_prefs(ctx)
+            )
+            with checkpointer(ctx.user_id) as saver:
+                graph = build_graph(saver)
+                config: dict[str, Any] = {"configurable": {"thread_id": thread, "deps": deps}}
+                if resume is None:
+                    graph_input: Any = {"messages": [HumanMessage(message or "")]}
+                elif goal_id is not None:
+                    graph_input = Command(resume={"approved": True, "goal_id": goal_id})
+                else:
+                    graph_input = _resume_command(graph, config, resume)
+                yield from _stream(ctx, graph, graph_input, config)
+                yield sse("done", {"thread_id": thread, "goal_id": goal_id})
+    except (ForbiddenError, NotFoundError, ValidationFailedError) as error:
+        yield sse("error", {"message": error.message})
+    except Exception as error:  # noqa: BLE001 - the stream must end cleanly; details go to the log
+        logger.exception("Chat run failed: %s", type(error).__name__)
+        yield sse("error", {"message": "Something went wrong. Please try again."})
+
+
+def _book_approved_plan(open_ctx: OpenContext, thread_id: str, checkpointer: Checkpointer) -> str:
+    """Book the plan in its own transaction, so it is saved even if the stream is cut off afterwards."""
+    with open_ctx() as ctx:
+        _require_terms(ctx)
+        thread = _own_thread(ctx, thread_id)
+        with checkpointer(ctx.user_id) as saver:
+            config: dict[str, Any] = {"configurable": {"thread_id": thread}}
+            pending, values = _pending_interrupt(build_graph(saver), config)
+            if pending.get("type") != "plan":
+                raise ValidationFailedError("The conversation isn't waiting for a plan decision.")
+            goal_id = plan_service.approve_plan(
+                ctx, pending["draft"], values.get("answers", {}), values.get("questions_asked", [])
+            )
+    return str(goal_id)
+
+
+def _require_terms(ctx: UserContext) -> None:
+    user = user_repository.get_user(ctx.db, ctx.user_id)
+    if user is None or user.terms_accepted_at is None:
+        raise ForbiddenError("Please read and accept how AIm works first.")
+
+
+def _own_thread(ctx: UserContext, thread_id: str | None) -> str:
+    """Thread ids are '<user_id>:<uuid>'; row-level security enforces the same rule in the database."""
+    if thread_id is None:
+        return f"{ctx.user_id}:{uuid.uuid4()}"
+    owner, _, rest = thread_id.partition(":")
+    if owner != str(ctx.user_id) or not rest:
+        raise NotFoundError("Conversation")
+    return thread_id
+
+
+def _prefs(ctx: UserContext) -> str:
+    p = user_repository.get_preferences(ctx.db, ctx.user_id)
+    if p is None:
+        return "no preferences saved yet"
+    days = ", ".join("Mon Tue Wed Thu Fri Sat Sun".split()[d] for d in sorted(p.work_weekdays))
+    return (
+        f"free time between {p.day_start:%H:%M} and {p.day_end:%H:%M} on {days}; "
+        f"focus level {p.focus_level}; "
+        f"up to {p.max_sessions_per_day} sessions a day"
+    )
+
+
+def _pending_interrupt(graph: Any, config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    snapshot = graph.get_state(config)
+    for task in snapshot.tasks:
+        for pending in task.interrupts:
+            return pending.value, snapshot.values
+    raise ValidationFailedError("There is nothing waiting for an answer in this conversation.")
+
+
+def _resume_command(graph: Any, config: dict[str, Any], resume: ResumeIn) -> Command[Any]:
+    pending, _ = _pending_interrupt(graph, config)
+    if resume.answers is not None:
+        if pending.get("type") != "questions":
+            raise ValidationFailedError("The conversation isn't waiting for answers.")
+        return Command(resume={"answers": resume.answers})
+    if pending.get("type") != "plan":
+        raise ValidationFailedError("The conversation isn't waiting for a plan decision.")
+    return Command(resume={"approved": False, "feedback": resume.feedback})
+
+
+def _stream(ctx: UserContext, graph: Any, graph_input: Any, config: dict[str, Any]) -> Iterator[str]:
+    for chunk in graph.stream(graph_input, config, stream_mode="updates"):
+        for node, update in chunk.items():
+            if node == "__interrupt__":
+                for pending in update:
+                    yield _interrupt_event(ctx, graph, config, pending.value)
+                continue
+            if node in NODE_LABELS:
+                yield sse("status", {"step": NODE_LABELS[node]})
+            for msg in (update or {}).get("messages", []):
+                if isinstance(msg, AIMessage):
+                    yield sse("message", {"text": str(msg.content)})
+
+
+def _interrupt_event(ctx: UserContext, graph: Any, config: dict[str, Any], value: dict[str, Any]) -> str:
+    if value.get("type") == "questions":
+        return sse("questions", {"questions": value["questions"], "round": value.get("round", 0)})
+    values = graph.get_state(config).values
+    preview = plan_service.build_preview(
+        ctx, value["draft"], values.get("answers", {}), value.get("care_area"), value.get("flags", [])
+    )
+    return sse("plan", preview.model_dump(mode="json"))

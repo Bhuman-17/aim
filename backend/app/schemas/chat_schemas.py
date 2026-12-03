@@ -1,0 +1,70 @@
+"""
+chat_schemas.py — The shapes of chat requests and of the plan preview the chat shows.
+
+Called by: api/routes/chat_routes.py, services/chat_service.py, services/plan_service.py
+Calls:     pydantic
+Tested in: tests/unit/services/test_plan_service.py, tests/unit/services/test_chat_service.py
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class ChatMessageIn(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    thread_id: str | None = Field(default=None, max_length=80)
+
+
+class ResumeIn(BaseModel):
+    """Exactly one of: answers to questions, an approval, or a change request."""
+
+    answers: dict[str, str] | None = None
+    approve: bool | None = None
+    feedback: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def one_kind(self) -> ResumeIn:
+        given = [self.answers is not None, self.approve is True, bool(self.feedback)]
+        if sum(given) != 1:
+            raise ValueError("Send answers, approve=true, or feedback - exactly one of them.")
+        return self
+
+
+class PreviewStep(BaseModel):
+    position: int
+    title: str
+    description: str
+    est_minutes: int
+    optional: bool
+    source_ref: dict[str, Any] | None
+    latest_by: datetime | None = None  # countdown plans
+
+
+class PreviewSession(BaseModel):
+    step_position: int
+    title: str
+    starts_at: datetime
+    ends_at: datetime
+
+
+class PlanPreviewOut(BaseModel):
+    title: str
+    domain: str
+    plan_shape: str
+    summary: str
+    steps: list[PreviewStep]
+    sessions: list[PreviewSession]  # every session that would be booked
+    fits: bool
+    needed_minutes: int
+    available_minutes: int
+    leftover_minutes: int
+    options: list[str]  # when it doesn't fit: more_time | later_date | drop_optional
+    ends_on: datetime  # the deadline / fixed date / end of the routine
+    care_area: str | None = None
+    care_note: str | None = None
+    disclaimer: str
+    flags: list[str] = Field(default_factory=list)

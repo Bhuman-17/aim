@@ -16,7 +16,14 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import calendar_routes, event_routes, goal_routes, health_routes, me_routes
+from app.api.routes import (
+    calendar_routes,
+    chat_routes,
+    event_routes,
+    goal_routes,
+    health_routes,
+    me_routes,
+)
 from app.core.config import get_settings
 from app.core.errors import add_error_handlers
 from app.core.logging import configure_logging
@@ -51,6 +58,7 @@ def create_app() -> FastAPI:
         goal_routes.router,
         event_routes.router,
         calendar_routes.router,
+        chat_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 
