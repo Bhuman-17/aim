@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from app.skills.conflict_checker import find_conflicts
 from app.skills.effort_estimator import estimate_step_minutes
 from app.skills.priority_score import calculate_priority_score
+from app.skills.replanner import rebook_missed, replan_for_event
 from app.skills.scheduler import schedule_steps
 from app.skills.slot_finder import find_free_slots
 
@@ -67,6 +68,20 @@ SKILLS: dict[str, GovernedSkill] = {
             function=find_conflicts,
             allowed_agents=frozenset({"replanner"}),
             description="Which sessions a new event clashes with, and what to do with each",
+        ),
+        GovernedSkill(
+            name="replanner",
+            category="calendar",
+            function=replan_for_event,
+            allowed_agents=frozenset({"replanner"}),
+            description="Moves or shortens only the clashing sessions, keeping order and deadline",
+        ),
+        GovernedSkill(
+            name="rebook-missed",
+            category="calendar",
+            function=rebook_missed,
+            allowed_agents=frozenset({"replanner"}),
+            description="Finds new time for missed or partly done work before the deadline",
         ),
     ]
 }

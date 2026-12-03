@@ -23,6 +23,8 @@ from app.api.routes import (
     goal_routes,
     health_routes,
     me_routes,
+    plan_change_routes,
+    session_routes,
 )
 from app.core.config import get_settings
 from app.core.errors import add_error_handlers
@@ -59,6 +61,8 @@ def create_app() -> FastAPI:
         event_routes.router,
         calendar_routes.router,
         chat_routes.router,
+        plan_change_routes.router,
+        session_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

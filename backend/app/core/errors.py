@@ -46,6 +46,13 @@ class ValidationFailedError(PilotError):
     code = "validation_failed"
 
 
+class ConflictError(PilotError):
+    """The data changed since the user looked at it (e.g. a re-plan proposal went stale)."""
+
+    status_code = 409
+    code = "conflict"
+
+
 class UnauthorizedError(PilotError):
     status_code = 401
     code = "unauthorized"

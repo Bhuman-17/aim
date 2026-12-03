@@ -141,7 +141,7 @@ def _place_one_session(
             if sessions_per_day.get(start.date(), 0) >= rules.max_sessions_per_day:
                 continue
             booked = TimeBlock(start, end)
-            _consume(slots, index, booked, rules.break_minutes)
+            consume_slot(slots, index, booked, rules.break_minutes)
             sessions_per_day[start.date()] = sessions_per_day.get(start.date(), 0) + 1
             return booked
     return None
@@ -157,7 +157,7 @@ def _lengths_to_try(remaining: int, rules: SchedulingRules) -> list[int]:
     return lengths
 
 
-def _consume(slots: list[TimeBlock], index: int, booked: TimeBlock, break_minutes: int) -> None:
+def consume_slot(slots: list[TimeBlock], index: int, booked: TimeBlock, break_minutes: int) -> None:
     """Remove the booked time (plus a short break after it) from the free slot it came from."""
     slot = slots.pop(index)
     pieces: list[TimeBlock] = []

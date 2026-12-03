@@ -102,3 +102,24 @@ def test_chat_threads_are_private(two_users):
             assert cur.fetchone()[0] == 1
             cur.execute("DELETE FROM checkpoints WHERE thread_id = %s", (thread,))
         conn.commit()
+
+
+def test_plan_changes_are_private(two_users):
+    """Re-plan proposals (with or without a goal) are visible only to the user who asked."""
+    alice, bob = two_users
+    with psycopg.connect(DB_URL) as conn:
+        with conn.cursor() as cur:
+            as_user(cur, alice)
+            cur.execute(
+                "INSERT INTO plan_changes (requested_by, reason) VALUES (%s, 'test') RETURNING id", (alice,)
+            )
+            change_id = cur.fetchone()[0]
+            cur.execute("SELECT count(*) FROM plan_changes WHERE id = %s", (change_id,))
+            assert cur.fetchone()[0] == 1
+        with conn.cursor() as cur:
+            as_user(cur, bob)
+            cur.execute("SELECT count(*) FROM plan_changes WHERE id = %s", (change_id,))
+            assert cur.fetchone()[0] == 0
+            cur.execute("UPDATE plan_changes SET status = 'applied' WHERE id = %s", (change_id,))
+            assert cur.rowcount == 0
+        conn.rollback()

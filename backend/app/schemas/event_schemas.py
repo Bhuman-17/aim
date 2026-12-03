@@ -17,6 +17,7 @@ from datetime import datetime
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.models.event import EventKind
+from app.schemas.replan_schemas import PlanChangeOut
 
 
 class EventCreate(BaseModel):
@@ -60,7 +61,7 @@ class EventOut(BaseModel):
 
 
 class ClashOut(BaseModel):
-    """A planned session the new event clashes with. Day 3's re-planner acts on these."""
+    """A planned session the new event clashes with (the plan change says what happens to it)."""
 
     session_id: str
     step_id: str
@@ -73,6 +74,7 @@ class ClashOut(BaseModel):
 class EventCreatedOut(BaseModel):
     event: EventOut
     clashes: list[ClashOut]
+    plan_change: PlanChangeOut | None = None  # how AIm re-plans around the clash (proposed or applied)
 
 
 class CalendarItemOut(BaseModel):

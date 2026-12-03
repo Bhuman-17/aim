@@ -2,14 +2,15 @@
 calendar_service.py — Business logic for the calendar: events, busy time, free time, clashes.
 
 Called by: api/routes/event_routes.py, api/routes/calendar_routes.py,
-           agents/replanner_agent.py (Day 3), services/plan_service.py (Day 2)
+           services/plan_service.py, services/replan_service.py
 Calls:     repositories/event_repository.py, repositories/work_session_repository.py,
            repositories/user_repository.py, skills/recurrence.py, skills/slot_finder.py,
-           skills/conflict_checker.py
+           skills/conflict_checker.py, services/replan_service.py (after an event clashes)
 Tested in: tests/unit/services/test_calendar_service.py
 
 This file decides WHAT happens; the skills do the time maths; the repositories do the SQL.
-Day 1: adding an event reports which sessions it clashes with. Day 3: the re-planner moves them.
+Adding or moving a one-off event reports the sessions it clashes with and asks replan_service for a
+plan change (proposed, or applied straight away when approval_mode is "auto").
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from app.schemas.event_schemas import (
     EventUpdate,
     FreeSlotOut,
 )
+from app.services import replan_service
 from app.services.space_access import resolve_writable_space
 from app.skills.conflict_checker import PlannedSession, find_conflicts
 from app.skills.recurrence import expand_occurrences
@@ -72,12 +74,16 @@ def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[Cale
     return sorted(items, key=lambda item: item.starts_at)
 
 
-def busy_blocks(ctx: UserContext, start: datetime, end: datetime) -> list[TimeBlock]:
-    """Everything that occupies time: event occurrences plus planned work sessions."""
+def busy_blocks(
+    ctx: UserContext, start: datetime, end: datetime, exclude_session_ids: set[uuid.UUID] | None = None
+) -> list[TimeBlock]:
+    """Everything that occupies time: event occurrences plus planned work sessions (minus excluded ones)."""
     blocks: list[TimeBlock] = []
     for event in event_repository.list_events_touching(ctx.db, start, end):
         blocks.extend(_event_blocks(ctx, event, start, end))
     for session in work_session_repository.list_planned_sessions(ctx.db, start, end):
+        if exclude_session_ids and session.id in exclude_session_ids:
+            continue
         blocks.append(TimeBlock(session.starts_at.astimezone(ctx.tz), session.ends_at.astimezone(ctx.tz)))
     return blocks
 
@@ -93,10 +99,16 @@ def day_window_for_user(ctx: UserContext) -> DayWindow:
     )
 
 
-def free_blocks(ctx: UserContext, start: datetime, end: datetime, min_minutes: int = 30) -> list[TimeBlock]:
-    """Free time inside the user's working hours, in their time zone (used by plan_service too)."""
+def free_blocks(
+    ctx: UserContext,
+    start: datetime,
+    end: datetime,
+    min_minutes: int = 30,
+    exclude_session_ids: set[uuid.UUID] | None = None,
+) -> list[TimeBlock]:
+    """Free time inside the user's working hours, in their time zone (used by plan/replan services too)."""
     return find_free_slots(
-        busy=busy_blocks(ctx, start, end),
+        busy=busy_blocks(ctx, start, end, exclude_session_ids),
         window_start=start.astimezone(ctx.tz),
         window_end=end.astimezone(ctx.tz),
         day_window=day_window_for_user(ctx),
@@ -127,7 +139,7 @@ def add_event(
             source=source,
         ),
     )
-    return EventCreatedOut(event=EventOut.model_validate(event), clashes=_clashes_for(ctx, event))
+    return _created(ctx, event)
 
 
 def update_event(ctx: UserContext, event_id: uuid.UUID, changes: EventUpdate) -> EventCreatedOut:
@@ -140,7 +152,7 @@ def update_event(ctx: UserContext, event_id: uuid.UUID, changes: EventUpdate) ->
     if event.ends_at <= event.starts_at:
         raise ValidationFailedError("The event must end after it starts.")
     ctx.db.flush()
-    return EventCreatedOut(event=EventOut.model_validate(event), clashes=_clashes_for(ctx, event))
+    return _created(ctx, event)
 
 
 def delete_event(ctx: UserContext, event_id: uuid.UUID) -> None:
@@ -149,6 +161,15 @@ def delete_event(ctx: UserContext, event_id: uuid.UUID) -> None:
         raise NotFoundError("Event")
     resolve_writable_space(ctx, event.space_id)
     event_repository.delete_event(ctx.db, event)
+
+
+def _created(ctx: UserContext, event: Event) -> EventCreatedOut:
+    clashes = _clashes_for(ctx, event)
+    change = None
+    if clashes:
+        block = TimeBlock(event.starts_at, event.ends_at)
+        change = replan_service.replan_after_event(ctx, block, event.title)
+    return EventCreatedOut(event=EventOut.model_validate(event), clashes=clashes, plan_change=change)
 
 
 def _clashes_for(ctx: UserContext, event: Event) -> list[ClashOut]:
