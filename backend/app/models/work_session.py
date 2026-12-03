@@ -8,7 +8,7 @@ Tested in: tests/integration/test_plan_flow.py (Day 2)
 Named "work session" (not "session") so it is never confused with a database session
 (db/session.py) or a login session. In the UI it is simply called a "session".
 `actual_minutes` is filled when a session is marked done or partial; comparing it with the
-planned length is how Pilot learns each user's calibration factor.
+planned length is how AIm learns each user's calibration factor.
 """
 
 from __future__ import annotations

@@ -6,7 +6,7 @@ Calls:     db/base.py
 Tested in: tests/integration/test_event_routes.py
 
 Examples: "Meet a friend" (fixed), "College 9-4 every weekday" (fixed, recurring),
-"Gym" (flexible: Pilot may suggest moving it). `recurrence` is an RFC 5545 RRULE string,
+"Gym" (flexible: AIm may suggest moving it). `recurrence` is an RFC 5545 RRULE string,
 e.g. "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", expanded with python-dateutil when needed.
 This replaces the old code that inserted ~2,500 fixed rows on every home page visit.
 """
@@ -25,8 +25,8 @@ from app.db.base import Base, CreatedAtMixin, IdMixin
 
 
 class EventKind(StrEnum):
-    FIXED = "fixed"  # never moved by Pilot
-    FLEXIBLE = "flexible"  # Pilot may propose moving it
+    FIXED = "fixed"  # never moved by AIm
+    FLEXIBLE = "flexible"  # AIm may propose moving it
 
 
 class EventSource(StrEnum):

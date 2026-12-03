@@ -2,9 +2,9 @@
 
 > **Product name: AIm** · logo "Summit A" (an A shaped like a mountain with a flag on top) ·
 > tagline everywhere: **"What's your AIm?"** (sign-in headline and boot screen).
-> First task of the next session: rename "Pilot" to "AIm" in all user-facing text, README, docs,
-> page titles and package names (`pilot-frontend` → `aim-frontend`, `pilot-backend` → `aim-backend`,
-> FastAPI title "AIm API"). Keep folder names, database names and the `pilot_app` role as they are.
+> Rename done (3 Dec 2026, night run): user-facing text, README, docs, page titles and package names
+> say "AIm" (`aim-frontend`, `aim-backend`, FastAPI title "AIm API"). Folder names, database names,
+> the `pilot_app` role and code identifiers (`PilotState`, `PilotError`, `usePilotData`) stay as they are.
 > Logo, icon and boot animation are already in `frontend/src/components/brand/` and `frontend/public/`
 > (see `docs/DESIGN.md` → Brand).
 

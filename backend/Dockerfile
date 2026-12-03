@@ -1,4 +1,4 @@
-# Pilot backend image (used by Render and docker compose --profile full).
+# AIm backend image (used by Render and docker compose --profile full).
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

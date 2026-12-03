@@ -5,7 +5,7 @@ Called by: api/deps.py (one database session per request)
 Calls:     SQLAlchemy, Postgres
 Tested in: tests/integration/test_row_level_security.py
 
-How row-level security (RLS) works in Pilot:
+How row-level security (RLS) works in AIm:
   1. The app connects as `pilot_app`, a role that does NOT own the tables, so Postgres
      always applies the RLS policies to it (the policies live in alembic/versions/0001_...).
   2. At the start of every request's transaction we run
@@ -61,7 +61,7 @@ def set_current_user(db: Session, user_id: uuid.UUID) -> None:
 
 def get_or_create_user_id(db: Session, sub: str, email: str | None, name: str | None) -> uuid.UUID:
     """
-    Find (or create, on first sign-in) the Pilot user for an Auth0 id. This calls a
+    Find (or create, on first sign-in) the AIm user for an Auth0 id. This calls a
     SECURITY DEFINER function, the one safe way to look up a user before we know who they are;
     it also creates their personal space and default preferences.
     """

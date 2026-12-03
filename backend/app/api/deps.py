@@ -8,7 +8,7 @@ Tested in: tests/integration/test_auth.py
 What happens on every request, in order:
   1. Read the Authorization header and verify the token (or use the local dev login).
   2. Open one database transaction.
-  3. Find or create the Pilot user for this login.
+  3. Find or create the AIm user for this login.
   4. Set app.user_id so row-level security knows who is asking.
   5. Hand the route a UserContext. When the route returns, the transaction commits
      (or rolls back if anything raised).

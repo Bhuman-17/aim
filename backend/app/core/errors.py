@@ -1,5 +1,5 @@
 """
-errors.py — Pilot's own error types and how each becomes an HTTP response.
+errors.py — AIm's own error types and how each becomes an HTTP response.
 
 Called by: services raise these; app/main.py registers `add_error_handlers`
 Calls:     FastAPI

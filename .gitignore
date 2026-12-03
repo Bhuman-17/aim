@@ -33,3 +33,6 @@ Thumbs.db
 # Playwright
 playwright-report/
 test-results/
+
+# TypeScript incremental build info
+*.tsbuildinfo

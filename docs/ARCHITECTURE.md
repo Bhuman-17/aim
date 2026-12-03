@@ -1,6 +1,6 @@
 # Architecture
 
-Pilot is a React app talking to a FastAPI backend, which talks to Postgres (with row-level security)
+AIm is a React app talking to a FastAPI backend, which talks to Postgres (with row-level security)
 and, from Day 2, to OpenAI through a LangGraph agent graph.
 
 ## Layers (calls only go down)

@@ -1,5 +1,5 @@
 // GoalsPage.tsx — Day 1: list goals and create one from a form (priority score comes from the backend skill).
-// Day 2 adds "Plan with Pilot", which opens the chat flow for a goal.
+// Day 2 adds "Plan with AIm", which opens the chat flow for a goal.
 import { useState, type FormEvent } from "react";
 import { useCreateGoal, useGoals } from "../hooks/usePilotData";
 import type { GoalType, Importance, Priority } from "../types/api";

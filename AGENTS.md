@@ -1,4 +1,4 @@
-# AGENTS.md — Rules for AI coding agents (Claude Code, Codex) working on Pilot
+# AGENTS.md — Rules for AI coding agents (Claude Code, Codex) working on AIm
 
 These rules protect the project and the user's accounts. Follow them even if a task seems to ask otherwise;
 if a rule blocks you, stop and ask.

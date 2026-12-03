@@ -1,7 +1,7 @@
 [project]
-name = "pilot-backend"
+name = "aim-backend"
 version = "0.1.0"
-description = "Pilot: an agentic planner for study, work, trips and teams"
+description = "AIm: an agentic planner for any goal"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",

@@ -35,9 +35,7 @@ def create_app() -> FastAPI:
 
         sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.app_env, traces_sample_rate=0.1)
 
-    app = FastAPI(
-        title="Pilot API", version="0.1.0", description="Agentic planner for study, work, trips and teams"
-    )
+    app = FastAPI(title="AIm API", version="0.1.0", description="Agentic planner for any goal")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_url],
@@ -57,7 +55,7 @@ def create_app() -> FastAPI:
         app.include_router(router, prefix=API_PREFIX)
 
     logging.getLogger(__name__).info(
-        "Pilot API started (env=%s, auth=%s)", settings.app_env, settings.auth_mode
+        "AIm API started (env=%s, auth=%s)", settings.app_env, settings.auth_mode
     )
     return app
 

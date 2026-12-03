@@ -1,7 +1,7 @@
-# Pilot — an agentic planner for everything
+# AIm — an agentic planner for everything
 
 Type a goal ("Build an agentic RAG project in 6 weeks", "Delhi trip 6–9 Dec", "Our team ships the
-app by 15 Jan"). Pilot asks a few smart questions, builds a plan with a source for every step, fits it
+app by 15 Jan"). AIm asks a few smart questions, builds a plan with a source for every step, fits it
 into your real calendar, and re-plans when life changes (quick events, missed sessions, team meetings).
 
 **Core rule:** the model asks and explains; it never invents numbers. Hours, dates and schedules
@@ -45,8 +45,8 @@ AUTH_MODE=local
 1. **Neon** → New project "pilot" → copy the owner connection string into `DB_MIGRATION_URL`.
    In the SQL editor run `CREATE ROLE pilot_app LOGIN PASSWORD '<new password>';`, then run the
    migration from your machine, then put the `pilot_app` connection string into `DB_URL`.
-2. **Auth0** (same tenant as FinDoc is fine) → APIs → Create API "Pilot API", identifier e.g.
-   `https://api.pilot.local` → `API_AUDIENCE`. Applications → Create "Pilot Web" (Single Page App),
+2. **Auth0** (same tenant as FinDoc is fine) → APIs → Create API "AIm API", identifier e.g.
+   `https://api.aim.local` → `API_AUDIENCE`. Applications → Create "AIm Web" (Single Page App),
    allowed callback/logout/web origin `http://localhost:5173` → put domain + client id in
    `VITE_AUTH0_*` in the root `.env`. Create two test users for browser tests.
 3. **Langfuse** → New project "pilot" → keys into `LANGFUSE_*`.

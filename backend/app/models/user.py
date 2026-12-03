@@ -5,7 +5,7 @@ Called by: repositories/user_repository.py
 Calls:     db/base.py
 Tested in: tests/integration/test_row_level_security.py
 
-`auth_sub` is Auth0's permanent id for the person; `id` is Pilot's own id used everywhere else.
+`auth_sub` is Auth0's permanent id for the person; `id` is AIm's own id used everywhere else.
 """
 
 from __future__ import annotations

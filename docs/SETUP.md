@@ -32,7 +32,7 @@ each dashboard (backend names into Render, `VITE_*` into Vercel).
 1. **Neon:** new project "pilot" → owner connection string → `DB_MIGRATION_URL`; SQL editor:
    `CREATE ROLE pilot_app LOGIN PASSWORD '<new password>';` → run `uv run alembic upgrade head`
    from your machine → `pilot_app` connection string → `DB_URL`.
-2. **Auth0:** create API "Pilot API" (identifier → `API_AUDIENCE`) and SPA app "Pilot Web"
+2. **Auth0:** create API "AIm API" (identifier → `API_AUDIENCE`) and SPA app "AIm Web"
    (callback/logout/web origin: your Vercel URL and `http://localhost:5173`); set `AUTH_MODE=auth0`
    and the `VITE_AUTH0_*` values. Create two test users.
 3. **Render** (backend Docker, 1 CPU / 2 GB) and **Vercel** (frontend): copy env values into their dashboards.
