@@ -93,7 +93,7 @@ export function ChatPage() {
         <div ref={endRef} />
 
         <form
-          className="sticky bottom-20 flex gap-2 rounded-2xl border border-border bg-surface p-2 lg:bottom-4"
+          className="flex gap-2 rounded-2xl border border-border bg-surface p-2"
           onSubmit={(e) => {
             e.preventDefault();
             submit();

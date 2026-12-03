@@ -73,7 +73,7 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
               </p>
               <p className="text-sm text-muted">{s.description}</p>
               <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
-                <span>{hours(s.est_minutes)}</span>
+                {plan.plan_shape !== "routine" && <span>{hours(s.est_minutes)}</span>}
                 {s.latest_by && <span>by {formatDay(s.latest_by)}</span>}
                 {s.source_ref?.url ? (
                   <a className="text-accent underline" href={s.source_ref.url} target="_blank" rel="noreferrer noopener">

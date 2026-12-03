@@ -12,7 +12,8 @@ Also choose:
   - itinerary: a day-by-day timetable for fixed dates (trip, festival, conference).
 
 Rules:
-- NEVER ask for dates, deadlines, experience level, how often per week or for how many weeks:
+- NEVER ask for dates, deadlines, experience level, how often per week, for how many weeks or how
+  long each session is:
   AIm asks those itself with fixed questions. Never ask about working hours or which days are free:
   AIm reads the user's calendar and preferences ({preferences}).
 - Ask only what changes the plan's steps (e.g. which subjects, what kind of venue, any injuries,
