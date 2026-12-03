@@ -12,6 +12,7 @@ every query to what the current user may see. Filters here are for meaning, not 
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -48,3 +49,9 @@ def update_preferences(db: Session, preference: Preference, changes: dict[str, o
         setattr(preference, field, value)
     db.flush()
     return preference
+
+
+def set_terms_accepted(db: Session, user: User, accepted_at: datetime) -> User:
+    user.terms_accepted_at = accepted_at
+    db.flush()
+    return user

@@ -9,7 +9,7 @@ Tested in: tests/unit/schemas/test_me_schemas.py
 from __future__ import annotations
 
 import uuid
-from datetime import time
+from datetime import datetime, time
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -58,5 +58,6 @@ class MeOut(BaseModel):
     display_name: str | None
     email: str | None
     timezone: str
+    terms_accepted_at: datetime | None  # None = show the consent screen first
     spaces: list[SpaceOut]
     preferences: PreferencesOut

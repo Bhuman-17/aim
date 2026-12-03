@@ -29,3 +29,8 @@ def change_preferences(
     changes: PreferencesUpdate, ctx: UserContext = Depends(get_user_context)
 ) -> PreferencesOut:
     return me_service.update_preferences(ctx, changes)
+
+
+@router.post("/accept-terms", response_model=MeOut)
+def accept_terms(ctx: UserContext = Depends(get_user_context)) -> MeOut:
+    return me_service.accept_terms(ctx)

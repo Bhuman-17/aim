@@ -24,6 +24,7 @@ def get_me(ctx: UserContext) -> MeOut:
         display_name=user.display_name,
         email=user.email,
         timezone=user.timezone,
+        terms_accepted_at=user.terms_accepted_at,
         spaces=[SpaceOut.model_validate(space) for space in user_repository.list_spaces(ctx.db)],
         preferences=PreferencesOut.model_validate(preferences),
     )
@@ -35,3 +36,13 @@ def update_preferences(ctx: UserContext, changes: PreferencesUpdate) -> Preferen
         raise NotFoundError("Preferences")
     updated = user_repository.update_preferences(ctx.db, preferences, changes.model_dump(exclude_none=True))
     return PreferencesOut.model_validate(updated)
+
+
+def accept_terms(ctx: UserContext) -> MeOut:
+    """Record that the user accepted the consent screen (docs/DISCLAIMERS.md, section 1). Idempotent."""
+    user = user_repository.get_user(ctx.db, ctx.user_id)
+    if user is None:
+        raise NotFoundError("User")
+    if user.terms_accepted_at is None:
+        user_repository.set_terms_accepted(ctx.db, user, ctx.now())
+    return get_me(ctx)

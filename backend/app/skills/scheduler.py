@@ -12,6 +12,7 @@ Rules it guarantees (each one has a test):
   4. Session length follows the user's focus level (fixes the old bug where every session was 30 min).
   5. At most `max_sessions_per_day` sessions per day for one goal, so a goal can't eat a whole day.
   6. If the plan doesn't fit, it says exactly how many minutes are left over instead of failing silently.
+  7. A step with `latest_end` (countdown plans) is never booked after that moment.
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ class StepToSchedule:
     step_id: str
     title: str
     minutes: int
+    latest_end: datetime | None = None  # countdown plans: this step must be finished by then
 
 
 @dataclass(frozen=True)
@@ -105,8 +107,11 @@ def schedule_steps(
             continue
 
         remaining = step.minutes
+        step_deadline = min(deadline, step.latest_end) if step.latest_end else deadline
         while remaining > 0:
-            placed = _place_one_session(slots, sessions_per_day, earliest_start, deadline, rules, remaining)
+            placed = _place_one_session(
+                slots, sessions_per_day, earliest_start, step_deadline, rules, remaining
+            )
             if placed is None:
                 result.unscheduled_minutes[step.step_id] = remaining
                 blocked = True

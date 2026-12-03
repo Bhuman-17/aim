@@ -103,3 +103,16 @@ def test_property_no_overlaps_and_inside_free_slots():
             assert any(slot.contains(block) for slot in slots)
         booked = sum(b.minutes for b in blocks)
         assert booked + result.leftover_minutes >= result.needed_minutes
+
+
+def test_rule_7_step_never_booked_after_its_latest_end():
+    latest = MONDAY.replace(hour=21)  # only 2 hours of Monday evening are allowed for step "a"
+    steps = [StepToSchedule("a", "Book venue", 180, latest_end=latest), StepToSchedule("b", "Invites", 60)]
+    result = schedule_steps(
+        steps,
+        [evening(0), evening(1)],
+        SchedulingRules(session_minutes=60, max_sessions_per_day=4, break_minutes=0),
+        MONDAY + timedelta(days=3),
+    )
+    assert all(s.block.end <= latest for s in result.sessions if s.step_id == "a")
+    assert result.unscheduled_minutes == {"a": 60, "b": 60}  # order rule: b waits for a

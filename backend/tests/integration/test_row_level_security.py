@@ -70,3 +70,35 @@ def test_users_cannot_see_or_change_each_others_goals(two_users):
                     (alice_space, bob),
                 )
         conn.rollback()
+
+
+def test_chat_threads_are_private(two_users):
+    """Conversation memory (LangGraph checkpoints) follows the same rule: own threads only."""
+    alice, bob = two_users
+    thread = f"{alice}:{uuid.uuid4()}"
+    with psycopg.connect(DB_URL) as conn:
+        with conn.cursor() as cur:
+            as_user(cur, alice)
+            cur.execute(
+                "INSERT INTO checkpoints (thread_id, checkpoint_id, checkpoint) VALUES (%s, 'c1', '{}')",
+                (thread,),
+            )
+        conn.commit()
+
+        with conn.cursor() as cur:
+            as_user(cur, bob)
+            cur.execute("SELECT count(*) FROM checkpoints WHERE thread_id = %s", (thread,))
+            assert cur.fetchone()[0] == 0
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                cur.execute(
+                    "INSERT INTO checkpoints (thread_id, checkpoint_id, checkpoint) VALUES (%s, 'c2', '{}')",
+                    (thread,),
+                )
+        conn.rollback()
+
+        with conn.cursor() as cur:
+            as_user(cur, alice)
+            cur.execute("SELECT count(*) FROM checkpoints WHERE thread_id = %s", (thread,))
+            assert cur.fetchone()[0] == 1
+            cur.execute("DELETE FROM checkpoints WHERE thread_id = %s", (thread,))
+        conn.commit()
