@@ -70,6 +70,29 @@ iPhone 13 and Chromium 1280 px: no console errors, no horizontal scroll. Found a
   insights + progress services, integration on aim-dev (all 6 queries run; Alice never sees Bob's
   minutes; a bad time zone never reaches the DB), 7 new frontend tests.
 
+### 5. Day 6 — Teams-lite — done (branch `day6/teams`) · feature freeze
+- **Migration `0005`** (applied to aim-dev): `invitations` (only the sha256 of the token; 7 days; once;
+  only the invited email), SECURITY DEFINER `app_create_team`, `app_accept_invite`, `app_team_members`,
+  `app_team_busy` (start / end / repeat rule only, max 62 days). **Fixed a hole from 0001:** any member
+  could add people or change roles; memberships now need owner/lead to add/change/remove, nobody can
+  touch an owner row, anyone but the owner may leave.
+- **Fixed a privacy bug** found on the way: the calendar listed every session RLS let you read, so a
+  teammate's sessions on a shared goal showed up in yours. Sessions are now filtered by user.
+- **Backend:** `team_service` (create, invite by SMTP with a copy-link fallback, join, roles, leave,
+  share a goal, assign steps — future sessions move to the assignee and overlaps with their busy time
+  are counted — common free slots, workload), `integrations/mailer.py`, `/api/v1/teams/*` routes.
+- **Frontend:** Teams (side nav on laptops; a "Teams" button on the Goals page on phones), team page
+  with Shared goals, Workload chart (Assigned teal / Done accent, table view, ErrorBoundary), "When
+  is everyone free?" (30 min / 1 h / 2 h), Members (roles, invite, waiting invites, leave), and
+  `/join/<token>` that joins only on an explicit tap.
+- **RLS proofs** (`tests/integration/test_teams.py`, aim-dev): a teammate never sees another member's
+  personal event (direct SQL, calendar, busy function columns, free slots skip it, an outsider gets
+  nothing); a member can't add people or promote themselves; viewers read only; invite flow.
+- **Checked in the browser** at 1280 and 390 px with SMTP pointed at a closed local port (no email
+  was sent): create team, invite (the copy link appears), share a goal, assign a step, free slots;
+  no console errors, no horizontal scroll. This left a team "QA crew" with your Couch-to-5K goal in
+  it on aim-dev (dev data).
+
 ---
 
 ## Overnight run 3→4 Dec 2026 — morning summary (branch `night/2026-12-03`, not merged)

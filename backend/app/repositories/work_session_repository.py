@@ -22,20 +22,32 @@ from app.models.work_session import WorkSession, WorkSessionStatus
 
 
 def list_sessions_with_titles(
-    db: Session, range_start: datetime, range_end: datetime
+    db: Session, user_id: uuid.UUID, range_start: datetime, range_end: datetime
 ) -> list[tuple[WorkSession, str]]:
-    """Sessions overlapping the range, each with its step's title (for the calendar)."""
+    """This user's sessions overlapping the range, each with its step's title (for the calendar).
+
+    Filtered by user, not only by row-level security: in a team goal, RLS lets every member see
+    every session, but a teammate's session is not MY time.
+    """
     query = (
         select(WorkSession, Step.title)
         .join(Step, Step.id == WorkSession.step_id)
-        .where(WorkSession.starts_at < range_end, WorkSession.ends_at > range_start)
+        .where(
+            WorkSession.user_id == user_id,
+            WorkSession.starts_at < range_end,
+            WorkSession.ends_at > range_start,
+        )
         .order_by(WorkSession.starts_at)
     )
     return [(session, title) for session, title in db.execute(query).all()]
 
 
-def list_planned_sessions(db: Session, range_start: datetime, range_end: datetime) -> list[WorkSession]:
+def list_planned_sessions(
+    db: Session, user_id: uuid.UUID, range_start: datetime, range_end: datetime
+) -> list[WorkSession]:
+    """This user's planned sessions overlapping the range (their busy time)."""
     query = select(WorkSession).where(
+        WorkSession.user_id == user_id,
         WorkSession.status == WorkSessionStatus.PLANNED,
         WorkSession.starts_at < range_end,
         WorkSession.ends_at > range_start,

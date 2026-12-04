@@ -128,6 +128,30 @@ GET /progress  -> progress_service -> goal_repository + progress_repository (2 q
 - Charts (Recharts) each sit in an `ErrorBoundary` with a "Show as table" view; colours "You" =
   accent `#4338CA`, "Plan" = teal `#0D9488` (pair validated for colour-blind separation).
 
+## Teams-lite (Day 6)
+
+```text
+/teams, /teams/:id, /join/:token -> api/routes/team_routes.py -> services/team_service.py
+  create      -> app_create_team()             (SECURITY DEFINER: team space + owner row in one call)
+  invite      -> invitations row (sha256 of the token only, 7 days) -> integrations/mailer.py (SMTP)
+                 the email fails? the invite stays and the link is returned to copy
+  join        -> app_accept_invite(hash)       (valid, unexpired, unused, and the caller's own email)
+  members     -> app_team_members()            (names + roles, only for members of that team)
+  roles       -> memberships policies (0005): add / change / remove need owner or lead; nobody
+                 touches an owner row; anyone but the owner may leave
+  share goal  -> the creator moves a planned goal into the team space (RLS: members can read it)
+  assign step -> steps.assignee_id; future planned sessions move to the assignee; overlaps with
+                 their busy time are counted (only "busy", never titles)
+  free slots  -> app_team_busy()               (start/end/repeat rule only; no titles, ids or space)
+                 -> skills/recurrence.expand_occurrences + skills/slot_finder.find_free_slots
+  workload    -> team_repository.workload (estimates, still booked, done per assignee)
+```
+
+Roles: owner > lead (invite, change roles) > member (take a free step) > viewer (read only).
+Personal events live in the owner's personal space, which has no other members, so RLS never
+shows them to a teammate; tests/integration/test_teams.py proves it four ways (direct SQL, the
+calendar, the busy function's columns, an outsider gets nothing).
+
 ## Re-planning (Day 3)
 
 ```text

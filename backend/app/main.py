@@ -27,6 +27,7 @@ from app.api.routes import (
     plan_change_routes,
     progress_routes,
     session_routes,
+    team_routes,
 )
 from app.core.config import get_settings
 from app.core.errors import add_error_handlers
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
         session_routes.router,
         document_routes.router,
         progress_routes.router,
+        team_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

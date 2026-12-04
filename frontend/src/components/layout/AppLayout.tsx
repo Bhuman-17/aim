@@ -1,5 +1,6 @@
 // AppLayout.tsx — The frame around every page: side navigation on desktop, bottom tabs on phones.
 // Mobile first: bottom tabs below 1024 px, side navigation on laptops (docs/DESIGN.md → Phone and laptop).
+// Teams is in the side navigation only; on phones it is reached from the Goals page (five tabs fit).
 import { NavLink, Outlet } from "react-router-dom";
 import { AimMark, AimWordmark } from "../brand/AimLogo";
 
@@ -24,7 +25,7 @@ export function AppLayout() {
           <AimMark size={28} />
           <AimWordmark className="text-xl" />
         </span>
-        {tabs.map((tab) => (
+        {[...tabs.slice(0, 4), { to: "/teams", label: "Teams" }, tabs[4]].map((tab) => (
           <NavLink key={tab.to} to={tab.to} className={linkClass}>
             {tab.label}
           </NavLink>

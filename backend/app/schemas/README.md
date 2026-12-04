@@ -4,3 +4,4 @@ Pydantic shapes for API input and output (`<subject>_schemas.py`). Input classes
 
 - `document_schemas.py`: `DocumentOut` (your notes). `ChatMessageIn.document_ids` (max 5) attaches notes to a chat message.
 - `progress_schemas.py`: `ProgressOut` (per goal: cards, burndown, weeks, steps) and the Ask box (`InsightQuestionIn` / `InsightAnswerOut`).
+- `team_schemas.py`: teams, members, invites (`InviteOut.sent` / `link` only right after inviting), shared goals and steps, `WorkloadOut`, `CommonSlotOut`.

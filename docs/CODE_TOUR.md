@@ -68,3 +68,16 @@ Router → Clarifier (questions, `interrupt()`) → Curriculum (steps; minutes f
    `guardrails/input_guard.py` → `agents/safety_gate_agent.py` → `agents/insights_agent.py` →
    `InsightsRunner.run` → `skills/periods.py` + `repositories/insights_repository.py` →
    `guardrails/sql_guard.py` → facts → the answer (numbers checked against the facts).
+
+## 6. "Invite my teammate and split the launch" (Day 6)
+
+1. Teams (side nav, or the Goals page on phones) → `pages/TeamsPage.tsx` → `POST /api/v1/teams` →
+   `api/routes/team_routes.py` → `services/team_service.py create_team` → `repositories/team_repository.py`
+   (`app_create_team`).
+2. Invite → `components/team/MembersSection.tsx` → `POST /teams/{id}/invites` → `team_service.invite` →
+   `integrations/mailer.py SmtpMailer`. The email links to `/join/<token>` → `pages/JoinTeamPage.tsx`
+   → "Join team" → `POST /teams/invites/accept` (token in the body) → `app_accept_invite`.
+3. Share a goal and pick who does each step → `components/team/SharedGoals.tsx` →
+   `POST /teams/{id}/goals`, `PATCH /teams/{id}/steps/{step_id}` → `team_service.assign_step`.
+4. "When is everyone free?" → `components/team/CommonSlots.tsx` → `GET /teams/{id}/free-slots` →
+   `app_team_busy` (busy times only) → `skills/slot_finder.py`. Workload → `components/team/WorkloadChart.tsx`.

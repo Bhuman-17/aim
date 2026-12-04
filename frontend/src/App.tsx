@@ -8,7 +8,10 @@ import { CalendarPage } from "./pages/CalendarPage";
 import { ChatPage } from "./pages/ChatPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { GoalsPage } from "./pages/GoalsPage";
+import { JoinTeamPage } from "./pages/JoinTeamPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { TeamPage } from "./pages/TeamPage";
+import { TeamsPage } from "./pages/TeamsPage";
 
 const pages = [
   { path: "/chat", element: <ChatPage /> },
@@ -16,6 +19,9 @@ const pages = [
   { path: "/goals", element: <GoalsPage /> },
   { path: "/dashboard", element: <DashboardPage /> },
   { path: "/settings", element: <SettingsPage /> },
+  { path: "/teams", element: <TeamsPage /> },
+  { path: "/teams/:teamId", element: <TeamPage /> },
+  { path: "/join/:token", element: <JoinTeamPage /> },
 ];
 
 export default function App() {

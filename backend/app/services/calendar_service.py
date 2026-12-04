@@ -64,7 +64,9 @@ def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[Cale
                     recurring=bool(event.recurrence),
                 )
             )
-    for session, step_title in work_session_repository.list_sessions_with_titles(ctx.db, start, end):
+    for session, step_title in work_session_repository.list_sessions_with_titles(
+        ctx.db, ctx.user_id, start, end
+    ):
         items.append(
             CalendarItemOut(
                 item_type="work_session",
@@ -87,7 +89,7 @@ def busy_blocks(
     blocks: list[TimeBlock] = []
     for event in event_repository.list_events_touching(ctx.db, start, end):
         blocks.extend(_event_blocks(ctx, event, start, end))
-    for session in work_session_repository.list_planned_sessions(ctx.db, start, end):
+    for session in work_session_repository.list_planned_sessions(ctx.db, ctx.user_id, start, end):
         if exclude_session_ids and session.id in exclude_session_ids:
             continue
         blocks.append(TimeBlock(session.starts_at.astimezone(ctx.tz), session.ends_at.astimezone(ctx.tz)))
@@ -249,7 +251,7 @@ def _clashes_for(ctx: UserContext, blocks: list[TimeBlock]) -> list[ClashOut]:
             block=TimeBlock(s.starts_at.astimezone(ctx.tz), s.ends_at.astimezone(ctx.tz)),
             is_flexible=not s.is_pinned,
         )
-        for s in work_session_repository.list_planned_sessions(ctx.db, start, end)
+        for s in work_session_repository.list_planned_sessions(ctx.db, ctx.user_id, start, end)
     ]
     clashes: dict[str, ClashOut] = {}
     for block in blocks:

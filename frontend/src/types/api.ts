@@ -302,3 +302,78 @@ export interface Progress {
   goals: GoalProgress[];
   weeks: WeekBar[];
 }
+
+// ---- Teams-lite (Day 6) ----
+export type TeamRole = "owner" | "lead" | "member" | "viewer";
+
+export interface Team {
+  id: string;
+  name: string;
+  role: TeamRole;
+  member_count: number;
+}
+
+export interface TeamMember {
+  user_id: string;
+  name: string;
+  email: string | null;
+  role: TeamRole;
+  is_me: boolean;
+}
+
+export interface TeamInvite {
+  id: string;
+  email: string;
+  role: TeamRole;
+  expires_at: string;
+  sent?: boolean | null; // only right after inviting
+  link?: string | null; // only right after inviting
+}
+
+export interface TeamStep {
+  id: string;
+  position: number;
+  title: string;
+  est_minutes: number;
+  assignee_id: string | null;
+}
+
+export interface TeamGoal {
+  id: string;
+  title: string;
+  deadline: string;
+  status: string;
+  steps: TeamStep[];
+}
+
+export interface Workload {
+  user_id: string | null; // null = not assigned yet
+  name: string;
+  steps: number;
+  estimate_minutes: number;
+  booked_minutes: number;
+  done_minutes: number;
+}
+
+export interface TeamDetail {
+  id: string;
+  name: string;
+  my_role: TeamRole;
+  members: TeamMember[];
+  invitations: TeamInvite[];
+  goals: TeamGoal[];
+  workload: Workload[];
+}
+
+export interface CommonSlot {
+  starts_at: string;
+  ends_at: string;
+  minutes: number;
+}
+
+export interface StepAssigned {
+  step_id: string;
+  assignee_id: string | null;
+  moved_sessions: number;
+  clashing_sessions: number;
+}

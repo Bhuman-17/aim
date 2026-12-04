@@ -43,9 +43,14 @@ export function GoalsPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Goals</h1>
-        <Link to="/chat" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-white">
-          Plan a new goal
-        </Link>
+        <span className="flex gap-2">
+          <Link to="/teams" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium">
+            Teams
+          </Link>
+          <Link to="/chat" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-white">
+            Plan a new goal
+          </Link>
+        </span>
       </header>
 
       {goals.error && <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">Couldn't load your goals. Please refresh.</p>}
