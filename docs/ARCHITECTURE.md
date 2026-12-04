@@ -63,7 +63,12 @@ POST /chat (SSE) -> chat_service -> graph:
                            -> research (web search) -> curriculum -> critic (one revision)
                            -> await_approval [interrupt]
 POST /chat/{thread}/resume  answers | approve | feedback
+GET  /chat/{thread}         the conversation so far + what AIm waits for (shown again after a refresh)
 ```
+
+- No database transaction is open while a model runs: `chat_service` checks consent in a short
+  transaction, the graph writes checkpoints over its own autocommit connection (`db/checkpointer.py`),
+  and the plan preview opens another short transaction.
 
 - The model picks labels (plan shape, step size, lead time, which search result is the source) and
   writes text. Minutes, dates and the timetable come from `skills/` via `plan_service`.
@@ -88,3 +93,11 @@ POST /events (clash) or POST /sessions/{id}/mark (missed / partial)
   -> POST /plan-changes/{id}/undo puts `before` back
 PATCH /sessions/{id}   a drag by the user: the session is pinned there (the replanner never moves it)
 ```
+
+- Keeping step order may shift at most 3 later sessions (`MAX_CASCADE`, rule 3b). On a packed
+  calendar the work goes to the earliest free time instead and the change is marked `order_relaxed`
+  (rule 3c); the card says so. A WebKit check found the old unbounded cascade moving 60 sessions.
+- Repeating events (RFC 5545 rule, `events.recurrence`): a new or moved series re-plans every clashing
+  occurrence up to a year ahead. One occurrence can be deleted or moved on its own: its start goes
+  into `events.skipped_starts` (migration 0003) and a moved one becomes a one-off event. Moving ALL
+  of them changes only the time of day and length (the rule keeps the days).

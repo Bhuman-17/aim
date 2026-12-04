@@ -117,3 +117,33 @@ test("an error from the server is shown, not hidden", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Crack GATE by February" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Please read and accept");
 });
+
+test("after a page refresh the conversation and the waiting plan are shown again", async () => {
+  sessionStorage.setItem("aim.chat.thread", "u1:t1");
+  const history = vi.spyOn(chatApi, "history").mockResolvedValue({
+    thread_id: "u1:t1",
+    lines: [
+      { role: "user", text: "Crack GATE" },
+      { role: "assistant", text: "Here is a plan." },
+    ],
+    questions: null,
+    round: 0,
+    plan: PLAN,
+    goal_id: null,
+  });
+  renderWithProviders(<ChatPage />);
+  expect(await screen.findByText("Crack GATE")).toBeInTheDocument();
+  expect(screen.getByText("Here is a plan.")).toBeInTheDocument();
+  expect(screen.getAllByText("Crack GATE 2027").length).toBeGreaterThan(0); // the plan card is back
+  expect(history).toHaveBeenCalledWith("u1:t1");
+});
+
+test("a conversation the server no longer knows is forgotten quietly", async () => {
+  const { ApiError } = await import("../api/apiClient");
+  sessionStorage.setItem("aim.chat.thread", "u1:gone");
+  vi.spyOn(chatApi, "history").mockRejectedValue(new ApiError(404, "not_found", "Conversation not found."));
+  renderWithProviders(<ChatPage />);
+  await waitFor(() => expect(sessionStorage.getItem("aim.chat.thread")).toBeNull());
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByText(/Tell me any goal/)).toBeInTheDocument();
+});

@@ -5,10 +5,12 @@ import type {
   CalendarItem,
   EventCreate,
   EventCreated,
+  EventUpdate,
   FreeSlot,
   Goal,
   GoalCreate,
   Me,
+  OccurrenceScope,
   PlanChange,
   Preferences,
   SessionMark,
@@ -31,9 +33,16 @@ export const goalsApi = {
 
 export const eventsApi = {
   create: (event: EventCreate) => apiRequest<EventCreated>("/events", { method: "POST", body: JSON.stringify(event) }),
-  update: (eventId: string, changes: Partial<EventCreate>) =>
+  update: (eventId: string, changes: EventUpdate) =>
     apiRequest<EventCreated>(`/events/${eventId}`, { method: "PATCH", body: JSON.stringify(changes) }),
-  remove: (eventId: string) => apiRequest<void>(`/events/${eventId}`, { method: "DELETE" }),
+  /** For a repeating event, pass `which` to delete only one occurrence (scope "this"). */
+  remove: (eventId: string, which?: OccurrenceScope) =>
+    apiRequest<void>(
+      `/events/${eventId}${
+        which ? `?occurrence_start=${encodeURIComponent(which.occurrence_start)}&scope=${which.scope}` : ""
+      }`,
+      { method: "DELETE" },
+    ),
 };
 
 const range = (start: Date, end: Date) =>

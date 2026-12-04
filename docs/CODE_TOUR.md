@@ -18,7 +18,9 @@ Update this file whenever a feature adds a step to a path.
 6. If anything clashes, `services/replan_service.py` → `replan_after_event`: loads the open sessions
    with step position and goal deadline, free time WITHOUT the clashing sessions
    (`calendar_service.free_blocks(exclude_session_ids=...)`), then `skills/replanner.py` → which
-   sessions move / shorten / stay (and, only if order leaves no room, which later ones cascade).
+   sessions move / shorten / stay (and, only if order leaves no room, up to 3 later ones that
+   cascade; past that, the work goes to the earliest free time, flagged `order_relaxed`).
+   A repeating event checks every occurrence up to a year ahead (`calendar_service._blocks_to_check`).
    The result is a `plan_changes` row (`before` = the sessions as they were, `after` = the proposal):
    "proposed" when `approval_mode` is ask, applied at once when auto.
 7. The reply is `EventCreatedOut`: the event, its clashes and the `plan_change`. The transaction commits.

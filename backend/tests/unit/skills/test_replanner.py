@@ -250,3 +250,15 @@ def _free_between(windows: list[TimeBlock], busy: list[TimeBlock], now: datetime
         if cursor < w.end:
             free.append(TimeBlock(cursor, w.end))
     return free
+
+
+def test_every_occurrence_of_a_repeating_event_is_handled_once():
+    a = session("a", 1, block(0, 18, 60))
+    b = session("b", 2, block(1, 18, 60))
+    occurrences = [block(d, 18, 60, minute=30) for d in range(3)]  # 18:30-19:30 daily
+    free = [TimeBlock(at(d, 20), at(d, 22)) for d in range(3)]
+    result = replan_for_event(occurrences, [a, b], free, {"g": FAR}, at(0, 9))
+    assert sorted(c.session_id for c in result.changes) == ["a", "b"]
+    assert result.fits
+    for c in result.changes:
+        assert all(not nb.overlaps(o) for nb in c.new_blocks for o in occurrences)

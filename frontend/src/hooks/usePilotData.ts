@@ -3,7 +3,7 @@
 // After a change (new goal, new event) we "invalidate" the related queries so screens refresh.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { calendarApi, eventsApi, goalsApi, meApi, planChangesApi, sessionsApi, type PlanChangeAction } from "../api/pilotApi";
-import type { EventCreate, GoalCreate, Preferences, SessionMark } from "../types/api";
+import type { EventCreate, EventUpdate, GoalCreate, OccurrenceScope, Preferences, SessionMark } from "../types/api";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: meApi.get });
 
@@ -55,9 +55,10 @@ function useCalendarMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResul
 export const useCreateEvent = () => useCalendarMutation((event: EventCreate) => eventsApi.create(event));
 
 export const useUpdateEvent = () =>
-  useCalendarMutation(({ id, changes }: { id: string; changes: Partial<EventCreate> }) => eventsApi.update(id, changes));
+  useCalendarMutation(({ id, changes }: { id: string; changes: EventUpdate }) => eventsApi.update(id, changes));
 
-export const useDeleteEvent = () => useCalendarMutation((id: string) => eventsApi.remove(id));
+export const useDeleteEvent = () =>
+  useCalendarMutation(({ id, which }: { id: string; which?: OccurrenceScope }) => eventsApi.remove(id, which));
 
 export const useMoveSession = () =>
   useCalendarMutation(({ id, starts_at, ends_at }: { id: string; starts_at: string; ends_at: string }) =>

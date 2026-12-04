@@ -1,5 +1,5 @@
 // ItemSheet.tsx — Tap a calendar item: for a work session, mark it done / partly done / missed;
-// for an event, delete it. A bottom sheet on phones, a centred dialog on laptops; Esc closes.
+// for an event, delete it (a repeating one: only this time, or all of them). A bottom sheet on phones, a centred dialog on laptops; Esc closes.
 // Called by: pages/CalendarPage.tsx.  Tested in: components/calendar/ItemSheet.test.tsx.
 import { useEffect, useState, type FormEvent } from "react";
 import type { CalendarItem, SessionMark } from "../../types/api";
@@ -10,7 +10,7 @@ interface Props {
   busy?: boolean;
   error?: string | null;
   onMark: (mark: SessionMark) => void;
-  onDelete: () => void;
+  onDelete: (scope?: "this" | "all") => void;
   onClose: () => void;
 }
 
@@ -114,14 +114,35 @@ export function ItemSheet({ item, busy, error, onMark, onDelete, onClose }: Prop
           <p className="text-xs text-muted">Missed or partly done work gets new time before the deadline. Drag a session to move it yourself.</p>
         )}
 
-        {!isSession && (
+        {!isSession && !item.recurring && (
           <button
-            disabled={busy || item.recurring}
-            onClick={onDelete}
+            disabled={busy}
+            onClick={() => onDelete()}
             className="min-h-11 rounded-xl border border-border px-4 font-medium text-care-ink disabled:opacity-60"
           >
-            {item.recurring ? "Repeating events can't be changed here yet" : "Delete event"}
+            Delete event
           </button>
+        )}
+        {!isSession && item.recurring && (
+          <>
+            <p className="text-sm text-muted">This event repeats. Drag it to move it.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                disabled={busy}
+                onClick={() => onDelete("this")}
+                className="min-h-11 rounded-xl border border-border px-3 font-medium text-care-ink disabled:opacity-60"
+              >
+                Delete this one
+              </button>
+              <button
+                disabled={busy}
+                onClick={() => onDelete("all")}
+                className="min-h-11 rounded-xl border border-border px-3 font-medium text-care-ink disabled:opacity-60"
+              >
+                Delete all
+              </button>
+            </div>
+          </>
         )}
 
         <button onClick={onClose} className="min-h-11 rounded-xl px-4 text-muted hover:bg-routine">

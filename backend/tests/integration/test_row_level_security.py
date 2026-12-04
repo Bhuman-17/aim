@@ -12,9 +12,16 @@ import uuid
 
 import pytest
 
+from app.db.connect_retry import connect_with_retry
+
 psycopg = pytest.importorskip("psycopg")
 DB_URL = os.environ.get("TEST_DB_OWNER_URL")
 pytestmark = pytest.mark.skipif(not DB_URL, reason="TEST_DB_OWNER_URL not set")
+
+
+def connect(**kwargs):
+    """psycopg.connect, retried on a Neon wake-up / DNS hiccup (like the app's own connections)."""
+    return connect_with_retry(lambda: psycopg.connect(DB_URL, **kwargs), retry_on=(psycopg.OperationalError,))
 
 
 def as_user(cur, user_id):
@@ -26,7 +33,7 @@ def as_user(cur, user_id):
 @pytest.fixture()
 def two_users():
     suffix = uuid.uuid4().hex[:8]
-    with psycopg.connect(DB_URL, autocommit=False) as conn, conn.cursor() as cur:
+    with connect(autocommit=False) as conn, conn.cursor() as cur:
         as_user(cur, None)
         cur.execute("SELECT app_get_or_create_user(%s, NULL, 'Alice')", (f"test|alice-{suffix}",))
         alice = cur.fetchone()[0]
@@ -37,7 +44,7 @@ def two_users():
 
 
 def test_no_user_set_sees_nothing(two_users):
-    with psycopg.connect(DB_URL) as conn, conn.cursor() as cur:
+    with connect() as conn, conn.cursor() as cur:
         as_user(cur, None)
         cur.execute("SELECT count(*) FROM users")
         assert cur.fetchone()[0] == 0
@@ -45,7 +52,7 @@ def test_no_user_set_sees_nothing(two_users):
 
 def test_users_cannot_see_or_change_each_others_goals(two_users):
     alice, bob = two_users
-    with psycopg.connect(DB_URL) as conn:
+    with connect() as conn:
         with conn.cursor() as cur:
             as_user(cur, alice)
             cur.execute("SELECT id FROM spaces WHERE kind = 'personal'")
@@ -76,7 +83,7 @@ def test_chat_threads_are_private(two_users):
     """Conversation memory (LangGraph checkpoints) follows the same rule: own threads only."""
     alice, bob = two_users
     thread = f"{alice}:{uuid.uuid4()}"
-    with psycopg.connect(DB_URL) as conn:
+    with connect() as conn:
         with conn.cursor() as cur:
             as_user(cur, alice)
             cur.execute(
@@ -107,7 +114,7 @@ def test_chat_threads_are_private(two_users):
 def test_plan_changes_are_private(two_users):
     """Re-plan proposals (with or without a goal) are visible only to the user who asked."""
     alice, bob = two_users
-    with psycopg.connect(DB_URL) as conn:
+    with connect() as conn:
         with conn.cursor() as cur:
             as_user(cur, alice)
             cur.execute(

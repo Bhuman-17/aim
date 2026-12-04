@@ -1,9 +1,11 @@
 // useChat.ts — The chat's state: messages, the questions or plan AIm is waiting on, progress, errors.
 // Called by: pages/ChatPage.tsx.  Calls: api/chatApi.ts.  Tested in: pages/ChatPage.test.tsx.
-// The thread id is kept in sessionStorage so a page refresh doesn't lose the conversation's
-// place on the server. After a plan is booked, the calendar and goals caches are refreshed.
+// The thread id is kept in sessionStorage; after a page refresh the conversation (messages and the
+// questions or plan AIm is waiting on) is loaded again from the server. After a plan is booked,
+// the calendar and goals caches are refreshed.
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError } from "../api/apiClient";
 import { chatApi } from "../api/chatApi";
 import type { ChatEvent, PlanPreview, Question, ResumeBody } from "../types/api";
 
@@ -26,6 +28,38 @@ export function useChat() {
   const [booked, setBooked] = useState(false);
   const threadId = useRef<string | null>(sessionStorage.getItem(THREAD_KEY));
   const nextId = useRef(0);
+
+  // After a refresh: show the conversation again (only once, and only if nothing was typed yet).
+  useEffect(() => {
+    const id = threadId.current;
+    if (!id) return;
+    let cancelled = false;
+    setStatus("Loading your conversation");
+    chatApi
+      .history(id)
+      .then((h) => {
+        if (cancelled) return;
+        setLines((current) =>
+          current.length > 0 ? current : h.lines.map((line) => ({ id: nextId.current++, role: line.role, text: line.text })),
+        );
+        setQuestions(h.questions);
+        setPlan(h.plan);
+        setBooked(Boolean(h.goal_id));
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        if (e instanceof ApiError && e.status === 404) {
+          sessionStorage.removeItem(THREAD_KEY); // the conversation is gone: start fresh
+          threadId.current = null;
+        } else {
+          setError("Your conversation couldn't be loaded. You can start a new one.");
+        }
+      })
+      .finally(() => !cancelled && setStatus(null));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const addLine = (role: ChatLine["role"], text: string) =>
     setLines((current) => [...current, { id: nextId.current++, role, text }]);

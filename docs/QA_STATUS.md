@@ -4,6 +4,33 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Daytime run 4 Dec 2026 (branches `day4/rag` → `day5/dashboard` → `day6/teams`, stacked, not merged)
+
+### 1. WebKit (Playwright iPhone 13) check — done (branch `day4/rag`)
+Checked sign-in (Auth0 mode on a second Vite), consent, Chat, Calendar, Goals and Settings in WebKit
+iPhone 13 and Chromium 1280 px: no console errors, no horizontal scroll. Found and fixed:
+- **Re-plan moved 60 sessions** for one 30-min "Busy now" on a packed morning (rule 3b cascade walked
+  the whole plan). Now at most 3 later sessions shift (`MAX_CASCADE`); otherwise the work goes to the
+  earliest free time and the change is flagged `order_relaxed`, shown on the card (rule 3c). The done
+  piece and its rest count as one session for the daily cap. Same click now: 2 sessions, same day.
+- iPhone Safari zoomed on fields under 16 px: every input/select/textarea is now ≥ 16 px.
+- "Busy now" chips fit one row on a phone; Settings, Goals and the sign-in screen use the design tokens
+  and 44 px touch targets; Settings gained "Sessions per day"; Goals shows domain, plan shape and status.
+
+### 2. Known issues — done (branch `day4/rag`)
+- **Chat history after a refresh:** `GET /api/v1/chat/{thread_id}` returns the messages and whatever AIm
+  waits for (questions or the plan preview, rebuilt against today's calendar); the Chat page loads it
+  on mount. Checked in WebKit with a real model run: identical before and after reload.
+- **No DB transaction while the model runs:** `chat_service` now checks consent in a short transaction,
+  runs the graph on the checkpointer's autocommit connection, and opens a short transaction only for
+  the plan preview. A unit test fails if any model call happens inside a transaction.
+- **Repeating events:** "Repeats" (never / daily / weekdays / weekly) in Add event; drag an occurrence →
+  "Only this one" / "All of them"; tap → "Delete this one" / "Delete all". Migration `0003`
+  (`events.skipped_starts`, applied to aim-dev). A new or moved series now re-plans every clashing
+  occurrence up to a year ahead (it used to re-plan nothing). Integration tests on aim-dev.
+
+---
+
 ## Overnight run 3→4 Dec 2026 — morning summary (branch `night/2026-12-03`, not merged)
 
 ### Done
@@ -56,12 +83,10 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ### Known issues
 - Web search uses the direct Tavily/Exa APIs; the MCP transport (`MCP_ENABLED=true`) is not wired yet.
-- The chat request keeps one DB transaction open while the model runs (fine locally; revisit before hosting).
-- Chat history is not reloaded after a page refresh (the thread id is kept, the messages are not shown).
 - Calendar API times all carry a time zone but mix UTC (sessions) and local offsets (events); harmless
   (the UI converts both), could be unified later.
-- Repeating events can't be moved or deleted from the calendar yet (only one-off events).
-- WebKit (iPhone) was not checked yet; only Chromium at 390 px and 1280 px.
+- Moving ALL occurrences of a repeating event to another weekday is refused (change the time only,
+  or delete and re-add); one occurrence can move anywhere.
 - Red-team SLOs passed on a single run of a non-deterministic model; run `pytest -m live` again before shipping.
   (The live eval was run once by accident early in the night: a few cents of OpenAI usage.)
 - `approval_mode = auto` is not used for new plans yet (new plans always ask).

@@ -60,13 +60,35 @@ def env(monkeypatch):
     def checkpointer(_uid):
         yield saver
 
+    open_transactions = [0]
+
     @contextmanager
     def open_ctx():
-        yield UserContext(db=None, user_id=USER)  # type: ignore[arg-type]
+        open_transactions[0] += 1
+        try:
+            yield UserContext(db=None, user_id=USER)  # type: ignore[arg-type]
+        finally:
+            open_transactions[0] -= 1
 
     llm = FakeLlm(planner_script())
+    open_during_model_calls: list[int] = []
+    scripted = llm.structured
+
+    def structured(*args, **kwargs):
+        open_during_model_calls.append(open_transactions[0])
+        return scripted(*args, **kwargs)
+
+    llm.structured = structured  # type: ignore[method-assign]
     kwargs = dict(gateway=lambda: llm, search=FakeSearch, checkpointer=checkpointer)
-    return SimpleNamespace(user=user, booked=booked, open_ctx=open_ctx, kwargs=kwargs, llm=llm)
+    return SimpleNamespace(
+        user=user,
+        booked=booked,
+        open_ctx=open_ctx,
+        kwargs=kwargs,
+        llm=llm,
+        saver=saver,
+        open_during_model_calls=open_during_model_calls,
+    )
 
 
 def events(stream):
@@ -98,6 +120,52 @@ def test_full_flow_streams_questions_then_plan_then_books_on_approval(env):
     assert [q["id"] for q in env.booked[0]["questions"]][:2] == ["deadline", "level"]
     assert ("message", {"text": DONE_MESSAGE}) in third
     assert third[-1] == ("done", {"thread_id": thread, "goal_id": "22222222-2222-2222-2222-222222222222"})
+
+
+def test_no_database_transaction_is_open_while_the_model_runs(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+    assert env.open_during_model_calls, "the model was never called"
+    assert set(env.open_during_model_calls) == {0}
+
+
+def _history(env, thread):
+    @contextmanager
+    def saver(_uid):
+        yield env.saver
+
+    return chat_service.get_history(UserContext(db=None, user_id=USER), thread, checkpointer=saver)  # type: ignore[arg-type]
+
+
+def test_history_after_a_refresh_shows_messages_and_pending_questions_then_the_plan(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    history = _history(env, thread)
+    assert history.lines[0].role == "user" and history.lines[0].text == "Crack GATE"
+    assert [q["id"] for q in history.questions or []][:2] == ["deadline", "level"]
+    assert history.plan is None
+
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+    history = _history(env, thread)
+    assert history.questions is None
+    assert history.plan is not None and history.plan.disclaimer.startswith("AI-generated plan")
+    calls_before = len(env.llm.calls)
+    _history(env, thread)
+    assert len(env.llm.calls) == calls_before
+
+
+def test_history_of_someone_elses_or_an_unknown_thread_is_not_found(env):
+    with pytest.raises(chat_service.NotFoundError):
+        _history(env, f"{uuid.uuid4()}:{uuid.uuid4()}")
+    with pytest.raises(chat_service.NotFoundError):
+        _history(env, f"{USER}:{uuid.uuid4()}")
 
 
 def test_terms_must_be_accepted_first(env):

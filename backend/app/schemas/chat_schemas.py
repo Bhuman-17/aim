@@ -68,3 +68,19 @@ class PlanPreviewOut(BaseModel):
     care_note: str | None = None
     disclaimer: str
     flags: list[str] = Field(default_factory=list)
+
+
+class ChatLineOut(BaseModel):
+    role: str  # user | assistant
+    text: str
+
+
+class ChatHistoryOut(BaseModel):
+    """GET /chat/{thread_id}: the conversation so far and what AIm is waiting for, if anything."""
+
+    thread_id: str
+    lines: list[ChatLineOut]
+    questions: list[dict[str, Any]] | None = None
+    round: int = 0
+    plan: PlanPreviewOut | None = None
+    goal_id: str | None = None  # set once the plan was booked

@@ -43,7 +43,7 @@ export function WeekCalendar({ items, freeSlots, onRangeChange, onAdd, onOpen, o
         title: item.title,
         start: item.starts_at,
         end: item.ends_at,
-        editable: item.item_type === "event" ? !item.recurring : item.status === "planned",
+        editable: item.item_type === "event" || item.status === "planned",
         classNames: classesFor(item),
         extendedProps: { item },
       })),

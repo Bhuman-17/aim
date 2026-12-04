@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
@@ -45,6 +46,9 @@ class EventUpdate(BaseModel):
     ends_at: AwareDatetime | None = None
     kind: EventKind | None = None
     recurrence: str | None = None
+    # Repeating events: which occurrence was dragged, and whether to move only it or all of them.
+    occurrence_start: AwareDatetime | None = None
+    scope: Literal["this", "all"] = "all"
 
 
 class EventOut(BaseModel):

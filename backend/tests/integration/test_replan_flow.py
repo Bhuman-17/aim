@@ -133,3 +133,26 @@ def test_stale_proposal_is_refused(ctx):
 
     with pytest.raises(ConflictError):
         replan_service.approve(ctx, change.id)
+
+
+def test_a_new_repeating_event_replans_every_clashing_session(ctx):
+    day_after = _tomorrow(ctx, 18) + timedelta(days=1)
+    sessions = _plan(ctx, [_tomorrow(ctx, 18), day_after])
+    created = calendar_service.add_event(
+        ctx,
+        EventCreate(
+            title="Evening class",
+            starts_at=_tomorrow(ctx, 18),
+            ends_at=_tomorrow(ctx, 19),
+            recurrence="FREQ=DAILY",
+        ),
+    )
+    assert {c.session_id for c in created.clashes} == {str(s.id) for s in sessions}
+    change = created.plan_change
+    assert change is not None and change.status == "proposed"
+    assert {i.session_id for i in change.items} == {str(s.id) for s in sessions}
+    for item in change.items:  # the new times avoid the class on every day
+        for new in item.new:
+            local = new.starts_at.astimezone(ctx.tz)
+            class_start = local.replace(hour=18, minute=0, second=0, microsecond=0)
+            assert not (new.starts_at < class_start + timedelta(hours=1) and class_start < new.ends_at)

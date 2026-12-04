@@ -1,11 +1,13 @@
 // CalendarPage.tsx — The live calendar: week grid (3 days on phones), "Busy now" chips, add / drag /
 // resize, tap a session to mark it done / partly done / missed, and the re-plan card with Undo.
+// Repeating events: a drag asks "only this one or all of them?"; the item sheet can delete one or all.
 // Called by: App.tsx (route /calendar).  Calls: hooks/usePilotData.ts, components/calendar/*.
 // Tested in: pages/CalendarPage.test.tsx (busy-now -> re-plan card -> approve -> undo).
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { AddEventSheet } from "../components/calendar/AddEventSheet";
 import { ItemSheet } from "../components/calendar/ItemSheet";
 import { ReplanCard } from "../components/calendar/ReplanCard";
+import { ScopeSheet } from "../components/calendar/ScopeSheet";
 import { WeekCalendar } from "../components/calendar/WeekCalendar";
 import {
   useCalendarRange,
@@ -42,6 +44,18 @@ export function CalendarPage() {
   const [adding, setAdding] = useState<{ start: Date; end: Date } | null>(null);
   const [open, setOpen] = useState<CalendarItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [askScope, setAskScope] = useState<string | null>(null); // title of the repeating event dragged
+  const scopeAnswer = useRef<(scope: "this" | "all" | null) => void>(() => {});
+
+  const chooseScope = (title: string) =>
+    new Promise<"this" | "all" | null>((resolve) => {
+      scopeAnswer.current = resolve;
+      setAskScope(title);
+    });
+  const onScope = useCallback((scope: "this" | "all" | null) => {
+    setAskScope(null);
+    scopeAnswer.current(scope);
+  }, []);
 
   const onRangeChange = useCallback((start: Date, end: Date) => {
     setRange((r) => (r.start.getTime() === start.getTime() && r.end.getTime() === end.getTime() ? r : { start, end }));
@@ -72,6 +86,14 @@ export function CalendarPage() {
       if (item.item_type === "work_session") {
         await moveSession.mutateAsync({ id: item.id, ...times });
         setNotice(`"${item.title}" moved. AIm will leave it there.`);
+      } else if (item.recurring) {
+        const scope = await chooseScope(item.title);
+        if (!scope) return false;
+        const result = await updateEvent.mutateAsync({
+          id: item.id,
+          changes: { ...times, occurrence_start: item.starts_at, scope },
+        });
+        showChange(result.plan_change);
       } else {
         const result = await updateEvent.mutateAsync({ id: item.id, changes: times });
         showChange(result.plan_change);
@@ -97,9 +119,10 @@ export function CalendarPage() {
     );
   };
 
-  const onDelete = () => {
+  const onDelete = (scope?: "this" | "all") => {
     if (!open) return;
-    deleteEvent.mutate(open.id, { onSuccess: () => setOpen(null) });
+    const which = open.recurring && scope ? { occurrence_start: open.starts_at, scope } : undefined;
+    deleteEvent.mutate({ id: open.id, which }, { onSuccess: () => setOpen(null) });
   };
 
   const act = (action: "approve" | "reject" | "undo") => {
@@ -208,6 +231,7 @@ export function CalendarPage() {
           }
         />
       )}
+      {askScope && <ScopeSheet title={askScope} onChoose={onScope} />}
       {open && (
         <ItemSheet
           item={open}

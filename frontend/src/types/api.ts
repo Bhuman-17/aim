@@ -111,6 +111,14 @@ export interface PlanChange {
   leftover_minutes: number;
 }
 
+/** Moving or deleting a repeating event: only the occurrence that starts at `occurrence_start`, or all. */
+export interface OccurrenceScope {
+  occurrence_start: string;
+  scope: "this" | "all";
+}
+
+export type EventUpdate = Partial<EventCreate> & Partial<OccurrenceScope>;
+
 export interface EventCreated {
   event: CalendarEvent;
   clashes: Clash[];
@@ -211,6 +219,16 @@ export interface PlanPreview {
   care_note: string | null;
   disclaimer: string;
   flags: string[];
+}
+
+/** GET /chat/{thread_id}: the conversation so far, for showing it again after a page refresh. */
+export interface ChatHistory {
+  thread_id: string;
+  lines: { role: "user" | "assistant"; text: string }[];
+  questions: Question[] | null;
+  round: number;
+  plan: PlanPreview | null;
+  goal_id: string | null;
 }
 
 export type ChatEvent =

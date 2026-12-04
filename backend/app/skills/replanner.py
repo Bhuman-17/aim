@@ -27,6 +27,7 @@ Rules it guarantees (each one has a test):
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
@@ -97,39 +98,46 @@ _Placement = tuple[GoalSession, _Work | None, list[TimeBlock]]
 
 
 def replan_for_event(
-    event: TimeBlock,
+    event: TimeBlock | Sequence[TimeBlock],
     sessions: list[GoalSession],
     free_slots: list[TimeBlock],
     deadlines: dict[str, datetime],
     now: datetime,
     max_sessions_per_day: int = 2,
 ) -> ReplanResult:
-    """Move / shorten the sessions that clash with `event`. `free_slots` must already exclude the event."""
+    """Move / shorten the sessions that clash with `event` (one block, or every occurrence of a
+    repeating event). `free_slots` must already exclude the event."""
+    blocks = [event] if isinstance(event, TimeBlock) else list(event)
     by_id = {s.session_id: s for s in sessions}
     planned = [PlannedSession(s.session_id, s.step_id, s.block, s.is_flexible) for s in sessions]
     work: list[_Work] = []
     keeps: list[SessionChange] = []
-    for conflict in find_conflicts(event, planned, now):
-        session = by_id[conflict.session.session_id]
-        if conflict.action == "keep":
-            keeps.append(
-                SessionChange(
-                    session.session_id,
-                    session.step_id,
-                    session.goal_id,
-                    "keep",
-                    session.block,
-                    kept=session.block,
+    seen: set[str] = set()
+    for block in sorted(blocks):
+        for conflict in find_conflicts(block, planned, now):
+            session = by_id[conflict.session.session_id]
+            if session.session_id in seen:  # two occurrences touch one session: handle it once
+                continue
+            seen.add(session.session_id)
+            if conflict.action == "keep":
+                keeps.append(
+                    SessionChange(
+                        session.session_id,
+                        session.step_id,
+                        session.goal_id,
+                        "keep",
+                        session.block,
+                        kept=session.block,
+                    )
                 )
-            )
-        elif conflict.action == "shorten" and conflict.minutes_done == 0:
-            kept = _longest_piece_outside(session.block, event)
-            if kept is None:  # the event covers the whole session: move it instead
-                work.append(_moving(session, conflict.minutes_done))
+            elif conflict.action == "shorten" and conflict.minutes_done == 0:
+                kept = _longest_piece_outside(session.block, block)
+                if kept is None:  # the event covers the whole session: move it instead
+                    work.append(_moving(session, conflict.minutes_done))
+                else:
+                    work.append(_Work(session, "shorten", session.block.minutes - kept.minutes, kept, 0))
             else:
-                work.append(_Work(session, "shorten", session.block.minutes - kept.minutes, kept, 0))
-        else:
-            work.append(_moving(session, conflict.minutes_done))
+                work.append(_moving(session, conflict.minutes_done))
     result = _rebook(work, sessions, free_slots, deadlines, now, max_sessions_per_day)
     result.changes = keeps + result.changes
     return result

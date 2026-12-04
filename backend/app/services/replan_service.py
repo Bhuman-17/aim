@@ -50,16 +50,17 @@ MIN_FREE_MINUTES = 15
 # ---------- turning things changed into proposals ----------
 
 
-def replan_after_event(ctx: UserContext, event: TimeBlock, title: str) -> PlanChangeOut | None:
-    """Called after an event is added or moved. None when it clashes with no planned session."""
+def replan_after_event(ctx: UserContext, events: list[TimeBlock], title: str) -> PlanChangeOut | None:
+    """Called after an event is added or moved: its block, or every occurrence of a repeating event.
+    None when it clashes with no planned session."""
     now = ctx.now()
     rows = work_session_repository.list_open_sessions_in_plans(ctx.db, ctx.user_id, now)
-    event_local = TimeBlock(event.start.astimezone(ctx.tz), event.end.astimezone(ctx.tz))
-    clashing = [r for r in rows if _block(ctx, r).overlaps(event_local)]
+    local = [TimeBlock(e.start.astimezone(ctx.tz), e.end.astimezone(ctx.tz)) for e in events]
+    clashing = [r for r in rows if any(_block(ctx, r).overlaps(e) for e in local)]
     if not clashing:
         return None
     result = replan_for_event(
-        event_local,
+        local,
         [_goal_session(ctx, r) for r in rows],
         _free(ctx, rows, {r.session.id for r in clashing}),
         {str(r.goal_id): r.deadline.astimezone(ctx.tz) for r in rows},

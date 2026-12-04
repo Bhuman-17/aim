@@ -1,10 +1,11 @@
-// chatApi.ts — Talks to the planning chat: POST /chat and POST /chat/{thread_id}/resume.
+// chatApi.ts — Talks to the planning chat: POST /chat, POST /chat/{thread_id}/resume and
+// GET /chat/{thread_id} (the history, shown again after a page refresh).
 // Called by: hooks/useChat.ts.  Calls: fetch with apiClient's auth headers.
 // The backend answers with Server-Sent Events over a POST (so not EventSource): we read the
 // body as a stream and split it into events. Tested in: chatApi.test.ts (parseSseBlocks).
 
-import type { ChatEvent, ResumeBody } from "../types/api";
-import { API_URL, authHeaders } from "./apiClient";
+import type { ChatEvent, ChatHistory, ResumeBody } from "../types/api";
+import { API_URL, apiRequest, authHeaders } from "./apiClient";
 
 /** Split buffered SSE text into complete events; returns the events and the unfinished rest. */
 export function parseSseBlocks(buffer: string): { events: ChatEvent[]; rest: string } {
@@ -55,6 +56,7 @@ async function stream(path: string, body: unknown, onEvent: (e: ChatEvent) => vo
 }
 
 export const chatApi = {
+  history: (threadId: string) => apiRequest<ChatHistory>(`/chat/${encodeURIComponent(threadId)}`),
   send: (message: string, threadId: string | null, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
     stream("/chat", { message, thread_id: threadId }, onEvent, signal),
   resume: (threadId: string, body: ResumeBody, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>

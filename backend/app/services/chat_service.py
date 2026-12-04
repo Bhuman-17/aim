@@ -1,7 +1,7 @@
 """
 chat_service.py — Runs the planning conversation and streams what happens as server-sent events.
 
-Called by: api/routes/chat_routes.py (POST /chat and POST /chat/{thread_id}/resume)
+Called by: api/routes/chat_routes.py (POST /chat, POST /chat/{thread_id}/resume, GET /chat/{thread_id})
 Calls:     agents/graph.py, agents/llm.py, integrations/web_search.py, services/plan_service.py,
            db/checkpointer.py, repositories/user_repository.py
 Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpointer)
@@ -9,8 +9,11 @@ Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpo
 One request = one run of the graph until it ends or pauses:
   * a new message starts at the Safety Gate;
   * a resume answers the questions, approves the plan or asks for a change.
-On approval the plan is booked here (plan_service.approve_plan) in its OWN transaction, committed
-BEFORE the graph is resumed, so a cut-off stream can't leave a "Done!" without the booking.
+No database transaction stays open while a model runs: the checks use a short transaction, the
+graph writes checkpoints over its own autocommit connection, and the plan preview opens another
+short transaction. On approval the plan is booked here (plan_service.approve_plan) in its OWN
+transaction, committed BEFORE the graph is resumed, so a cut-off stream can't leave a "Done!"
+without the booking.
 
 Events (each is "event: <name>" + one JSON "data:" line):
   status    {"step": "Checking your request"}     progress while agents work
@@ -33,6 +36,7 @@ from functools import lru_cache
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Command
 
@@ -45,7 +49,7 @@ from app.core.user_context import UserContext
 from app.db.checkpointer import user_checkpointer
 from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import user_repository
-from app.schemas.chat_schemas import ChatMessageIn, ResumeIn
+from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
 from app.services import plan_service
 
 logger = logging.getLogger(__name__)
@@ -133,28 +137,64 @@ def _run(
         goal_id: str | None = None
         if resume is not None and resume.approve:
             goal_id = _book_approved_plan(open_ctx, thread_id or "", checkpointer)  # committed first
+        # A short transaction for the checks; it is closed again BEFORE any model call, so no
+        # database transaction (and pooled connection) is held while the model thinks.
         with open_ctx() as ctx:
             _require_terms(ctx)
             thread = _own_thread(ctx, thread_id)
+            user_id = ctx.user_id
             deps = AgentDeps(
                 llm=gateway(), search=search(), today=ctx.now().date(), preferences_note=_prefs(ctx)
             )
-            with checkpointer(ctx.user_id) as saver:
-                graph = build_graph(saver)
-                config: dict[str, Any] = {"configurable": {"thread_id": thread, "deps": deps}}
-                if resume is None:
-                    graph_input: Any = {"messages": [HumanMessage(message or "")]}
-                elif goal_id is not None:
-                    graph_input = Command(resume={"approved": True, "goal_id": goal_id})
-                else:
-                    graph_input = _resume_command(graph, config, resume)
-                yield from _stream(ctx, graph, graph_input, config)
-                yield sse("done", {"thread_id": thread, "goal_id": goal_id})
+        # The checkpointer has its own autocommit connection: each checkpoint is written at once.
+        with checkpointer(user_id) as saver:
+            graph = build_graph(saver)
+            config: dict[str, Any] = {"configurable": {"thread_id": thread, "deps": deps}}
+            if resume is None:
+                graph_input: Any = {"messages": [HumanMessage(message or "")]}
+            elif goal_id is not None:
+                graph_input = Command(resume={"approved": True, "goal_id": goal_id})
+            else:
+                graph_input = _resume_command(graph, config, resume)
+            yield from _stream(open_ctx, graph, graph_input, config)
+            yield sse("done", {"thread_id": thread, "goal_id": goal_id})
     except (ForbiddenError, NotFoundError, ValidationFailedError) as error:
         yield sse("error", {"message": error.message})
     except Exception as error:  # noqa: BLE001 - the stream must end cleanly; details go to the log
         logger.exception("Chat run failed: %s", type(error).__name__)
         yield sse("error", {"message": "Something went wrong. Please try again."})
+
+
+def get_history(
+    ctx: UserContext, thread_id: str, checkpointer: Checkpointer = user_checkpointer
+) -> ChatHistoryOut:
+    """The conversation so far, so the chat can be shown again after a page refresh.
+
+    Returns the user's and AIm's messages plus whatever AIm is waiting for (questions or the plan
+    preview, rebuilt against the calendar as it is now). Makes no model call.
+    """
+    _require_terms(ctx)
+    thread = _own_thread(ctx, thread_id)
+    with checkpointer(ctx.user_id) as saver:
+        config: RunnableConfig = {"configurable": {"thread_id": thread}}
+        snapshot = build_graph(saver).get_state(config)
+        if not snapshot.values:
+            raise NotFoundError("Conversation")
+        values = snapshot.values
+        pending = next((p.value for task in snapshot.tasks for p in task.interrupts), None)
+    lines = [
+        ChatLineOut(role="user" if isinstance(m, HumanMessage) else "assistant", text=str(m.content))
+        for m in values.get("messages", [])
+        if isinstance(m, HumanMessage | AIMessage) and str(m.content).strip()
+    ]
+    history = ChatHistoryOut(thread_id=thread, lines=lines, goal_id=values.get("goal_id"))
+    if pending and pending.get("type") == "questions":
+        history.questions = pending["questions"]
+        history.round = pending.get("round", 0)
+    elif pending and pending.get("type") == "plan":
+        answers, care, flags = values.get("answers", {}), pending.get("care_area"), pending.get("flags", [])
+        history.plan = plan_service.build_preview(ctx, pending["draft"], answers, care, flags)
+    return history
 
 
 def _book_approved_plan(open_ctx: OpenContext, thread_id: str, checkpointer: Checkpointer) -> str:
@@ -220,12 +260,12 @@ def _resume_command(graph: Any, config: dict[str, Any], resume: ResumeIn) -> Com
     return Command(resume={"approved": False, "feedback": resume.feedback})
 
 
-def _stream(ctx: UserContext, graph: Any, graph_input: Any, config: dict[str, Any]) -> Iterator[str]:
+def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[str, Any]) -> Iterator[str]:
     for chunk in graph.stream(graph_input, config, stream_mode="updates"):
         for node, update in chunk.items():
             if node == "__interrupt__":
                 for pending in update:
-                    yield _interrupt_event(ctx, graph, config, pending.value)
+                    yield _interrupt_event(open_ctx, graph, config, pending.value)
                 continue
             if node in NODE_LABELS:
                 yield sse("status", {"step": NODE_LABELS[node]})
@@ -234,11 +274,12 @@ def _stream(ctx: UserContext, graph: Any, graph_input: Any, config: dict[str, An
                     yield sse("message", {"text": str(msg.content)})
 
 
-def _interrupt_event(ctx: UserContext, graph: Any, config: dict[str, Any], value: dict[str, Any]) -> str:
+def _interrupt_event(open_ctx: OpenContext, graph: Any, config: dict[str, Any], value: dict[str, Any]) -> str:
     if value.get("type") == "questions":
         return sse("questions", {"questions": value["questions"], "round": value.get("round", 0)})
     values = graph.get_state(config).values
-    preview = plan_service.build_preview(
-        ctx, value["draft"], values.get("answers", {}), value.get("care_area"), value.get("flags", [])
-    )
+    with open_ctx() as ctx:  # a short read-only transaction: free time for the preview
+        preview = plan_service.build_preview(
+            ctx, value["draft"], values.get("answers", {}), value.get("care_area"), value.get("flags", [])
+        )
     return sse("plan", preview.model_dump(mode="json"))

@@ -16,11 +16,11 @@ plan change (proposed, or applied straight away when approval_mode is "auto").
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.core.errors import NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
-from app.models.event import Event, EventSource
+from app.models.event import Event, EventKind, EventSource
 from app.repositories import event_repository, user_repository, work_session_repository
 from app.schemas.event_schemas import (
     CalendarItemOut,
@@ -34,15 +34,19 @@ from app.schemas.event_schemas import (
 from app.services import replan_service
 from app.services.space_access import resolve_writable_space
 from app.skills.conflict_checker import PlannedSession, find_conflicts
-from app.skills.recurrence import expand_occurrences
+from app.skills.recurrence import expand_occurrences, is_occurrence, move_series
 from app.skills.slot_finder import DayWindow, find_free_slots
 from app.skills.time_block import TimeBlock
+
+REPEATING_CHECK_DAYS = 366  # a new repeating event re-plans clashing sessions up to a year ahead
 
 
 def _event_blocks(ctx: UserContext, event: Event, start: datetime, end: datetime) -> list[TimeBlock]:
     """All occurrences of one event in the range, in the user's time zone (so weekdays are right)."""
     first = TimeBlock(event.starts_at.astimezone(ctx.tz), event.ends_at.astimezone(ctx.tz))
-    return expand_occurrences(first, event.recurrence, start.astimezone(ctx.tz), end.astimezone(ctx.tz))
+    return expand_occurrences(
+        first, event.recurrence, start.astimezone(ctx.tz), end.astimezone(ctx.tz), event.skipped_starts
+    )
 
 
 def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[CalendarItemOut]:
@@ -145,11 +149,11 @@ def add_event(
 
 
 def update_event(ctx: UserContext, event_id: uuid.UUID, changes: EventUpdate) -> EventCreatedOut:
-    event = event_repository.get_event(ctx.db, event_id)
-    if event is None:
-        raise NotFoundError("Event")
-    resolve_writable_space(ctx, event.space_id)
-    for field, value in changes.model_dump(exclude_unset=True).items():
+    event = _writable_event(ctx, event_id)
+    fields = changes.model_dump(exclude_unset=True, exclude={"occurrence_start", "scope"})
+    if event.recurrence and ("starts_at" in fields or "ends_at" in fields):
+        return _move_occurrences(ctx, event, changes)
+    for field, value in fields.items():
         setattr(event, field, value)
     if event.ends_at <= event.starts_at:
         raise ValidationFailedError("The event must end after it starts.")
@@ -157,28 +161,87 @@ def update_event(ctx: UserContext, event_id: uuid.UUID, changes: EventUpdate) ->
     return _created(ctx, event)
 
 
-def delete_event(ctx: UserContext, event_id: uuid.UUID) -> None:
+def delete_event(
+    ctx: UserContext, event_id: uuid.UUID, occurrence_start: datetime | None = None, scope: str = "all"
+) -> None:
+    """Delete an event; for a repeating one, `scope="this"` deletes only the occurrence given."""
+    event = _writable_event(ctx, event_id)
+    if event.recurrence and scope == "this":
+        event.skipped_starts = [*event.skipped_starts, _occurrence(ctx, event, occurrence_start)]
+        ctx.db.flush()
+        return
+    event_repository.delete_event(ctx.db, event)
+
+
+def _writable_event(ctx: UserContext, event_id: uuid.UUID) -> Event:
     event = event_repository.get_event(ctx.db, event_id)
     if event is None:
         raise NotFoundError("Event")
     resolve_writable_space(ctx, event.space_id)
-    event_repository.delete_event(ctx.db, event)
+    return event
+
+
+def _occurrence(ctx: UserContext, event: Event, start: datetime | None) -> datetime:
+    first = TimeBlock(event.starts_at.astimezone(ctx.tz), event.ends_at.astimezone(ctx.tz))
+    if start is None or not is_occurrence(first, event.recurrence, start.astimezone(ctx.tz)):
+        raise ValidationFailedError("Pick which time of this repeating event you mean.")
+    return start
+
+
+def _move_occurrences(ctx: UserContext, event: Event, changes: EventUpdate) -> EventCreatedOut:
+    """A repeating event was dragged: move only that occurrence, or all of them."""
+    occurrence = _occurrence(ctx, event, changes.occurrence_start)
+    length = event.ends_at - event.starts_at
+    new_start = changes.starts_at or (changes.ends_at - length if changes.ends_at else occurrence)
+    new_end = changes.ends_at or new_start + length
+    if new_end <= new_start:
+        raise ValidationFailedError("The event must end after it starts.")
+    if changes.scope == "this":
+        # Skip this occurrence and put a one-off copy at the new time (clashes re-plan as usual).
+        event.skipped_starts = [*event.skipped_starts, occurrence]
+        ctx.db.flush()
+        copy = EventCreate(
+            title=event.title,
+            starts_at=new_start,
+            ends_at=new_end,
+            kind=EventKind(event.kind),
+            space_id=event.space_id,
+        )
+        return add_event(ctx, copy)
+    first = TimeBlock(event.starts_at.astimezone(ctx.tz), event.ends_at.astimezone(ctx.tz))
+    new = TimeBlock(new_start.astimezone(ctx.tz), new_end.astimezone(ctx.tz))
+    try:
+        moved = move_series(first, occurrence.astimezone(ctx.tz), new)
+    except ValueError as error:
+        raise ValidationFailedError(str(error)) from error
+    event.starts_at, event.ends_at = moved.start, moved.end
+    # Skipped occurrences keep their place in the series: shift them by the same amount.
+    shift = moved.start - first.start
+    event.skipped_starts = [s + shift for s in event.skipped_starts]
+    ctx.db.flush()
+    return _created(ctx, event)
 
 
 def _created(ctx: UserContext, event: Event) -> EventCreatedOut:
-    clashes = _clashes_for(ctx, event)
-    change = None
-    if clashes:
-        block = TimeBlock(event.starts_at, event.ends_at)
-        change = replan_service.replan_after_event(ctx, block, event.title)
+    blocks = _blocks_to_check(ctx, event)
+    clashes = _clashes_for(ctx, blocks)
+    change = replan_service.replan_after_event(ctx, blocks, event.title) if clashes else None
     return EventCreatedOut(event=EventOut.model_validate(event), clashes=clashes, plan_change=change)
 
 
-def _clashes_for(ctx: UserContext, event: Event) -> list[ClashOut]:
-    """Which planned sessions this (one-off) event overlaps. Recurring routines are checked on Day 3."""
-    if event.recurrence:
+def _blocks_to_check(ctx: UserContext, event: Event) -> list[TimeBlock]:
+    """The event itself, or - for a repeating event - every future occurrence within a year."""
+    if not event.recurrence:
+        return [TimeBlock(event.starts_at.astimezone(ctx.tz), event.ends_at.astimezone(ctx.tz))]
+    now = ctx.now()
+    return _event_blocks(ctx, event, now, now + timedelta(days=REPEATING_CHECK_DAYS))
+
+
+def _clashes_for(ctx: UserContext, blocks: list[TimeBlock]) -> list[ClashOut]:
+    """Which planned sessions these event blocks overlap (each session once)."""
+    if not blocks:
         return []
-    event_block = TimeBlock(event.starts_at.astimezone(ctx.tz), event.ends_at.astimezone(ctx.tz))
+    start, end = min(b.start for b in blocks), max(b.end for b in blocks)
     sessions = [
         PlannedSession(
             session_id=str(s.id),
@@ -186,16 +249,20 @@ def _clashes_for(ctx: UserContext, event: Event) -> list[ClashOut]:
             block=TimeBlock(s.starts_at.astimezone(ctx.tz), s.ends_at.astimezone(ctx.tz)),
             is_flexible=not s.is_pinned,
         )
-        for s in work_session_repository.list_planned_sessions(ctx.db, event.starts_at, event.ends_at)
+        for s in work_session_repository.list_planned_sessions(ctx.db, start, end)
     ]
-    return [
-        ClashOut(
-            session_id=c.session.session_id,
-            step_id=c.session.step_id,
-            starts_at=c.session.block.start,
-            ends_at=c.session.block.end,
-            action=c.action,
-            minutes_done=c.minutes_done,
-        )
-        for c in find_conflicts(event_block, sessions, now=ctx.now())
-    ]
+    clashes: dict[str, ClashOut] = {}
+    for block in blocks:
+        for c in find_conflicts(block, sessions, now=ctx.now()):
+            clashes.setdefault(
+                c.session.session_id,
+                ClashOut(
+                    session_id=c.session.session_id,
+                    step_id=c.session.step_id,
+                    starts_at=c.session.block.start,
+                    ends_at=c.session.block.end,
+                    action=c.action,
+                    minutes_done=c.minutes_done,
+                ),
+            )
+    return list(clashes.values())
