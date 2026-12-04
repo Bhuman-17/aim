@@ -6,6 +6,50 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ## Daytime run 4 Dec 2026 (branches `day4/rag` → `day5/dashboard` → `day6/teams`, stacked, not merged)
 
+### Summary for when you're back
+**Done (all 6 items):** WebKit check + fixes, the three known issues, Day 4 RAG, Day 5 Progress and
+insights, Day 6 Teams-lite (**feature freeze**), and a Playwright e2e of the main flow.
+Branches are stacked and pushed, nothing merged: `night/2026-12-03` → `day4/rag` → `day5/dashboard` →
+`day6/teams`. Review/merge in that order (each one contains the ones before it).
+
+| Check (end of run, branch `day6/teams`) | Result |
+| --- | --- |
+| `scripts/qa.sh` | **PASSED**: ruff, format, mypy, compile, pytest, eslint, vitest, build, e2e, gitleaks |
+| Backend pytest | 221 passed, 19 skipped (DB tests without `TEST_DB_OWNER_URL`; **all 19 pass on aim-dev**), 1 live deselected |
+| Frontend vitest | 39 passed |
+| Playwright e2e | 2 passed (laptop Chromium 1280 px + iPhone 13 WebKit) |
+| gitleaks | no leaks |
+
+**Not done:** nothing from the list. Day 7 items besides e2e (SLO config, Langfuse gold sets, a
+second-user e2e, README/demo video, hosting) are untouched.
+
+**Waiting for you**
+1. `.env`: the `DB_URL` line still starts with a duplicated `DB_URL=`. I didn't change it; servers and
+   tests ran with a process-only fix. Please delete the extra `DB_URL=`.
+2. Team invites send real email through your SMTP settings. I never sent one: in the browser check
+   SMTP pointed at a closed local port, so the app showed its "copy this link" fallback. Try one real
+   invite to yourself to confirm your SMTP account works. `FRONTEND_URL` sets the link in the email.
+3. aim-dev now has migrations up to `0005`, plus test data from the browser checks (a team "QA crew"
+   holding your Couch-to-5K goal; the test PDF was deleted).
+4. Review and merge the four branches (I never merge).
+
+**How to try each feature** (API: `cd backend && uv run uvicorn app.main:app --reload`; web: `cd frontend && npm run dev`)
+- *Chat history:* plan something in Chat, refresh the page, and the conversation and the open question or plan are still there.
+- *Repeating events:* Calendar → Add event → Repeats "Every weekday"; drag one → "Only this one" / "All of them".
+- *Your notes (RAG):* Chat → Notes → Upload a PDF → "Explain <topic> from my notes" → the answer cites `[p. N]`.
+- *Progress:* Progress tab → cards, work left vs ideal, planned vs done, steps; "Show as table"; Ask
+  "How much did I do last week?".
+- *Teams:* Teams (side nav, or the "Teams" button on Goals on a phone) → Create team → Invite
+  (email or copy link) → open `/join/<token>` signed in as the invited email → Share a goal → pick
+  who does each step → "When is everyone free?" → Workload chart.
+- *e2e:* `cd frontend && npm run e2e`.
+
+**Known issues (new, minor)**
+- `vite build` warns that the JS bundle is ~970 kB (FullCalendar + Recharts). Splitting routes with
+  `React.lazy` would fix it; not done (feature freeze).
+- In vitest, Recharts logs "width(0) and height(0)" because jsdom has no layout. It's a warning, not
+  a failure; the charts render in real browsers (checked).
+
 ### 1. WebKit (Playwright iPhone 13) check — done (branch `day4/rag`)
 Checked sign-in (Auth0 mode on a second Vite), consent, Chat, Calendar, Goals and Settings in WebKit
 iPhone 13 and Chromium 1280 px: no console errors, no horizontal scroll. Found and fixed:
@@ -92,6 +136,14 @@ iPhone 13 and Chromium 1280 px: no console errors, no horizontal scroll. Found a
   was sent): create team, invite (the copy link appears), share a goal, assign a step, free slots;
   no console errors, no horizontal scroll. This left a team "QA crew" with your Couch-to-5K goal in
   it on aim-dev (dev data).
+
+### 6. Playwright e2e — done (branch `day6/teams`)
+`frontend/e2e/main-flow.spec.ts`: chat → question → plan preview (the AI-generated line sits above "Add
+to my calendar") → booked → the session shows in the real FullCalendar → "Busy now 30m" clashes →
+re-plan card → "Move them" (the session moves to tomorrow's column) → Undo (back again). Runs in
+Chromium 1280 px and WebKit iPhone 13, checks for no console errors and no sideways scroll. An
+in-memory fake API (`e2e/fakeApi.ts`, page.route) means no backend, DB or model, so it is
+deterministic and free, and it runs in `scripts/qa.sh`.
 
 ---
 
@@ -229,6 +281,6 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-**Day 6 — Teams-lite** on branch `day6/teams` (from `day5/dashboard`): team space, invite by email (SMTP),
-roles, shared goal with assigned steps, common free slot (SECURITY DEFINER, busy/free only), workload
-chart, RLS tests proving teammates never see each other's personal events. Feature freeze after it.
+**Day 7: ship** (`CLAUDE.md`): `evaluation/slo_config.yaml` (~8 SLOs including the safety SLOs), gold sets
+in Langfuse, a second e2e with two test users (team invite → busy/free only), README and demo video.
+Hosting comes after your review. First merge the stacked branches (night → day4 → day5 → day6).
