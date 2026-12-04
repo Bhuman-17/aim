@@ -25,6 +25,7 @@ from app.api.routes import (
     health_routes,
     me_routes,
     plan_change_routes,
+    progress_routes,
     session_routes,
 )
 from app.core.config import get_settings
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
         plan_change_routes.router,
         session_routes.router,
         document_routes.router,
+        progress_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

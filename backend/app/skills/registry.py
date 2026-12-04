@@ -16,7 +16,9 @@ from dataclasses import dataclass
 
 from app.skills.conflict_checker import find_conflicts
 from app.skills.effort_estimator import estimate_step_minutes
+from app.skills.periods import period_range
 from app.skills.priority_score import calculate_priority_score
+from app.skills.progress import burndown, planned_vs_actual, step_progress, summarise
 from app.skills.replanner import rebook_missed, replan_for_event
 from app.skills.scheduler import schedule_steps
 from app.skills.slot_finder import find_free_slots
@@ -82,6 +84,41 @@ SKILLS: dict[str, GovernedSkill] = {
             function=rebook_missed,
             allowed_agents=frozenset({"replanner"}),
             description="Finds new time for missed or partly done work before the deadline",
+        ),
+        GovernedSkill(
+            name="progress-summary",
+            category="progress",
+            function=summarise,
+            allowed_agents=frozenset({"insights"}),
+            description="Done / left minutes, percent and pace (on track, ahead, behind) for one goal",
+        ),
+        GovernedSkill(
+            name="burndown",
+            category="progress",
+            function=burndown,
+            allowed_agents=frozenset({"insights"}),
+            description="Work left per day: actual vs the ideal line to the deadline",
+        ),
+        GovernedSkill(
+            name="planned-vs-actual",
+            category="progress",
+            function=planned_vs_actual,
+            allowed_agents=frozenset({"insights"}),
+            description="Minutes booked vs done per week",
+        ),
+        GovernedSkill(
+            name="step-progress",
+            category="progress",
+            function=step_progress,
+            allowed_agents=frozenset({"insights"}),
+            description="Minutes done of each step's estimate",
+        ),
+        GovernedSkill(
+            name="period-range",
+            category="progress",
+            function=period_range,
+            allowed_agents=frozenset({"insights"}),
+            description="A period label (last_week) -> exact start and end in the user's time zone",
         ),
     ]
 }

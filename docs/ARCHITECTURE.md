@@ -105,6 +105,29 @@ chat: research (attached PDFs) / notes node ("Explain X from my notes")
   "document_id", "title", "page"}`, shown as "Your notes · title, p. N". The model never writes a page.
 - Passages are data: the prompts tell the model to ignore instructions inside them.
 
+## Progress and insights (Day 5)
+
+```text
+GET /progress  -> progress_service -> goal_repository + progress_repository (2 queries, all goals)
+               -> skills/progress.py: summary (%, done / left, pace), burndown vs ideal,
+                  planned vs done per week, step progress            (no model involved)
+"How much did I study last week?" (chat intent progress_question, or POST /progress/ask)
+  -> guardrails/input_guard  (refuses SQL, other people's data, "ignore your instructions")
+  -> Safety Gate (Ask box; the chat already passed it)
+  -> insights_agent: the model picks a QUERY NAME + PERIOD LABEL (structured output)
+  -> skills/periods.py (label -> [start, end) in the user's zone)
+  -> repositories/insights_repository.py (the allow-list) -> guardrails/sql_guard.py
+       registered at import: one SELECT/WITH, no ';' / comments / write or admin words / catalogs
+       run: typed bound parameters, SET LOCAL statement_timeout, max_rows + 1, as pilot_app + RLS
+  -> insights_service writes the facts ("Biology: 3 h 20 min done of 5 h booked")
+  -> the model words them; output check: every number must appear in the facts, else plain facts
+```
+
+- Every chat message, answer and change request is cleaned first (`input_guard.clean_message`:
+  NFKC, invisible/control characters, length).
+- Charts (Recharts) each sit in an `ErrorBoundary` with a "Show as table" view; colours "You" =
+  accent `#4338CA`, "Plan" = teal `#0D9488` (pair validated for colour-blind separation).
+
 ## Re-planning (Day 3)
 
 ```text

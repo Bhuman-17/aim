@@ -221,3 +221,15 @@ def test_attached_notes_reach_the_notes_agent_and_the_reply_cites_the_page(env):
 def test_at_most_five_notes_can_be_attached():
     with pytest.raises(ValueError):
         ChatMessageIn(message="hi", document_ids=[uuid.uuid4() for _ in range(6)])
+
+
+def test_messages_are_cleaned_before_the_gate_and_blank_ones_refused(env):
+    seen = []
+    scripted = env.llm.script["SafetyVerdict"]
+    env.llm.script["SafetyVerdict"] = lambda system, messages: (
+        seen.append(messages[-1].content) or scripted[0]
+    )
+    events(chat_service.stream_message(env.open_ctx, ChatMessageIn(message="ｃｒａｃｋ​ GATE"), **env.kwargs))
+    assert seen[0] == "crack GATE"
+    out = events(chat_service.stream_message(env.open_ctx, ChatMessageIn(message="​​"), **env.kwargs))
+    assert out == [("error", {"message": "Please type a message."})]

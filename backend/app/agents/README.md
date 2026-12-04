@@ -2,10 +2,11 @@
 
 The LangGraph planner. `graph.py` wires the nodes; `state.py` holds `PilotState`; one `<role>_agent.py` per agent; prompts in `prompts/<role>_prompt.md`.
 
-Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `clarifier` -> `ask_questions` -> `safety_recheck` -> `research` -> `curriculum` -> `critic` -> `await_approval`).
+Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `insights` | `clarifier` -> `ask_questions` -> `safety_recheck` -> `research` -> `curriculum` -> `critic` -> `await_approval`).
 
 - `llm.py`: the only place that talks to OpenAI (`LlmGateway`: structured output + moderation). Tests swap in `tests/fakes/fake_llm.py`.
 - `common.py`: `AgentDeps` (llm, web search, today, preferences, notes search) passed through the graph config, plus prompt and message helpers.
+- `insights_agent.py`: progress questions — input guard, the model picks an allow-listed query + period label, code writes the facts, an output check keeps only numbers from the facts.
 - `notes_agent.py`: "explain X from my notes" — hybrid search over the user's PDFs (`rag/`), the model cites passage numbers, the code swaps them for stored pages (`[p. N]`).
 - Attached PDFs (`PilotState.document_ids`) are also searched by `research`; a step based on a passage gets a `{"kind": "document", ..., "page"}` source.
 - `schemas.py`: the Pydantic outputs each agent must return.

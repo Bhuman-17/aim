@@ -59,3 +59,12 @@ Router → Clarifier (questions, `interrupt()`) → Curriculum (steps; minutes f
    RRF, top 6) → the model answers citing [1], [2] → `cite_pages` turns them into [p. N].
 3. Planning a goal with notes attached: `curriculum_agent.research` adds the passages as sources
    first; a step that uses one cites "Your notes · title, p. N" on the plan card.
+
+## 5. "How much did I study last week?" (Day 5)
+
+1. Progress tab → `pages/DashboardPage.tsx` → `GET /api/v1/progress` → `api/routes/progress_routes.py`
+   → `services/progress_service.py` → `repositories/progress_repository.py` → `skills/progress.py`.
+2. The Ask box (or the chat) → `POST /api/v1/progress/ask` → `services/insights_service.py ask` →
+   `guardrails/input_guard.py` → `agents/safety_gate_agent.py` → `agents/insights_agent.py` →
+   `InsightsRunner.run` → `skills/periods.py` + `repositories/insights_repository.py` →
+   `guardrails/sql_guard.py` → facts → the answer (numbers checked against the facts).

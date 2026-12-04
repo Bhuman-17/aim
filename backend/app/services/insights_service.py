@@ -1,0 +1,137 @@
+"""
+insights_service.py — Runs the Insights agent's chosen query and writes its results as plain facts.
+
+Called by: services/chat_service.py (InsightsRunner in AgentDeps, for the chat's progress questions),
+           api/routes/insights_routes.py (POST /api/v1/insights/ask, the Progress screen's Ask box)
+Calls:     skills/periods.py (label -> dates), repositories/insights_repository.py (allow-listed
+           SQL through guardrails/sql_guard.py), guardrails/input_guard.py,
+           agents/safety_gate_agent.py and agents/insights_agent.py
+Tested in: tests/unit/services/test_insights_service.py, tests/integration/test_insights.py
+
+Every number the user reads is written here by code ("3 h 20 min"), from database rows; the model
+only words the answer and an output check makes sure it kept those numbers. Each query opens its
+own short transaction, so no transaction is open while the model runs.
+The Ask box passes the Safety Gate like every chat message.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from langchain_core.messages import HumanMessage
+
+from app.agents import insights_agent, safety_gate_agent
+from app.agents.common import AgentDeps
+from app.agents.llm import LlmGateway
+from app.core.errors import ForbiddenError, ValidationFailedError
+from app.core.user_context import UserContext
+from app.guardrails.input_guard import InputRejectedError, clean_message
+from app.integrations.web_search import WebSearch
+from app.repositories import insights_repository, user_repository
+from app.skills.periods import LABELS, Period, period_range
+
+OpenContext = Callable[[], AbstractContextManager[UserContext]]
+
+
+@dataclass(frozen=True)
+class Facts:
+    period_label: str
+    lines: list[str] = field(default_factory=list)
+
+
+def minutes_text(minutes: int) -> str:
+    hours, rest = divmod(max(0, int(minutes)), 60)
+    if hours and rest:
+        return f"{hours} h {rest} min"
+    return f"{hours} h" if hours else f"{rest} min"
+
+
+def facts_for(query: str, rows: list[dict[str, Any]], truncated: bool, tz: Any) -> list[str]:
+    """Plain sentences from the rows of one allow-listed query (the numbers the user will read)."""
+    lines: list[str] = []
+    if query == "time_done":
+        row = rows[0] if rows else {}
+        if not row.get("sessions_booked"):
+            return []
+        lines = [
+            f"Time done: {minutes_text(row['minutes_done'])} of {minutes_text(row['minutes_booked'])} booked",
+            f"Sessions done: {row['sessions_done']} of {row['sessions_booked']}",
+        ]
+    elif query == "time_by_goal":
+        lines = [
+            f"{r['goal']}: {minutes_text(r['minutes_done'])} done "
+            f"of {minutes_text(r['minutes_booked'])} booked"
+            for r in rows
+        ]
+    elif query == "time_by_weekday":
+        lines = [f"{r['weekday']}: {minutes_text(r['minutes_done'])} done" for r in rows]
+    elif query == "missed_sessions":
+        lines = [f"{r['goal']}: {r['missed']} missed, {r['partly_done']} partly done" for r in rows]
+    elif query == "steps_status":
+        lines = [f"{r['goal']}: {r['steps_finished']} of {r['steps']} steps finished" for r in rows]
+    elif query == "upcoming_sessions":
+        lines = [
+            f"{r['goal']}: {r['sessions']} sessions, {minutes_text(r['minutes'])}, first on "
+            f"{_when(r['first_start'], tz)}"
+            for r in rows
+        ]
+    if truncated:
+        lines.append(f"(only the first {len(rows)} shown)")
+    return lines
+
+
+def _when(moment: datetime, tz: Any) -> str:
+    local = moment.astimezone(tz)
+    return f"{local:%a} {local.day} {local:%b} at {local:%H:%M}"
+
+
+class InsightsRunner:
+    """What the Insights agent uses (agents/common.py InsightsLookup): one short transaction per query."""
+
+    def __init__(self, open_ctx: OpenContext) -> None:
+        self._open_ctx = open_ctx
+
+    def describe(self) -> list[tuple[str, str]]:
+        return insights_repository.describe()
+
+    def run(self, query: str, period: str) -> Facts:
+        label = Period(period)
+        with self._open_ctx() as ctx:
+            start, end = period_range(label, ctx.now())
+            result = insights_repository.run_query(ctx.db, query, start, end, ctx.timezone)
+            tz = ctx.tz
+        return Facts(LABELS[label], facts_for(query, result.rows, result.truncated, tz))
+
+
+def ask(
+    open_ctx: OpenContext,
+    question: str,
+    gateway: Callable[[], LlmGateway] | None = None,
+    search: Callable[[], WebSearch] | None = None,
+) -> str:
+    """The Progress screen's Ask box: input guard -> Safety Gate -> Insights agent. Returns the reply."""
+    if gateway is None or search is None:
+        from app.services import chat_service  # the same model + search setup as the chat (lazy: no cycle)
+
+        gateway = gateway or chat_service.default_gateway
+        search = search or chat_service.default_search
+    try:
+        text = clean_message(question)
+    except InputRejectedError as error:
+        raise ValidationFailedError(str(error)) from error
+    with open_ctx() as ctx:  # short: consent and today's date only
+        user = user_repository.get_user(ctx.db, ctx.user_id)
+        if user is None or user.terms_accepted_at is None:
+            raise ForbiddenError("Please read and accept how AIm works first.")
+        today = ctx.now().date()
+    deps = AgentDeps(llm=gateway(), search=search(), today=today, insights=InsightsRunner(open_ctx))
+    config: Any = {"configurable": {"deps": deps}}
+    state: Any = {"messages": [HumanMessage(text)]}
+    verdict = safety_gate_agent.judge(state, config)
+    if not safety_gate_agent.is_allowed(verdict):  # type: ignore[arg-type]  # a partial state update
+        return str(verdict["messages"][-1].content)
+    return insights_agent.answer_question(text, config)

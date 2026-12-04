@@ -16,6 +16,8 @@
   --color-routine: #efefea;
   --color-care: #fff4db;
   --color-care-ink: #7a4a00;
+  /* Charts (validated with the dataviz palette checker, light surface): "You" = accent, "Plan" = teal. */
+  --color-plan: #0d9488;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", "Inter", ui-sans-serif, sans-serif;
 }

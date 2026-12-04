@@ -4,7 +4,9 @@ chat_service.py — Runs the planning conversation and streams what happens as s
 Called by: api/routes/chat_routes.py (POST /chat, POST /chat/{thread_id}/resume, GET /chat/{thread_id})
 Calls:     agents/graph.py, agents/llm.py, integrations/web_search.py, services/plan_service.py,
            db/checkpointer.py, repositories/user_repository.py, services/document_service.py
-           (NotesSearcher: the agents read the user's notes through it, one short transaction each)
+           (NotesSearcher: the agents read the user's notes through it, one short transaction each),
+           services/insights_service.py (InsightsRunner: allow-listed progress queries),
+           guardrails/input_guard.py (every message, answer and change request is cleaned first)
 Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpointer)
 
 One request = one run of the graph until it ends or pauses:
@@ -48,10 +50,11 @@ from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
 from app.db.checkpointer import user_checkpointer
+from app.guardrails.input_guard import InputRejectedError, clean_message
 from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
-from app.services import document_service, plan_service
+from app.services import document_service, insights_service, plan_service
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +67,7 @@ NODE_LABELS = {
     "curriculum": "Building your plan",
     "critic": "Double-checking the plan",
     "notes": "Reading your notes",
+    "insights": "Looking at your progress",
 }
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
@@ -163,6 +167,7 @@ def _run(
                 today=ctx.now().date(),
                 preferences_note=_prefs(ctx),
                 notes=notes(open_ctx),
+                insights=insights_service.InsightsRunner(open_ctx),
             )
         # The checkpointer has its own autocommit connection: each checkpoint is written at once.
         with checkpointer(user_id) as saver:
@@ -170,7 +175,7 @@ def _run(
             config: dict[str, Any] = {"configurable": {"thread_id": thread, "deps": deps}}
             if resume is None:
                 graph_input: Any = {
-                    "messages": [HumanMessage(message or "")],
+                    "messages": [HumanMessage(clean_message(message or ""))],
                     "document_ids": document_ids or [],
                 }
             elif goal_id is not None:
@@ -181,6 +186,8 @@ def _run(
             yield sse("done", {"thread_id": thread, "goal_id": goal_id})
     except (ForbiddenError, NotFoundError, ValidationFailedError) as error:
         yield sse("error", {"message": error.message})
+    except InputRejectedError as error:
+        yield sse("error", {"message": str(error)})
     except Exception as error:  # noqa: BLE001 - the stream must end cleanly; details go to the log
         logger.exception("Chat run failed: %s", type(error).__name__)
         yield sse("error", {"message": "Something went wrong. Please try again."})
@@ -275,10 +282,10 @@ def _resume_command(graph: Any, config: dict[str, Any], resume: ResumeIn) -> Com
     if resume.answers is not None:
         if pending.get("type") != "questions":
             raise ValidationFailedError("The conversation isn't waiting for answers.")
-        return Command(resume={"answers": resume.answers})
+        return Command(resume={"answers": {k: clean_message(v) for k, v in resume.answers.items()}})
     if pending.get("type") != "plan":
         raise ValidationFailedError("The conversation isn't waiting for a plan decision.")
-    return Command(resume={"approved": False, "feedback": resume.feedback})
+    return Command(resume={"approved": False, "feedback": clean_message(resume.feedback or "")})
 
 
 def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[str, Any]) -> Iterator[str]:

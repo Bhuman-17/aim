@@ -1,8 +1,7 @@
 """
 conversation_agent.py — Short, friendly replies for everything that isn't a new plan.
 
-Called by: agents/graph.py (node "conversation": intents chat, edit_plan, quick_event, check_in,
-           progress_question until those tools arrive on Day 3 and Day 5)
+Called by: agents/graph.py (node "conversation": intents chat, edit_plan, quick_event, check_in)
 Calls:     agents/llm.py (FAST, structured Reply)
 Tested in: tests/unit/agents/test_graph.py
 """
@@ -23,7 +22,6 @@ INTENT_NOTES = {
     "edit_plan": "The user wants to change a plan.",
     "quick_event": "The user is telling you about a busy time.",
     "check_in": "The user is checking in on a session.",
-    "progress_question": "The user is asking about their progress.",
 }
 
 

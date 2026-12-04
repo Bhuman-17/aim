@@ -13,6 +13,7 @@ by its index in the search results we gave the model, so the model can't invent 
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -117,3 +118,37 @@ class NotesAnswer(BaseModel):
         description="the answer, citing passages as [1], [2] ... right after the facts they support"
     )
     found: bool = Field(description="false if the passages don't answer the question")
+
+
+InsightQuery = Literal[
+    "time_done",
+    "time_by_goal",
+    "time_by_weekday",
+    "missed_sessions",
+    "steps_status",
+    "upcoming_sessions",
+    "none",
+]
+InsightPeriod = Literal[
+    "today",
+    "yesterday",
+    "this_week",
+    "last_week",
+    "last_7_days",
+    "this_month",
+    "last_month",
+    "last_30_days",
+    "next_7_days",
+    "all_time",
+]
+
+
+class InsightChoice(BaseModel):
+    """Which allow-listed question answers the user, and for which period. Labels only: no SQL, no dates."""
+
+    query: InsightQuery = Field(description="the query that answers the question, or none")
+    period: InsightPeriod = Field(description="the period the user means; this_week if they don't say")
+
+
+class InsightAnswer(BaseModel):
+    text: str = Field(description="1-3 friendly sentences using ONLY the numbers in the facts")

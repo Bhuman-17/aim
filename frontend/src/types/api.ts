@@ -253,3 +253,52 @@ export type ChatEvent =
   | { event: "error"; data: { message: string } };
 
 export type ResumeBody = { answers: Record<string, string> } | { approve: true } | { feedback: string };
+
+// ---- Progress (Day 5) ----
+export type Pace = "not_started" | "on_track" | "ahead" | "behind" | "done";
+
+export interface BurnPoint {
+  day: string; // YYYY-MM-DD
+  ideal: number; // minutes left on the ideal line
+  actual: number | null; // minutes left; null after today
+}
+
+export interface WeekBar {
+  week_start: string;
+  planned: number;
+  actual: number;
+}
+
+export interface StepProgress {
+  position: number;
+  title: string;
+  est_minutes: number;
+  done_minutes: number;
+  percent: number;
+}
+
+export interface GoalProgress {
+  goal_id: string;
+  title: string;
+  domain: string | null;
+  plan_shape: PlanShape;
+  deadline: string;
+  total_minutes: number;
+  done_minutes: number;
+  left_minutes: number;
+  percent: number;
+  due_minutes: number;
+  pace: Pace;
+  sessions_done: number;
+  sessions_missed: number;
+  sessions_left: number;
+  next_session: string | null;
+  burndown: BurnPoint[];
+  weeks: WeekBar[];
+  steps: StepProgress[];
+}
+
+export interface Progress {
+  goals: GoalProgress[];
+  weeks: WeekBar[];
+}

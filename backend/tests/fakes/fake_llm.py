@@ -4,7 +4,7 @@ fake_llm.py — A scripted stand-in for agents/llm.py's OpenAIGateway, so tests 
 Script answers per output schema: FakeLlm({"SafetyVerdict": [v1, v2], "RouterDecision": fn, ...}).
 A list is used in order (the last item repeats); a function gets (system, messages) and returns the
 answer. Every call is recorded in .calls as (schema name, trace flag).
-FakeNotes stands in for the notes search over the user's PDFs.
+FakeNotes and FakeInsights stand in for the notes search and the progress queries.
 """
 
 from __future__ import annotations
@@ -81,3 +81,27 @@ class FakeNotes:
     def search(self, question: str, document_ids: list[str] | None = None) -> list[FakePassage]:
         self.calls.append((question, document_ids))
         return [p for p in self.passages if not document_ids or p.document_id in document_ids]
+
+
+@dataclass(frozen=True)
+class FakeFacts:
+    period_label: str
+    lines: list[str]
+
+
+class FakeInsights:
+    """A stand-in for services/insights_service.py InsightsRunner: fixed facts, calls recorded."""
+
+    def __init__(self, lines: list[str] | None = None, period_label: str = "last week") -> None:
+        self.lines = (
+            lines if lines is not None else ["Time done: 3 h 20 min of 5 h booked", "Sessions done: 4 of 6"]
+        )
+        self.period_label = period_label
+        self.calls: list[tuple[str, str]] = []
+
+    def describe(self) -> list[tuple[str, str]]:
+        return [("time_done", "How much time I worked"), ("time_by_goal", "Per goal")]
+
+    def run(self, query: str, period: str) -> FakeFacts:
+        self.calls.append((query, period))
+        return FakeFacts(self.period_label, list(self.lines))

@@ -7,3 +7,5 @@ Business logic (`<subject>_service.py`): what happens, in what order. Services r
 - `calendar_service.py`: events, clashes, free slots / `free_blocks`; hands clashes to replan_service.
 - `replan_service.py`: re-plans after a clash or a missed/partial session; `plan_changes` with approve / reject / undo.
 - `document_service.py`: upload a PDF (checks, then read/chunk/embed OUTSIDE any transaction, then store), list, delete (owner only), `search_notes` / `NotesSearcher` for the agents.
+- `progress_service.py`: the Progress screen (SQL + `skills/progress.py`, no model).
+- `insights_service.py`: runs the Insights agent's allow-listed query and writes the facts; `ask` = the Ask box (input guard -> Safety Gate -> agent).

@@ -49,6 +49,27 @@ iPhone 13 and Chromium 1280 px: no console errors, no horizontal scroll. Found a
 - QA: backend 131 passed (11 DB tests skipped without a DB; all 11 integration tests pass on aim-dev),
   frontend 26 passed, build OK, gitleaks clean.
 
+### 4. Day 5 — Progress and insights — done (branch `day5/dashboard`)
+- **Progress tab:** per goal: cards (% done, time done / left, next session, pace shown as icon + word),
+  **work left vs ideal** (burndown), **planned vs done per week**, **step progress**, plus an all-goals
+  weekly chart. Each chart in its own `ErrorBoundary` with "Show as table". `GET /api/v1/progress`;
+  every number from SQL + `skills/progress.py` (property tests).
+- **Insights agent** (`agents/insights_agent.py`): chat intent `progress_question` and the Progress
+  screen's Ask box (`POST /api/v1/progress/ask`, Safety Gate first). The model picks one of 6
+  allow-listed queries + a period label; `guardrails/sql_guard.py` checks every query at import and
+  runs it with typed bound parameters, `statement_timeout` and a row limit as `pilot_app` under RLS.
+  Code writes the facts; the answer must only use numbers from them (else the plain facts are shown).
+- **Input guardrails** (`guardrails/input_guard.py`): every chat message / answer / change request is
+  normalised (NFKC, invisible and control characters, length); insights questions with SQL, other
+  people's data or "ignore your instructions" are refused before any model call or query.
+- **Checked in the browser** with real data and the real model at 390 and 1280 px: no console errors,
+  no horizontal scroll; "What is coming up in the next 7 days?" answered from the database; a SQL /
+  "everyone" question refused. Fixed while checking: uneven hour ticks, a broken "Not started" icon.
+- **Tests:** progress + periods skills (with hypothesis), sql_guard (dangerous SQL can't register;
+  typed params; timeout + bound params + row limit), input_guard, insights agent through the graph,
+  insights + progress services, integration on aim-dev (all 6 queries run; Alice never sees Bob's
+  minutes; a bad time zone never reaches the DB), 7 new frontend tests.
+
 ---
 
 ## Overnight run 3→4 Dec 2026 — morning summary (branch `night/2026-12-03`, not merged)
@@ -185,6 +206,6 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-**Day 5 — Dashboard and insights** on branch `day5/dashboard` (from `day4/rag`): progress cards,
-burndown vs ideal, planned vs actual, step progress (Recharts, each chart in an `ErrorBoundary`),
-`agents/insights_agent.py` + `guardrails/sql_guard.py`, input guardrails. Check at 390 / 1280 px.
+**Day 6 — Teams-lite** on branch `day6/teams` (from `day5/dashboard`): team space, invite by email (SMTP),
+roles, shared goal with assigned steps, common free slot (SECURITY DEFINER, busy/free only), workload
+chart, RLS tests proving teammates never see each other's personal events. Feature freeze after it.

@@ -49,6 +49,20 @@ class NotesSearch(Protocol):
     def search(self, question: str, document_ids: list[str] | None = None) -> Sequence[NotePassage]: ...
 
 
+class InsightFacts(Protocol):
+    @property
+    def period_label(self) -> str: ...
+    @property
+    def lines(self) -> list[str]: ...  # facts written by code, e.g. "Biology: 3 h 20 min done"
+
+
+class InsightsLookup(Protocol):
+    """Runs ONE allow-listed progress query for the asking user (services/insights_service.py)."""
+
+    def describe(self) -> list[tuple[str, str]]: ...
+    def run(self, query: str, period: str) -> InsightFacts: ...
+
+
 @dataclass(frozen=True)
 class AgentDeps:
     llm: LlmGateway
@@ -56,6 +70,7 @@ class AgentDeps:
     today: date  # in the user's time zone
     preferences_note: str = "no preferences saved yet"
     notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
+    insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
 
 
 def deps_from(config: RunnableConfig) -> AgentDeps:
