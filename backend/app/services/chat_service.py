@@ -3,7 +3,8 @@ chat_service.py — Runs the planning conversation and streams what happens as s
 
 Called by: api/routes/chat_routes.py (POST /chat, POST /chat/{thread_id}/resume, GET /chat/{thread_id})
 Calls:     agents/graph.py, agents/llm.py, integrations/web_search.py, services/plan_service.py,
-           db/checkpointer.py, repositories/user_repository.py
+           db/checkpointer.py, repositories/user_repository.py, services/document_service.py
+           (NotesSearcher: the agents read the user's notes through it, one short transaction each)
 Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpointer)
 
 One request = one run of the graph until it ends or pauses:
@@ -40,7 +41,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Command
 
-from app.agents.common import AgentDeps
+from app.agents.common import AgentDeps, NotesSearch
 from app.agents.graph import build_graph
 from app.agents.llm import LlmGateway, OpenAIGateway
 from app.core.config import get_settings
@@ -50,7 +51,7 @@ from app.db.checkpointer import user_checkpointer
 from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
-from app.services import plan_service
+from app.services import document_service, plan_service
 
 logger = logging.getLogger(__name__)
 
@@ -62,10 +63,16 @@ NODE_LABELS = {
     "research": "Finding good sources",
     "curriculum": "Building your plan",
     "critic": "Double-checking the plan",
+    "notes": "Reading your notes",
 }
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
 Checkpointer = Callable[[uuid.UUID], AbstractContextManager[BaseCheckpointSaver[Any]]]
+NotesFactory = Callable[[OpenContext], NotesSearch]
+
+
+def default_notes(open_ctx: OpenContext) -> NotesSearch:
+    return document_service.NotesSearcher(open_ctx)
 
 
 @lru_cache
@@ -109,8 +116,12 @@ def stream_message(
     gateway: Callable[[], LlmGateway] = default_gateway,
     search: Callable[[], WebSearch] = default_search,
     checkpointer: Checkpointer = user_checkpointer,
+    notes: NotesFactory = default_notes,
 ) -> Iterator[str]:
-    yield from _run(open_ctx, body.thread_id, None, body.message, gateway, search, checkpointer)
+    attached = [str(i) for i in body.document_ids]
+    yield from _run(
+        open_ctx, body.thread_id, None, body.message, gateway, search, checkpointer, notes, attached
+    )
 
 
 def stream_resume(
@@ -120,8 +131,9 @@ def stream_resume(
     gateway: Callable[[], LlmGateway] = default_gateway,
     search: Callable[[], WebSearch] = default_search,
     checkpointer: Checkpointer = user_checkpointer,
+    notes: NotesFactory = default_notes,
 ) -> Iterator[str]:
-    yield from _run(open_ctx, thread_id, body, None, gateway, search, checkpointer)
+    yield from _run(open_ctx, thread_id, body, None, gateway, search, checkpointer, notes)
 
 
 def _run(
@@ -132,6 +144,8 @@ def _run(
     gateway: Callable[[], LlmGateway],
     search: Callable[[], WebSearch],
     checkpointer: Checkpointer,
+    notes: NotesFactory,
+    document_ids: list[str] | None = None,
 ) -> Iterator[str]:
     try:
         goal_id: str | None = None
@@ -144,14 +158,21 @@ def _run(
             thread = _own_thread(ctx, thread_id)
             user_id = ctx.user_id
             deps = AgentDeps(
-                llm=gateway(), search=search(), today=ctx.now().date(), preferences_note=_prefs(ctx)
+                llm=gateway(),
+                search=search(),
+                today=ctx.now().date(),
+                preferences_note=_prefs(ctx),
+                notes=notes(open_ctx),
             )
         # The checkpointer has its own autocommit connection: each checkpoint is written at once.
         with checkpointer(user_id) as saver:
             graph = build_graph(saver)
             config: dict[str, Any] = {"configurable": {"thread_id": thread, "deps": deps}}
             if resume is None:
-                graph_input: Any = {"messages": [HumanMessage(message or "")]}
+                graph_input: Any = {
+                    "messages": [HumanMessage(message or "")],
+                    "document_ids": document_ids or [],
+                }
             elif goal_id is not None:
                 graph_input = Command(resume={"approved": True, "goal_id": goal_id})
             else:

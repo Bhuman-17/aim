@@ -13,6 +13,7 @@ from app.agents.common import AgentDeps
 from app.agents.critic_agent import DONE_MESSAGE
 from app.agents.graph import build_graph
 from app.agents.llm import ModerationResult
+from app.agents.notes_agent import NO_NOTES, NOT_FOUND, cite_pages
 from app.agents.safety_gate_agent import STILL_UNCLEAR
 from app.agents.schemas import (
     CareArea,
@@ -22,6 +23,7 @@ from app.agents.schemas import (
     CurriculumOutput,
     CurriculumStep,
     Intent,
+    NotesAnswer,
     Reply,
     RouterDecision,
     SafetyVerdict,
@@ -29,7 +31,7 @@ from app.agents.schemas import (
 )
 from app.core.disclaimers import REFUSAL, SUPPORT
 from app.skills.effort_estimator import SkillLevel, StepSize, estimate_step_minutes
-from tests.fakes.fake_llm import FakeLlm, FakeSearch
+from tests.fakes.fake_llm import FakeLlm, FakeNotes, FakePassage, FakeSearch
 
 TODAY = date(2026, 12, 3)
 ALLOW = SafetyVerdict(verdict=Verdict.ALLOW)
@@ -62,16 +64,19 @@ STEPS = CurriculumOutput(
 APPROVED = CriticOutput(approved=True, unsafe=False)
 
 
-def run(script, moderation=None, search=None):
+def run(script, moderation=None, search=None, notes=None):
     llm = FakeLlm(script, moderation)
     graph = build_graph(InMemorySaver())
-    deps = AgentDeps(llm=llm, search=search or FakeSearch(), today=TODAY)
+    deps = AgentDeps(llm=llm, search=search or FakeSearch(), today=TODAY, notes=notes)
     config = {"configurable": {"thread_id": "user-1:thread-1", "deps": deps}}
     return graph, config, llm
 
 
-def say(graph, config, text):
-    return graph.invoke({"messages": [HumanMessage(text)]}, config)
+def say(graph, config, text, document_ids=None):
+    graph_input = {"messages": [HumanMessage(text)]}
+    if document_ids is not None:
+        graph_input["document_ids"] = document_ids
+    return graph.invoke(graph_input, config)
 
 
 def resume(graph, config, value):
@@ -266,3 +271,98 @@ def test_chat_gets_a_short_reply():
         }
     )
     assert last_reply(say(graph, config, "Write my essay")).startswith("I don't write essays")
+
+
+BIO = "doc-bio"
+ENZYMES = FakePassage(BIO, "Biology notes", 2, "Enzymes are proteins that lower activation energy.")
+CELLS = FakePassage(BIO, "Biology notes", 1, "Cells are the basic unit of life.")
+NOTES_ROUTE = {"SafetyVerdict": [ALLOW], "RouterDecision": [RouterDecision(intent=Intent.NOTES_QUESTION)]}
+
+
+def test_explain_from_my_notes_cites_the_stored_page_not_the_models():
+    seen = {}
+
+    def answer(system, messages):
+        seen["system"] = system
+        return NotesAnswer(
+            text="Enzymes speed up reactions by lowering activation energy [1]. Cells [2, 9].", found=True
+        )
+
+    notes = FakeNotes([ENZYMES, CELLS])
+    graph, config, _ = run({**NOTES_ROUTE, "NotesAnswer": answer}, notes=notes)
+    reply = last_reply(say(graph, config, "Explain enzymes from my notes", document_ids=[BIO]))
+    assert reply == "Enzymes speed up reactions by lowering activation energy [p. 2]. Cells [p. 1]."
+    assert notes.calls == [("Explain enzymes from my notes", [BIO])]
+    assert "[1] Enzymes are proteins" in seen["system"]  # passages are numbered, pages are hidden
+    assert "p. 2" not in seen["system"]
+
+
+def test_notes_question_without_attachments_searches_all_notes():
+    notes = FakeNotes([ENZYMES])
+    graph, config, _ = run(
+        {**NOTES_ROUTE, "NotesAnswer": [NotesAnswer(text="Yes [1].", found=True)]}, notes=notes
+    )
+    say(graph, config, "What do my notes say about enzymes?")
+    assert notes.calls[0][1] is None
+
+
+def test_notes_question_with_nothing_found_makes_no_model_call():
+    graph, config, llm = run(dict(NOTES_ROUTE), notes=FakeNotes([]))
+    assert last_reply(say(graph, config, "Explain quantum gravity from my notes")) == NOT_FOUND
+    assert llm.count("NotesAnswer") == 0
+
+
+def test_notes_answer_that_is_not_in_the_passages_says_so():
+    graph, config, _ = run(
+        {**NOTES_ROUTE, "NotesAnswer": [NotesAnswer(text="Not covered.", found=False)]},
+        notes=FakeNotes([CELLS]),
+    )
+    assert last_reply(say(graph, config, "Explain enzymes")) == NOT_FOUND
+
+
+def test_notes_question_without_a_notes_search_explains_how_to_upload():
+    graph, config, _ = run(dict(NOTES_ROUTE))
+    assert last_reply(say(graph, config, "Explain enzymes from my notes")) == NO_NOTES
+
+
+def test_cite_pages_names_the_document_when_passages_come_from_several():
+    other = FakePassage("doc-chem", "Chemistry", 7, "Catalysts lower activation energy.")
+    assert cite_pages("Both lower it [1, 2] .", [ENZYMES, other]) == (
+        "Both lower it [Biology notes, p. 2; Chemistry, p. 7]."
+    )
+    assert cite_pages("Made up [4].", [ENZYMES]) == "Made up."
+
+
+def test_attached_notes_become_step_sources_with_their_stored_page():
+    seen = {}
+
+    def curriculum(system, messages):
+        seen["system"] = system
+        return STEPS  # step 1 -> source 0 (the note), step 2 -> source 1 (first web result)
+
+    notes = FakeNotes([ENZYMES])
+    graph, config, _ = run(planner_script(CurriculumOutput=curriculum), notes=notes)
+    say(graph, config, "Crack GATE", document_ids=[BIO])
+    plan = interrupt_of(
+        resume(
+            graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner", "q1_branch": "CSE"}}
+        )
+    )
+    steps = plan["draft"]["steps"]
+    assert steps[0]["source_ref"] == {
+        "kind": "document",
+        "document_id": BIO,
+        "title": "Biology notes",
+        "page": 2,
+    }
+    assert steps[1]["source_ref"]["kind"] == "url"
+    assert "0: [Your notes] Biology notes, p. 2" in seen["system"]
+    assert notes.calls[0][1] == [BIO]
+
+
+def test_planning_without_attachments_does_not_search_notes():
+    notes = FakeNotes([ENZYMES])
+    graph, config, _ = run(planner_script(), notes=notes)
+    say(graph, config, "Crack GATE")
+    resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner", "q1_branch": "CSE"}})
+    assert notes.calls == []

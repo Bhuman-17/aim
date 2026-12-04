@@ -112,14 +112,15 @@ export function useChat() {
     }
   }, []);
 
-  const send = (text: string) => {
+  /** `documentIds`: the notes attached in the composer (AIm searches only those). */
+  const send = (text: string, documentIds: string[] = []) => {
     const message = text.trim();
     if (!message || busy) return;
     addLine("user", message);
     setQuestions(null);
     setPlan(null);
     setBooked(false);
-    return run(() => chatApi.send(message, threadId.current, onEvent));
+    return run(() => chatApi.send(message, threadId.current, onEvent, documentIds));
   };
 
   const resume = (body: ResumeBody) => {

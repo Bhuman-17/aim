@@ -29,6 +29,26 @@ iPhone 13 and Chromium 1280 px: no console errors, no horizontal scroll. Found a
   (`events.skipped_starts`, applied to aim-dev). A new or moved series now re-plans every clashing
   occurrence up to a year ahead (it used to re-plan nothing). Integration tests on aim-dev.
 
+### 3. Day 4 — RAG ("your notes") — done (branch `day4/rag`)
+- **Upload:** Chat → **Notes** → Upload a PDF (text PDFs, ≤ 15 MB, ≤ 300 pages, ≤ 50 per user).
+  pypdf → page-tagged chunks (~1000 chars, 150 overlap, never across pages) → text-embedding-3-small
+  (1536) → `chunks` with pgvector HNSW + generated `tsvector` (migration `0004`, RLS on `documents`
+  and `chunks`, applied to aim-dev). Embedding runs outside any DB transaction.
+- **Retrieval:** `rag/retriever.py`: keyword 24 + vector 24 → RRF `1/(60+rank)` → top 6.
+- **"Explain X from my notes":** new router intent `notes_question` → `notes_agent`. The model cites
+  passage numbers; the code swaps them for the stored page (`[p. 2]`), so pages are never invented.
+  Nothing found → says so without a model call.
+- **Curriculum cites `[p. N]`:** with notes attached, research adds the passages as sources first; a
+  step based on one shows "Your notes · title, p. N" on the plan card. The Critic accepts it as a source.
+- **Settings → Your notes:** list + delete (two taps). Chips in the composer attach up to 5 PDFs.
+- **Tests:** unit (pdf reader, chunker property test, RRF, retriever, notes agent, citations, graph +
+  chat service with fake notes), integration on aim-dev (upload → search cites page 2, another user
+  sees nothing, delete removes chunks; bad files refused before any embedding), 5 new frontend tests.
+- **Checked in the browser** (real model + embeddings): 390 px upload → "Explain how enzymes work from
+  my notes" → answer with `[p. 2]`; Settings at 1280 px; no console errors, no horizontal scroll.
+- QA: backend 131 passed (11 DB tests skipped without a DB; all 11 integration tests pass on aim-dev),
+  frontend 26 passed, build OK, gitleaks clean.
+
 ---
 
 ## Overnight run 3→4 Dec 2026 — morning summary (branch `night/2026-12-03`, not merged)
@@ -165,7 +185,6 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-**Day 4 — RAG** (`CLAUDE.md`): PDF upload (pypdf), page-tagged chunks, pgvector + `tsvector`, migration
-with RLS on `documents`/`chunks`, `rag/retriever.py` (keyword + vector, 24 candidates each, RRF
-`1/(60+rank)`, top 6), Curriculum cites `[p. N]`, "Explain X from my notes". Before that, check the
-Calendar in WebKit (Playwright iPhone).
+**Day 5 — Dashboard and insights** on branch `day5/dashboard` (from `day4/rag`): progress cards,
+burndown vs ideal, planned vs actual, step progress (Recharts, each chart in an `ErrorBoundary`),
+`agents/insights_agent.py` + `guardrails/sql_guard.py`, input guardrails. Check at 390 / 1280 px.

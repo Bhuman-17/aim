@@ -2,6 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { chatApi } from "../api/chatApi";
+import { documentsApi } from "../api/documentsApi";
 import { CARE_NOTES, PLAN_PREVIEW_LINE } from "../content/disclaimers";
 import { renderWithProviders } from "../test/renderWithProviders";
 import type { ChatEvent, PlanPreview } from "../types/api";
@@ -45,6 +46,7 @@ const emit = (events: ChatEvent[]) => async (...args: unknown[]) => {
 beforeEach(() => {
   vi.restoreAllMocks();
   sessionStorage.clear();
+  vi.spyOn(documentsApi, "list").mockResolvedValue([]);
 });
 
 test("questions, then a plan with the disclaimer above Add to my calendar, then booking", async () => {
@@ -146,4 +148,32 @@ test("a conversation the server no longer knows is forgotten quietly", async () 
   await waitFor(() => expect(sessionStorage.getItem("aim.chat.thread")).toBeNull());
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByText(/Tell me any goal/)).toBeInTheDocument();
+});
+
+test("attached notes go with the message", async () => {
+  vi.mocked(documentsApi.list).mockResolvedValue([
+    {
+      id: "d1",
+      title: "Biology notes",
+      filename: "bio.pdf",
+      page_count: 3,
+      size_bytes: 10,
+      goal_id: null,
+      chunk_count: 3,
+      created_at: "2026-12-04T09:00:00Z",
+    },
+  ]);
+  const send = vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "message", data: { text: "Enzymes lower activation energy [p. 2]." } },
+      { event: "done", data: { thread_id: "u1:t2", goal_id: null } },
+    ]),
+  );
+  renderWithProviders(<ChatPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Biology notes/ }));
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Explain enzymes from my notes" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("Enzymes lower activation energy [p. 2].")).toBeInTheDocument();
+  expect(send).toHaveBeenCalledWith("Explain enzymes from my notes", null, expect.any(Function), ["d1"]);
 });

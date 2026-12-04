@@ -1,3 +1,5 @@
 # app/schemas/
 
 Pydantic shapes for API input and output (`<subject>_schemas.py`). Input classes end in `Create`/`Update`, output classes in `Out`. Validation errors here become clear 422 responses.
+
+- `document_schemas.py`: `DocumentOut` (your notes). `ChatMessageIn.document_ids` (max 5) attaches notes to a chat message.

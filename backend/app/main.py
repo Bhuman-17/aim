@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import (
     calendar_routes,
     chat_routes,
+    document_routes,
     event_routes,
     goal_routes,
     health_routes,
@@ -63,6 +64,7 @@ def create_app() -> FastAPI:
         chat_routes.router,
         plan_change_routes.router,
         session_routes.router,
+        document_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

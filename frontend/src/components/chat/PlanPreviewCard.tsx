@@ -75,7 +75,11 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
               <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
                 {plan.plan_shape !== "routine" && <span>{hours(s.est_minutes)}</span>}
                 {s.latest_by && <span>by {formatDay(s.latest_by)}</span>}
-                {s.source_ref?.url ? (
+                {s.source_ref?.kind === "document" ? (
+                  <span className="text-accent-ink">
+                    Your notes · {s.source_ref.title ? `${s.source_ref.title.slice(0, 40)}, ` : ""}p. {s.source_ref.page}
+                  </span>
+                ) : s.source_ref?.url ? (
                   <a className="text-accent underline" href={s.source_ref.url} target="_blank" rel="noreferrer noopener">
                     Source{s.source_ref.title ? `: ${s.source_ref.title.slice(0, 40)}` : ""}
                   </a>

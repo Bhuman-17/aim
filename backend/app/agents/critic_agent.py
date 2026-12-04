@@ -43,8 +43,7 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         raise RuntimeError("The critic needs a draft plan")
     no_source = [f"Step {s['position']} has no source." for s in draft["steps"] if not s["source_ref"]]
     plan_text = "\n".join(
-        f"{s['position']}. {s['title']} ({s['size']}) - {s['description']} "
-        f"[{'source: ' + s['source_ref']['url'] if s['source_ref'] else 'NO SOURCE'}]"
+        f"{s['position']}. {s['title']} ({s['size']}) - {s['description']} [{_source_text(s['source_ref'])}]"
         for s in draft["steps"]
     )
     care = state.get("care_area")
@@ -92,3 +91,11 @@ def await_approval(state: PilotState) -> dict[str, Any]:
         "revisions": 0,
         "messages": [revision_request(feedback)],
     }
+
+
+def _source_text(ref: dict[str, Any] | None) -> str:
+    if not ref:
+        return "NO SOURCE"
+    if ref.get("kind") == "document":
+        return f"source: the user's notes '{ref.get('title', '')}', p. {ref.get('page')}"
+    return f"source: {ref.get('url', '')}"

@@ -52,6 +52,7 @@ class Intent(StrEnum):
     QUICK_EVENT = "quick_event"
     CHECK_IN = "check_in"
     PROGRESS_QUESTION = "progress_question"
+    NOTES_QUESTION = "notes_question"
     CHAT = "chat"
 
 
@@ -106,3 +107,13 @@ class CriticOutput(BaseModel):
 
 class Reply(BaseModel):
     text: str
+
+
+class NotesAnswer(BaseModel):
+    """An answer from the user's notes. Citations are passage NUMBERS like [2]; the code turns them
+    into page numbers, so the model never writes a page number itself."""
+
+    text: str = Field(
+        description="the answer, citing passages as [1], [2] ... right after the facts they support"
+    )
+    found: bool = Field(description="false if the passages don't answer the question")

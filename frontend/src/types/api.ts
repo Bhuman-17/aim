@@ -182,7 +182,20 @@ export interface SourceRef {
   kind: "url" | "document";
   url?: string;
   title?: string;
+  document_id?: string; // kind "document": one of the user's uploaded notes
   page?: number;
+}
+
+/** An uploaded PDF ("your notes"), searched by the chat with page citations. */
+export interface NoteDocument {
+  id: string;
+  title: string;
+  filename: string;
+  page_count: number;
+  size_bytes: number;
+  goal_id: string | null;
+  chunk_count: number;
+  created_at: string;
 }
 
 export interface PreviewStep {

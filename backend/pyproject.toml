@@ -22,6 +22,7 @@ dependencies = [
     "langchain-openai>=0.2",
     "langfuse>=2.50",
     "sentry-sdk[fastapi]>=2.0",
+    "python-multipart>=0.0.9",
 ]
 
 [dependency-groups]
@@ -49,7 +50,9 @@ select = ["E", "F", "I", "N", "UP", "B"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's dependency markers are meant to be used as argument defaults (ruff's documented setting).
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body", "fastapi.Header"]
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body", "fastapi.Header", "fastapi.File", "fastapi.Form",
+]
 
 [tool.mypy]
 python_version = "3.12"

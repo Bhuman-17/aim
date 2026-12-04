@@ -1,4 +1,4 @@
-"""
+r"""
 graph.py — The planning conversation as a LangGraph state machine.
 
 Called by: services/chat_service.py (compiles it with the Postgres checkpointer per request)
@@ -8,6 +8,7 @@ Tested in: tests/unit/agents/test_graph.py (fake LLM + in-memory checkpointer)
     START -> safety_gate --refuse/support/clarify--> END (the gate wrote the reply)
                  | allow
                router --chat, edit_plan, ...--> conversation -> END
+                 |    \--notes_question--> notes (answer from the user's PDFs, cites pages) -> END
                  | new_goal
                clarifier --questions--> ask_questions (pause) -> safety_recheck --+
                  | ready                                                          |
@@ -38,6 +39,7 @@ from app.agents import (
     conversation_agent,
     critic_agent,
     curriculum_agent,
+    notes_agent,
     router_agent,
     safety_gate_agent,
 )
@@ -49,7 +51,10 @@ def _after_gate(state: PilotState) -> str:
 
 
 def _after_router(state: PilotState) -> str:
-    return "clarifier" if state.get("intent") == "new_goal" else "conversation"
+    intent = state.get("intent")
+    if intent == "new_goal":
+        return "clarifier"
+    return "notes" if intent == "notes_question" else "conversation"
 
 
 def _after_clarifier(state: PilotState) -> str:
@@ -87,6 +92,7 @@ def build_graph(
     graph.add_node("safety_recheck", safety_gate_agent.judge)
     graph.add_node("router", router_agent.route)
     graph.add_node("conversation", conversation_agent.reply)
+    graph.add_node("notes", notes_agent.answer)
     graph.add_node("clarifier", clarifier_agent.clarify)
     graph.add_node("ask_questions", clarifier_agent.ask_questions)
     graph.add_node("research", curriculum_agent.research)
@@ -96,8 +102,9 @@ def build_graph(
 
     graph.add_edge(START, "safety_gate")
     graph.add_conditional_edges("safety_gate", _after_gate, ["router", END])
-    graph.add_conditional_edges("router", _after_router, ["clarifier", "conversation"])
+    graph.add_conditional_edges("router", _after_router, ["clarifier", "conversation", "notes"])
     graph.add_edge("conversation", END)
+    graph.add_edge("notes", END)
     graph.add_conditional_edges("clarifier", _after_clarifier, ["ask_questions", "research"])
     graph.add_edge("ask_questions", "safety_recheck")
     graph.add_conditional_edges("safety_recheck", _after_recheck, ["clarifier", "critic", "curriculum", END])

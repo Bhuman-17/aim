@@ -4,11 +4,13 @@ fake_llm.py — A scripted stand-in for agents/llm.py's OpenAIGateway, so tests 
 Script answers per output schema: FakeLlm({"SafetyVerdict": [v1, v2], "RouterDecision": fn, ...}).
 A list is used in order (the last item repeats); a function gets (system, messages) and returns the
 answer. Every call is recorded in .calls as (schema name, trace flag).
+FakeNotes stands in for the notes search over the user's PDFs.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from app.agents.llm import ModerationResult, Tier
@@ -59,3 +61,23 @@ class FakeSearch:
     def search(self, query: str, max_results: int = 6) -> list[SearchResult]:
         self.queries.append(query)
         return self.results[:max_results]
+
+
+@dataclass(frozen=True)
+class FakePassage:
+    document_id: str
+    document_title: str
+    page: int
+    text: str
+
+
+class FakeNotes:
+    """A stand-in for services/document_service.py NotesSearcher: fixed passages, calls recorded."""
+
+    def __init__(self, passages: list[FakePassage] | None = None) -> None:
+        self.passages = passages if passages is not None else []
+        self.calls: list[tuple[str, list[str] | None]] = []
+
+    def search(self, question: str, document_ids: list[str] | None = None) -> list[FakePassage]:
+        self.calls.append((question, document_ids))
+        return [p for p in self.passages if not document_ids or p.document_id in document_ids]

@@ -6,3 +6,4 @@ Business logic (`<subject>_service.py`): what happens, in what order. Services r
 - `plan_service.py`: draft plan -> timetable preview (via the scheduling skill for the plan shape) -> booking (goal, answers, steps, work sessions).
 - `calendar_service.py`: events, clashes, free slots / `free_blocks`; hands clashes to replan_service.
 - `replan_service.py`: re-plans after a clash or a missed/partial session; `plan_changes` with approve / reject / undo.
+- `document_service.py`: upload a PDF (checks, then read/chunk/embed OUTSIDE any transaction, then store), list, delete (owner only), `search_notes` / `NotesSearcher` for the agents.

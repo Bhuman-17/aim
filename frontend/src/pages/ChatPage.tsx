@@ -1,8 +1,10 @@
 // ChatPage.tsx — Chat with AIm: tell it a goal, answer tap-option questions, approve the plan.
 // Called by: App.tsx.  Calls: hooks/useChat.ts, components/chat/*.  Tested in: ChatPage.test.tsx.
+// Notes (PDFs) attached with the picker go with every message until detached.
 // Phones: one column. Laptops (≥1024 px): the plan preview sits beside the conversation.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { NotesPicker } from "../components/chat/NotesPicker";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
 import { useChat } from "../hooks/useChat";
@@ -12,6 +14,7 @@ const EXAMPLES = ["Crack GATE by February", "Plan my sister's wedding on 14 Feb"
 export function ChatPage() {
   const chat = useChat();
   const [draft, setDraft] = useState("");
+  const [attached, setAttached] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -19,7 +22,7 @@ export function ChatPage() {
   }, [chat.lines.length, chat.questions, chat.plan, chat.status]);
 
   const submit = () => {
-    chat.send(draft);
+    chat.send(draft, attached);
     setDraft("");
   };
 
@@ -46,7 +49,7 @@ export function ChatPage() {
                 <button
                   key={example}
                   className="min-h-11 rounded-full border border-border px-4 text-sm hover:border-accent"
-                  onClick={() => chat.send(example)}
+                  onClick={() => chat.send(example, attached)}
                   disabled={chat.busy}
                 >
                   {example}
@@ -92,6 +95,7 @@ export function ChatPage() {
         )}
         <div ref={endRef} />
 
+        <NotesPicker attached={attached} onChange={setAttached} disabled={chat.busy} />
         <form
           className="flex gap-2 rounded-2xl border border-border bg-surface p-2"
           onSubmit={(e) => {
@@ -107,7 +111,7 @@ export function ChatPage() {
             value={draft}
             maxLength={2000}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Tell me a goal…"
+            placeholder={attached.length > 0 ? "Ask about your notes, or tell me a goal…" : "Tell me a goal…"}
             className="min-h-11 min-w-0 flex-1 rounded-xl px-3 outline-none"
           />
           <button

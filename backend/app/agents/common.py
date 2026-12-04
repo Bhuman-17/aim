@@ -6,17 +6,19 @@ Calls:     agents/llm.py (types only), integrations/web_search.py (types only)
 Tested in: tests/unit/agents/test_graph.py
 
 AgentDeps travels in the LangGraph run config (config["configurable"]["deps"]), not in the saved
-state, so the model client, the search client and today's date are never written to the database.
+state, so the model client, the search clients and today's date are never written to the database.
+`notes` searches the user's uploaded PDFs (services/document_service.py NotesSearcher); it opens
+its own short database transaction per search.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
@@ -30,12 +32,30 @@ MAX_QUESTIONS_PER_ROUND = 5
 CONVERSATION_WINDOW = 20  # the agents see the last 20 messages
 
 
+class NotePassage(Protocol):
+    """One passage of the user's notes (read-only; rag/retriever.py Passage)."""
+
+    @property
+    def document_id(self) -> str: ...
+    @property
+    def document_title(self) -> str: ...
+    @property
+    def page(self) -> int: ...
+    @property
+    def text(self) -> str: ...
+
+
+class NotesSearch(Protocol):
+    def search(self, question: str, document_ids: list[str] | None = None) -> Sequence[NotePassage]: ...
+
+
 @dataclass(frozen=True)
 class AgentDeps:
     llm: LlmGateway
     search: WebSearch
     today: date  # in the user's time zone
     preferences_note: str = "no preferences saved yet"
+    notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
 
 
 def deps_from(config: RunnableConfig) -> AgentDeps:

@@ -8,6 +8,7 @@ Tested in: tests/unit/services/test_plan_service.py, tests/unit/services/test_ch
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Any
 
@@ -17,6 +18,8 @@ from pydantic import BaseModel, Field, model_validator
 class ChatMessageIn(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     thread_id: str | None = Field(default=None, max_length=80)
+    # The notes (PDFs) attached in the composer; they stay attached while listed here.
+    document_ids: list[uuid.UUID] = Field(default_factory=list, max_length=5)
 
 
 class ResumeIn(BaseModel):

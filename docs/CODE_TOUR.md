@@ -48,3 +48,14 @@ Tap the session → Missed (or Partly + minutes) → `POST /sessions/{id}/mark` 
 Router → Clarifier (questions, `interrupt()`) → Curriculum (steps; minutes from
 `skills/effort_estimator.py`) → Critic → `services/plan_service.py` (free slots →
 `skills/scheduler.py` → preview) → `interrupt()` for Approve → steps + work sessions saved.
+
+## 4. "Explain enzymes from my notes" (Day 4)
+
+1. Chat composer → **Notes** → Upload a PDF → `POST /api/v1/documents` → `api/routes/document_routes.py`
+   → `services/document_service.py upload` → `rag/pdf_reader.py` → `rag/chunker.py` →
+   `rag/embedder.py` → `repositories/document_repository.py add_document`.
+2. The message goes to `POST /chat` with `document_ids` → graph → Router says `notes_question` →
+   `agents/notes_agent.py answer` → `NotesSearcher.search` → `rag/retriever.py` (keyword + vector,
+   RRF, top 6) → the model answers citing [1], [2] → `cite_pages` turns them into [p. N].
+3. Planning a goal with notes attached: `curriculum_agent.research` adds the passages as sources
+   first; a step that uses one cites "Your notes · title, p. N" on the plan card.

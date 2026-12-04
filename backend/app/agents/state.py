@@ -27,7 +27,8 @@ class PlanStep(TypedDict):
     prereq_positions: list[int]
     optional: bool
     est_minutes: int  # from skills/effort_estimator.py, never from the model
-    source_ref: dict[str, Any] | None  # {"kind": "url", "url": ..., "title": ...} or None
+    source_ref: dict[str, Any] | None  # {"kind": "url", "url", "title"} | {"kind": "document",
+    #                                    "document_id", "title", "page"} | None
 
 
 class PlanDraft(TypedDict):
@@ -40,6 +41,7 @@ class PlanDraft(TypedDict):
 
 class PilotState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
+    document_ids: list[str]  # notes (PDFs) attached to this conversation
     # Safety Gate
     verdict: str  # allow | allow_with_care | clarify | refuse | support
     care_area: str | None
@@ -57,7 +59,7 @@ class PilotState(TypedDict, total=False):
     questions_asked: list[dict[str, Any]]  # every question shown, to save in goal_answers
     answers: dict[str, str]
     # Research + Curriculum + Critic
-    sources: list[dict[str, str]]
+    sources: list[dict[str, Any]]  # web results ("kind": "url") and note passages ("kind": "document")
     draft: PlanDraft | None
     revision_note: str
     revisions: int

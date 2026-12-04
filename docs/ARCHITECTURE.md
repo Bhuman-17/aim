@@ -47,6 +47,7 @@ Postgres (Neon)              tables + RLS policies + helper functions (migration
 users 1-* memberships *-1 spaces 1-* goals 1-* steps 1-* work_sessions
                                spaces 1-* events
 users 1-1 preferences          goals 1-* goal_answers        goals 1-* plan_changes
+spaces 1-* documents 1-* chunks (page, text, embedding, tsv)   Day 4
 checkpoints / checkpoint_blobs / checkpoint_writes   LangGraph chat memory, thread id '<user_id>:<uuid>'
 ```
 
@@ -82,6 +83,27 @@ GET  /chat/{thread}         the conversation so far + what AIm waits for (shown 
 
 Every datetime crossing the API carries a time zone. Services convert to the user's time zone
 (`UserContext.tz`) before calling skills, so "weekday" and "working hours" mean the user's local day.
+
+## Your notes: RAG (Day 4)
+
+```text
+POST /documents (PDF) -> document_service.upload
+   1. short transaction: consent, document limit, target space
+   2. no transaction:    rag/pdf_reader (pypdf, text per page) -> rag/chunker (~1000 chars, 150
+                         overlap, never across pages) -> rag/embedder (text-embedding-3-small, 1536)
+   3. short transaction: documents row + chunks (embedding vector(1536), tsv generated column)
+chat: research (attached PDFs) / notes node ("Explain X from my notes")
+   -> NotesSearcher -> embed the question (no transaction) -> rag/retriever.py:
+      keyword (tsvector, OR-ed terms) 24 + meaning (pgvector HNSW, cosine) 24
+      -> RRF 1/(60+rank) -> top 6 passages, each with its stored page
+```
+
+- Migration 0004: `documents`, `chunks` (GIN on `tsv`, HNSW on `embedding`), RLS: documents in my
+  spaces; chunks only through a visible document. Only the owner may delete.
+- Citations: the model only cites passage NUMBERS ([1]); `notes_agent.cite_pages` swaps them for the
+  stored page ([p. 2]). A plan step based on a passage gets `source_ref = {"kind": "document",
+  "document_id", "title", "page"}`, shown as "Your notes · title, p. N". The model never writes a page.
+- Passages are data: the prompts tell the model to ignore instructions inside them.
 
 ## Re-planning (Day 3)
 

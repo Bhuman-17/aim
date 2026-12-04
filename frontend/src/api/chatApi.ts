@@ -57,8 +57,14 @@ async function stream(path: string, body: unknown, onEvent: (e: ChatEvent) => vo
 
 export const chatApi = {
   history: (threadId: string) => apiRequest<ChatHistory>(`/chat/${encodeURIComponent(threadId)}`),
-  send: (message: string, threadId: string | null, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
-    stream("/chat", { message, thread_id: threadId }, onEvent, signal),
+  /** `documentIds`: the notes (PDFs) attached in the composer; the chat may search only those. */
+  send: (
+    message: string,
+    threadId: string | null,
+    onEvent: (e: ChatEvent) => void,
+    documentIds: string[] = [],
+    signal?: AbortSignal,
+  ) => stream("/chat", { message, thread_id: threadId, document_ids: documentIds }, onEvent, signal),
   resume: (threadId: string, body: ResumeBody, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
     stream(`/chat/${encodeURIComponent(threadId)}/resume`, body, onEvent, signal),
 };
