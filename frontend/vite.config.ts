@@ -11,5 +11,6 @@ export default defineConfig({
     environment: "jsdom",
     globals: true, // lets Testing Library clean up the DOM after every test automatically
     setupFiles: ["./src/test/setup.ts"],
+    include: ["src/**/*.test.{ts,tsx}"], // e2e/*.spec.ts run in Playwright, not here
   },
 });

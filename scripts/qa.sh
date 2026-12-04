@@ -23,6 +23,8 @@ if [[ "$part" == "all" || "$part" == "frontend" ]]; then
   step "Frontend: lint";              npm run lint
   step "Frontend: tests";             npm run test -- --run
   step "Frontend: build";             npm run build
+  step "Frontend: e2e types";         npx tsc --noEmit -p e2e/tsconfig.json
+  step "Frontend: e2e (Playwright)";  npm run e2e   # Chromium 1280 px + WebKit iPhone, fake API, no model
   popd >/dev/null
 fi
 

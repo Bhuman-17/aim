@@ -16,3 +16,7 @@ Rules: every page is wrapped in `ErrorBoundary` (see `App.tsx`); use `min-h-dvh`
 test on a 390 px phone width and in WebKit as well as Chromium.
 
 Settings come from the ONE root `.env` (`vite.config.ts` → `envDir: ".."`); only `VITE_*` values reach the browser.
+
+## End-to-end tests
+
+`npm run e2e` (also in `scripts/qa.sh`): `e2e/main-flow.spec.ts` plays plan → approve → Busy now → Move them → Undo in desktop Chromium (1280 px) and WebKit iPhone 13. Playwright starts its own Vite on port 5180; every API call is answered by `e2e/fakeApi.ts`, so no backend, database or model is used. First time on a machine: `npx playwright install chromium webkit`.
