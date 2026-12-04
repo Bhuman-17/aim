@@ -98,6 +98,8 @@ export interface PlanChangeItem {
   new: TimeRange[];
   minutes_done: number;
   unplaced_minutes: number;
+  /** It now comes after the next step starts (replanner rule 3c). */
+  order_relaxed?: boolean;
 }
 
 export interface PlanChange {

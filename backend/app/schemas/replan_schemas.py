@@ -32,6 +32,7 @@ class PlanChangeItem(BaseModel):
     new: list[TimeRange] = []
     minutes_done: int = 0
     unplaced_minutes: int = 0
+    order_relaxed: bool = False  # it now comes after the next step starts (replanner rule 3c)
 
 
 class PlanChangeOut(BaseModel):

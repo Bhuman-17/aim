@@ -1,10 +1,24 @@
-// SettingsPage.tsx — Working hours, workdays, focus level and approval mode (stored in `preferences`).
-// The scheduler and the Clarifier both read these, so users are not asked the same thing twice.
-import { useEffect, useState } from "react";
+// SettingsPage.tsx — Working hours, workdays, focus level, sessions per day and approval mode (stored in
+// `preferences`). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
+// Called by: App.tsx (route /settings).  Calls: hooks/usePilotData.ts.  Tested in: by hand at 390 / 1280 px.
+import { useEffect, useState, type ReactNode } from "react";
 import { useMe, useUpdatePreferences } from "../hooks/usePilotData";
 import type { Preferences } from "../types/api";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const field = "min-h-11 rounded-xl border border-border bg-surface px-3";
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <span>
+        <span className="font-medium">{label}</span>
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
 
 export function SettingsPage() {
   const me = useMe();
@@ -15,11 +29,14 @@ export function SettingsPage() {
     if (me.data) setDraft(me.data.preferences);
   }, [me.data]);
 
-  if (!draft) return <p className="text-slate-500">Loading…</p>;
+  if (!draft) return <p className="text-muted">Loading…</p>;
 
+  const set = (changes: Partial<Preferences>) => {
+    setDraft({ ...draft, ...changes });
+    save.reset();
+  };
   const toggleDay = (day: number) =>
-    setDraft({
-      ...draft,
+    set({
       work_weekdays: draft.work_weekdays.includes(day)
         ? draft.work_weekdays.filter((d) => d !== day)
         : [...draft.work_weekdays, day].sort(),
@@ -27,51 +44,75 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className="text-sm text-slate-500">Signed in as {me.data?.display_name ?? me.data?.email}</p>
+      <header>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="text-sm text-muted">Signed in as {me.data?.display_name ?? me.data?.email}</p>
+      </header>
 
-      <label className="flex items-center justify-between">
-        Day starts
-        <input type="time" value={draft.day_start.slice(0, 5)} onChange={(e) => setDraft({ ...draft, day_start: e.target.value })} className="rounded border p-2" />
-      </label>
-      <label className="flex items-center justify-between">
-        Day ends
-        <input type="time" value={draft.day_end.slice(0, 5)} onChange={(e) => setDraft({ ...draft, day_end: e.target.value })} className="rounded border p-2" />
-      </label>
+      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
+        <Row label="Day starts">
+          <input type="time" value={draft.day_start.slice(0, 5)} onChange={(e) => set({ day_start: e.target.value })} className={field} />
+        </Row>
+        <Row label="Day ends">
+          <input type="time" value={draft.day_end.slice(0, 5)} onChange={(e) => set({ day_end: e.target.value })} className={field} />
+        </Row>
 
-      <div className="flex flex-wrap gap-2">
-        {DAYS.map((label, day) => (
-          <button
-            key={label}
-            onClick={() => toggleDay(day)}
-            className={`rounded-full px-3 py-1 text-sm ${draft.work_weekdays.includes(day) ? "bg-slate-900 text-white" : "bg-white"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 font-medium">Days AIm may plan work</legend>
+          <div className="flex flex-wrap gap-2">
+            {DAYS.map((label, day) => {
+              const on = draft.work_weekdays.includes(day);
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleDay(day)}
+                  className={`min-h-11 min-w-11 rounded-full border px-3 text-sm font-medium ${
+                    on ? "border-accent bg-accent text-white" : "border-border bg-surface text-ink"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
 
-      <label className="flex items-center justify-between">
-        Focus level (session length)
-        <select value={draft.focus_level} onChange={(e) => setDraft({ ...draft, focus_level: e.target.value as Preferences["focus_level"] })} className="rounded border p-2">
-          <option value="low">Low (30 min)</option>
-          <option value="medium">Medium (60 min)</option>
-          <option value="high">High (90 min)</option>
-        </select>
-      </label>
+        <Row label="Focus level" hint="How long one session is">
+          <select value={draft.focus_level} onChange={(e) => set({ focus_level: e.target.value as Preferences["focus_level"] })} className={field}>
+            <option value="low">Low (30 min)</option>
+            <option value="medium">Medium (60 min)</option>
+            <option value="high">High (90 min)</option>
+          </select>
+        </Row>
 
-      <label className="flex items-center justify-between">
-        When plans change
-        <select value={draft.approval_mode} onChange={(e) => setDraft({ ...draft, approval_mode: e.target.value as Preferences["approval_mode"] })} className="rounded border p-2">
-          <option value="ask">Ask me first</option>
-          <option value="auto">Move sessions and tell me</option>
-        </select>
-      </label>
+        <Row label="Sessions per day" hint="For one goal, at most">
+          <select value={draft.max_sessions_per_day} onChange={(e) => set({ max_sessions_per_day: Number(e.target.value) })} className={field}>
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </Row>
 
-      <button onClick={() => save.mutate(draft)} className="rounded-lg bg-slate-900 px-4 py-2 text-white" disabled={save.isPending}>
+        <Row label="When plans change">
+          <select value={draft.approval_mode} onChange={(e) => set({ approval_mode: e.target.value as Preferences["approval_mode"] })} className={field}>
+            <option value="ask">Ask me first</option>
+            <option value="auto">Move sessions and tell me</option>
+          </select>
+        </Row>
+      </section>
+
+      <button
+        onClick={() => save.mutate(draft)}
+        disabled={save.isPending}
+        className="min-h-11 rounded-xl bg-accent px-4 font-medium text-white disabled:opacity-60"
+      >
         {save.isSuccess ? "Saved" : "Save"}
       </button>
-      {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
+      {save.error && <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">{save.error.message}</p>}
     </div>
   );
 }

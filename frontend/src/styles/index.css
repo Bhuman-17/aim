@@ -36,6 +36,13 @@ h3 {
   @apply font-display;
 }
 
+/* iPhone Safari zooms the whole page when a field under 16 px gets focus: keep every field at 16 px+. */
+input,
+select,
+textarea {
+  font-size: max(16px, 1em);
+}
+
 /* Visible keyboard focus everywhere (laptop users). */
 :focus-visible {
   outline: 2px solid var(--color-accent);

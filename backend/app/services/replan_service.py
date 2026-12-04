@@ -188,6 +188,7 @@ def _record(ctx: UserContext, rows: list[SessionInPlan], result: ReplanResult, r
                     new=[_range(b) for b in c.new_blocks],
                     minutes_done=c.minutes_done,
                     unplaced_minutes=c.unplaced_minutes,
+                    order_relaxed=c.order_relaxed,
                 ).model_dump(mode="json")
                 for c in changed
             ],

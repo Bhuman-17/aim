@@ -120,17 +120,27 @@ export function CalendarPage() {
     <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">Calendar</h1>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Busy now">
-          {QUICK_MINUTES.map((m) => (
-            <button
-              key={m}
-              onClick={() => addBusyNow(m)}
-              disabled={createEvent.isPending}
-              className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-medium hover:bg-accent-soft disabled:opacity-60"
-            >
-              Busy now {m === 60 ? "1h" : `${m}m`}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* One compact row on a 360 px phone: "Busy now" label + four short chips. */}
+          <div className="flex items-center gap-1.5" role="group" aria-labelledby="busy-now-label">
+            <span id="busy-now-label" className="mr-0.5 text-sm font-medium text-muted">
+              Busy now
+            </span>
+            {QUICK_MINUTES.map((m) => {
+              const label = m === 60 ? "1h" : `${m}m`;
+              return (
+                <button
+                  key={m}
+                  aria-label={`Busy now ${label}`}
+                  onClick={() => addBusyNow(m)}
+                  disabled={createEvent.isPending}
+                  className="min-h-11 min-w-11 rounded-full border border-border bg-surface px-2.5 text-sm font-medium hover:bg-accent-soft disabled:opacity-60 sm:px-4"
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
           <button
             onClick={() => setAdding({ start: nextHalfHour(), end: addMinutes(nextHalfHour(), 60) })}
             className="min-h-11 rounded-full bg-accent px-4 text-sm font-medium text-white"

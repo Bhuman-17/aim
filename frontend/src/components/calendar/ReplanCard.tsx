@@ -23,12 +23,14 @@ function describe(item: PlanChangeItem): string {
   if (item.minutes_done > 0) parts.push(`${item.minutes_done} min already done are saved`);
   if (item.action === "shorten" && item.kept) parts.push(`shortened to ${when(item.kept)}`);
   if (item.new.length > 0) parts.push(`${item.action === "shorten" ? "the rest" : "moves"} to ${item.new.map(when).join(" and ")}`);
+  if (item.order_relaxed) parts.push("after the next step has started");
   if (item.unplaced_minutes > 0) parts.push(`${item.unplaced_minutes} min found no free time before the deadline`);
   return parts.join("; ") || "No free time found, so it stays where it is.";
 }
 
 export function ReplanCard({ change, busy, onApprove, onReject, onUndo, onClose }: Props) {
   const moving = change.items.filter((i) => i.action !== "keep");
+  const relaxed = change.items.some((i) => i.order_relaxed);
   return (
     <section
       aria-label="Re-plan"
@@ -68,7 +70,11 @@ export function ReplanCard({ change, busy, onApprove, onReject, onUndo, onClose 
       </ul>
 
       {change.fits ? (
-        <p className="rounded-lg bg-success-soft px-3 py-2 text-sm text-success-ink">Order kept · still on track.</p>
+        <p className="rounded-lg bg-success-soft px-3 py-2 text-sm text-success-ink">
+          {relaxed
+            ? "Still on track. Your week was full, so one piece now comes a little after the next step starts."
+            : "Order kept · still on track."}
+        </p>
       ) : (
         <p className="rounded-lg bg-care px-3 py-2 text-sm text-care-ink">
           {change.leftover_minutes} min don't fit before the deadline. You could free up more time in Settings or

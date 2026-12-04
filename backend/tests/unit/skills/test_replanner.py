@@ -4,7 +4,7 @@ import random
 from datetime import datetime, timedelta
 from itertools import combinations
 
-from app.skills.replanner import GoalSession, rebook_missed, replan_for_event
+from app.skills.replanner import MAX_CASCADE, GoalSession, rebook_missed, replan_for_event
 from app.skills.time_block import TimeBlock, merge_blocks
 
 MONDAY = datetime(2026, 12, 7)
@@ -87,8 +87,36 @@ def test_rule_3b_cascade_stops_at_a_pinned_session():
     pinned = session("p", 2, block(0, 19, 60), flexible=False)
     free = [TimeBlock(at(0, 20), at(0, 22))]
     result = replan_for_event(block(0, 18, 60), [a, pinned], free, {"g": FAR}, at(0, 9))
-    assert [c.session_id for c in result.changes] == ["a"]
-    assert result.changes[0].unplaced_minutes == 60  # honest: no room before the pinned step 2
+    assert [c.session_id for c in result.changes] == ["a"]  # the pinned step 2 never moves
+    (change,) = result.changes
+    # Rule 3c: no room before the pinned step, so the work goes after it - and the change says so.
+    assert change.new_blocks == (block(0, 20, 60),)
+    assert change.order_relaxed
+    assert result.fits
+
+
+def test_rule_3c_packed_calendar_moves_a_few_sessions_not_the_whole_plan():
+    """Regression (WebKit check, 4 Dec): mornings 06:30-09:40 packed with sessions in step order every day;
+    a 30-min "Busy now" over the first session used to shift all 60 sessions one place along."""
+    sessions, order = [], 1
+    for day in range(10):
+        start = at(day, 6, 30)
+        for n in range(3):
+            sessions.append(session(f"d{day}s{n}", order, TimeBlock(start, start + timedelta(minutes=60))))
+            start += timedelta(minutes=70)
+            order += 1
+    free = [TimeBlock(at(d, 9, 40), at(d, 22)) for d in range(10)]
+    event = TimeBlock(at(0, 6, 38), at(0, 7, 8))
+    # Every day is exactly at the cap of 3 sessions.
+    result = replan_for_event(event, sessions, free, {"g": at(12, 0)}, at(0, 6, 38), max_sessions_per_day=3)
+
+    assert result.fits
+    assert len(result.changes) <= 1 + 3  # the clashing session + at most MAX_CASCADE others
+    moved_first = next(c for c in result.changes if c.session_id == "d0s0")
+    assert moved_first.minutes_done == 8  # rule 6: the 8 minutes before the event are kept
+    assert sum(b.minutes for b in moved_first.new_blocks) == 52
+    # Rule 9: the done piece + its rest are one session, so the rest may stay on the same (full) day.
+    assert all(b.start.date() == at(0, 0).date() for b in moved_first.new_blocks)
 
 
 def test_rule_4_deadline_and_leftover_reported():
@@ -191,9 +219,9 @@ def test_property_random_calendars():
                 for other in staying:
                     assert not nb.overlaps(other.block)
                     if other.goal_id == s.goal_id and other.order < s.order:
-                        assert nb.start >= other.block.end  # rule 3
-                    if other.goal_id == s.goal_id and other.order > s.order:
-                        assert nb.end <= other.block.start  # rule 3
+                        assert nb.start >= other.block.end  # rule 3 (holds even when relaxed)
+                    if other.goal_id == s.goal_id and other.order > s.order and nb.end > other.block.start:
+                        assert c.order_relaxed  # rule 3, or 3c: flagged so the user is told
         for x, y in combinations(new_blocks, 2):
             assert not x.overlaps(y)
         by_id = {x.session_id: x for x in sessions}
@@ -202,7 +230,10 @@ def test_property_random_calendars():
             if s1.goal_id != s2.goal_id or s1.order == s2.order or not (c1.new_blocks and c2.new_blocks):
                 continue
             first, second = (c1, c2) if s1.order < s2.order else (c2, c1)
-            assert first.new_blocks[-1].end <= second.new_blocks[0].start
+            if not (first.order_relaxed or second.order_relaxed):
+                assert first.new_blocks[-1].end <= second.new_blocks[0].start
+        clashing = sum(1 for s in sessions if s.block.overlaps(event))
+        assert len(result.changes) <= clashing * (1 + MAX_CASCADE)  # rule 1: the cascade is bounded
         for c in result.changes:
             if c.action == "move" and c.new_blocks:
                 assert by_id[c.session_id].is_flexible  # rule 7
