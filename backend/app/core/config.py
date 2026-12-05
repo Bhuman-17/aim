@@ -3,7 +3,8 @@ config.py — Reads every environment variable into one typed Settings object.
 
 Called by: almost everything (via `get_settings()`)
 Calls:     pydantic-settings, which reads the ONE master `.env` at the project root
-Tested in: tests/unit/core/test_env_parsing.py (list parsing)
+Tested in: tests/unit/core/test_env_parsing.py (list parsing), tests/unit/core/test_production_config.py
+           (production checks, .env.example lists every setting)
 
 Rules:
   * No other file calls os.getenv(). Need a setting? Add it here with a type and a default,
@@ -19,6 +20,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -125,6 +127,44 @@ class Settings(BaseSettings):
     def local_auth_allowed(self) -> bool:
         """The fake local login works only on a developer machine, never in production."""
         return self.auth_mode == "local" and self.app_env != "production"
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    def production_problems(self) -> list[str]:
+        """What makes these settings unsafe to serve real users. Names only, never values.
+        main.create_app refuses to start in production while this list is not empty."""
+        if not self.is_production:
+            return []
+        problems: list[str] = []
+        if self.auth_mode != "auth0":
+            problems.append("AUTH_MODE must be auth0 (the local sign-in is for development only)")
+        if not self.auth0_domain or not self.api_audience:
+            problems.append("AUTH0_DOMAIN and API_AUDIENCE must be set")
+        front = urlsplit(self.frontend_url)
+        if (
+            front.scheme != "https"
+            or front.hostname in {None, "localhost", "127.0.0.1"}
+            or "*" in self.frontend_url
+        ):
+            problems.append(
+                "FRONTEND_URL must be the real https:// address of the web app (it is the only CORS origin)"
+            )
+        app_db, owner_db = urlsplit(self.db_url), urlsplit(self.db_migration_url)
+        if app_db.hostname in {None, "localhost", "127.0.0.1"}:
+            problems.append("DB_URL must point at the production database")
+        if app_db.username and app_db.username == owner_db.username:
+            problems.append(
+                "DB_URL must use the app role (pilot_app), not the owner role from DB_MIGRATION_URL"
+            )
+        if not self.openai_api_key:
+            problems.append("OPENAI_API_KEY must be set")
+        if self.log_level.upper() == "DEBUG":
+            problems.append("LOG_LEVEL must not be DEBUG (debug logs may contain personal data)")
+        if self.bootstrap_demo_data:
+            problems.append("BOOTSTRAP_DEMO_DATA must be false")
+        return problems
 
     @property
     def web_search_ready(self) -> bool:

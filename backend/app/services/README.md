@@ -10,3 +10,4 @@ Business logic (`<subject>_service.py`): what happens, in what order. Services r
 - `progress_service.py`: the Progress screen (SQL + `skills/progress.py`, no model).
 - `insights_service.py`: runs the Insights agent's allow-listed query and writes the facts; `ask` = the Ask box (input guard -> Safety Gate -> agent).
 - `team_service.py`: Teams-lite: create, invite (email, or a link if sending fails), join, roles, leave, share a goal, assign steps (sessions move to the assignee), common free slots, workload.
+- `health_service.py`: readiness (`GET /health/ready`): can the app role reach the database? Never raises.

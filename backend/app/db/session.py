@@ -33,7 +33,11 @@ from app.db.connect_retry import connect_with_retry
 
 @lru_cache
 def get_engine() -> Engine:
-    engine = create_engine(get_settings().db_url, pool_size=5, max_overflow=5, pool_pre_ping=True)
+    # pre_ping drops dead connections at checkout; recycle replaces them before Neon/managed Postgres
+    # closes idle ones (~5 min), which otherwise shows up as "server closed the connection" mid-request.
+    engine = create_engine(
+        get_settings().db_url, pool_size=5, max_overflow=5, pool_pre_ping=True, pool_recycle=240
+    )
     add_connect_retry(engine)
     return engine
 
