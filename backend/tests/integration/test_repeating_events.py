@@ -2,10 +2,10 @@
 Repeating events on a real database: delete or move ONE occurrence, move or delete ALL of them.
 
 Runs calendar_service as the `pilot_app` role with row-level security, inside ONE transaction that is
-rolled back at the end, so nothing is left behind. Skipped when TEST_DB_OWNER_URL is not set.
+rolled back at the end, so nothing is left behind.
+Skipped when no database is configured (tests/integration/db_target.py).
 """
 
-import os
 import uuid
 from datetime import datetime, timedelta
 
@@ -18,9 +18,10 @@ from app.core.user_context import UserContext
 from app.db.session import add_connect_retry, get_or_create_user_id, set_current_user
 from app.schemas.event_schemas import EventCreate, EventUpdate
 from app.services import calendar_service
+from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
-DB_URL = os.environ.get("TEST_DB_OWNER_URL")
-pytestmark = pytest.mark.skipif(not DB_URL, reason="TEST_DB_OWNER_URL not set")
+DB_URL = OWNER_URL
+pytestmark = pytest.mark.skipif(not DB_URL, reason=SKIP_REASON)
 
 
 @pytest.fixture()

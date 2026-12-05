@@ -3,10 +3,9 @@ Re-plan flow on a real database: an event clashes -> proposal -> approve -> undo
 
 Runs the real services (calendar_service, replan_service) as the `pilot_app` role with row-level
 security, inside ONE transaction that is rolled back at the end, so nothing is left behind.
-Skipped when TEST_DB_OWNER_URL is not set.
+Skipped when no database is configured (tests/integration/db_target.py).
 """
 
-import os
 import uuid
 from datetime import datetime, time, timedelta
 
@@ -23,9 +22,10 @@ from app.repositories import user_repository
 from app.schemas.event_schemas import EventCreate
 from app.schemas.replan_schemas import SessionMark
 from app.services import calendar_service, replan_service
+from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
-DB_URL = os.environ.get("TEST_DB_OWNER_URL")
-pytestmark = pytest.mark.skipif(not DB_URL, reason="TEST_DB_OWNER_URL not set")
+DB_URL = OWNER_URL
+pytestmark = pytest.mark.skipif(not DB_URL, reason=SKIP_REASON)
 
 
 @pytest.fixture()

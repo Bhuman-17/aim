@@ -1,10 +1,10 @@
 """
 Progress and insights on a real database (aim-dev): every allow-listed query runs as `pilot_app`,
 counts only the asking user's own sessions, and the Progress screen adds up the same way.
-Skipped when TEST_DB_OWNER_URL is not set. One transaction, rolled back at the end.
+One transaction, rolled back at the end.
+Skipped when no database is configured (tests/integration/db_target.py).
 """
 
-import os
 import uuid
 from datetime import timedelta
 
@@ -21,9 +21,10 @@ from app.models.work_session import WorkSession
 from app.repositories import insights_repository, user_repository
 from app.services import progress_service
 from app.skills.periods import Period, period_range
+from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
-DB_URL = os.environ.get("TEST_DB_OWNER_URL")
-pytestmark = pytest.mark.skipif(not DB_URL, reason="TEST_DB_OWNER_URL not set")
+DB_URL = OWNER_URL
+pytestmark = pytest.mark.skipif(not DB_URL, reason=SKIP_REASON)
 
 
 @pytest.fixture()

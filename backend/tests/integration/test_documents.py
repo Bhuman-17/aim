@@ -3,10 +3,9 @@ Notes (RAG) on a real database: upload a PDF -> page-tagged chunks with embeddin
 cites the right page; another user sees none of it (row-level security); delete removes the chunks.
 
 Runs document_service as the `pilot_app` role, inside ONE transaction rolled back at the end, with
-a fake embedder (no OpenAI). Skipped when TEST_DB_OWNER_URL is not set.
+a fake embedder (no OpenAI). Skipped when no database is configured (tests/integration/db_target.py).
 """
 
-import os
 import uuid
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -22,9 +21,10 @@ from app.repositories import document_repository, user_repository
 from app.services import document_service
 from tests.fakes.fake_embedder import FakeEmbedder
 from tests.fakes.fake_pdf import make_pdf
+from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
-DB_URL = os.environ.get("TEST_DB_OWNER_URL")
-pytestmark = pytest.mark.skipif(not DB_URL, reason="TEST_DB_OWNER_URL not set")
+DB_URL = OWNER_URL
+pytestmark = pytest.mark.skipif(not DB_URL, reason=SKIP_REASON)
 
 PAGES = [
     "Chapter 1. Cells are the basic unit of life. The nucleus holds the DNA.",

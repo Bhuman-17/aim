@@ -5,10 +5,9 @@ proofs: a teammate NEVER sees another member's personal events (only busy times,
 and a plain member can't add people or promote themselves.
 
 One transaction, rolled back at the end; a fake mailer (no email is sent).
-Skipped when TEST_DB_OWNER_URL is not set.
+Skipped when no database is configured (tests/integration/db_target.py).
 """
 
-import os
 import uuid
 from datetime import datetime, time, timedelta
 
@@ -27,9 +26,10 @@ from app.repositories import team_repository, user_repository
 from app.schemas.event_schemas import EventCreate
 from app.schemas.team_schemas import InviteCreate
 from app.services import calendar_service, team_service
+from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
-DB_URL = os.environ.get("TEST_DB_OWNER_URL")
-pytestmark = pytest.mark.skipif(not DB_URL, reason="TEST_DB_OWNER_URL not set")
+DB_URL = OWNER_URL
+pytestmark = pytest.mark.skipif(not DB_URL, reason=SKIP_REASON)
 
 SECRET_TITLE = "Therapy appointment"
 
