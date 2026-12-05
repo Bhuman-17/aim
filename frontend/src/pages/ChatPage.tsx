@@ -18,7 +18,9 @@ export function ChatPage() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+    // "Reduce motion" users get a jump, not an animation (and a moving target can't be tapped mid-scroll).
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    endRef.current?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "end" });
   }, [chat.lines.length, chat.questions, chat.plan, chat.status]);
 
   const submit = () => {

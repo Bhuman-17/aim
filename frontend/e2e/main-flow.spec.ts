@@ -33,6 +33,9 @@ test("plan → approve → Busy now → Move them → Undo", async ({ page }) =>
 
   // 3. The calendar shows the session happening now.
   await page.goto("/calendar");
+  // The Calendar page is lazy-loaded (App.tsx); in dev mode Vite compiles FullCalendar on the first
+  // visit, which can take a while on a busy machine. Wait for the grid itself, then check as before.
+  await expect(page.locator(".fc-timegrid-body")).toBeVisible({ timeout: 30_000 });
   const session = page.locator(".fc-event", { hasText: "Easy walk-run" });
   await expect(session).toHaveCount(1);
   // Which day column the session sits in (FullCalendar marks each column with data-date).
