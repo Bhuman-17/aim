@@ -4,6 +4,85 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Day 7 prep run 5 Dec 2026 (branch `day7/ship` from `day6/teams`; not merged)
+
+### Done
+1. **Database tests in qa.sh.** The 19 database tests (now 22) run whenever `DB_URL` is set, using
+   `DB_MIGRATION_URL` (owner role; each test switches to `pilot_app` like the app). Or set
+   `TEST_DB_OWNER_URL`, e.g. to a throwaway Postgres. qa.sh prints "Database tests ran: N passed",
+   or a big SKIPPED banner with the count; `QA_REQUIRE_DB=1` turns a skip into a failure, and
+   `AIM_SKIP_DB_TESTS=1` opts out.
+   - **Fixed:** `test_row_level_security.py` used to COMMIT its test users and goals on every run.
+     It is now one rolled-back transaction.
+   - A session guard (`tests/integration/conftest.py`) fails the run if any test user, or their
+     goals, events, plan changes or invitations, is left behind.
+   - **Not done:** the throwaway-Postgres option, because Docker isn't installed on this machine.
+     `TEST_DB_OWNER_URL` already accepts any database, so a Docker option only needs a `docker run`
+     wrapper.
+2. **Bundle size.** The Calendar, Progress and Team pages are lazy-loaded (`React.lazy`, inside each
+   page's ErrorBoundary). First-load JS dropped from **967.88 kB (281.22 kB gzip) to 269.18 kB
+   (85.19 kB gzip)**. Recharts (389 kB, chunk `format-*.js`) loads only with Progress or Team, and
+   FullCalendar (275 kB) only with Calendar. The ">500 kB" build warning is gone. Named vendor chunks
+   were tried and dropped, because Rollup pulled React into them and preloaded them on every page.
+3. **Production readiness** (`docs/DEPLOY.md`: settings, migrations, start, checks, rollback):
+   - With `APP_ENV=production` the API **refuses to start** with unsafe settings: local sign-in,
+     missing Auth0 settings, a non-https or localhost `FRONTEND_URL`, `DB_URL` on localhost or using
+     the owner role, no OpenAI key, `DEBUG` logs or demo data. The error lists names only, never values.
+   - New `GET /api/v1/health/ready` (database `SELECT 1`; returns 503 when the database is down).
+     `GET /api/v1/health` stays liveness-only.
+   - CORS: `FRONTEND_URL` only, no credentials, only the methods and headers the app uses.
+     The API sets no cookies.
+   - `/docs` is off in production. Every answer carries security headers (nosniff, DENY,
+     no-referrer, no-store, CSP, plus HSTS in production); the middleware leaves streamed chat
+     answers untouched (tested).
+   - A test checks that `.env.example` lists every setting and holds no secrets.
+   - Pooled DB connections are recycled every 4 minutes. Neon had dropped idle ones, which showed up
+     as two 500s in your dev server log while you used Cancel invite.
+4. **Security pass, Day 4–6 routes.** Every team, goal and upload route was checked for an
+   ownership or role check. Two gaps were found and fixed, each with a database test in
+   `test_teams.py`:
+   - **Team-space events:** a member could delete a teammate's event. An attempt to change it failed
+     inside the database as a raw 500. Now only the person who added the event can change or delete it.
+   - **Shared goals:** a member could archive a teammate's shared goal for everyone. Now only the
+     creator, or the team's owner or a lead, can (a viewer never can).
+   - Checked, no gap:
+     - teams: invite, cancel, roles and remove (owner/lead rules; leads can't touch leads); share
+       (creator only); assign (members only take free steps; viewers can't); free slots (members only);
+     - documents: delete (owner only); upload with a goal (needs write access to that goal's space);
+     - sessions: move and mark (own sessions only);
+     - plan changes: only the person who requested them;
+     - Insights: an allow-list plus RLS;
+     - chat: creates new goals only; attached notes are filtered by RLS.
+5. **Also fixed:** the WebKit e2e flaked twice. The e2e now waits for the lazy calendar grid. The
+   chat scrolled smoothly even for "reduce motion" users; it now jumps, and that also stopped the
+   flake (8/8 repeated runs pass).
+
+### Test results (end of run, `day7/ship`)
+| Check | Result |
+| --- | --- |
+| `scripts/qa.sh` | **PASSED** |
+| Backend unit tests | 242 passed, 1 live deselected |
+| Backend database tests (aim-dev) | **22 passed, 0 skipped**, no test data left behind |
+| Frontend vitest | 39 passed |
+| Playwright e2e | 2 passed (Chromium 1280 px + WebKit iPhone) |
+| gitleaks | no leaks |
+
+### Waiting for you
+1. **Old test data on aim-dev:** 98 users with `auth_sub` starting with `test|` and 14 goals made
+   by them. Earlier runs of the RLS test left these, before today's fix. I didn't delete them (your
+   rule). New runs leave nothing (the guard enforces it).
+2. **Decisions about team spaces (working as built):**
+   - Team members see **team-space** events with their titles, and team-space notes (PDFs attached
+     to a shared goal). Personal events and notes are never shared.
+   - Team members can read the step titles and session times of a shared goal.
+   Say if any of that should be narrower.
+3. Your dev servers (ports 8000 and 5173) are still running, as you asked. The API reloads on
+   file changes, so it now runs the code of whichever branch is checked out. It hadn't picked up
+   `/health/ready` when I tried it, so restart it to be sure.
+4. Docker for the throwaway-Postgres QA option, and the deploy items listed in `docs/DEPLOY.md` § 5.
+
+---
+
 ## Daytime run 4 Dec 2026 (branches `day4/rag` → `day5/dashboard` → `day6/teams`, stacked, not merged)
 
 ### Summary for when you're back
@@ -281,6 +360,6 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-**Day 7: ship** (`CLAUDE.md`): `evaluation/slo_config.yaml` (~8 SLOs including the safety SLOs), gold sets
-in Langfuse, a second e2e with two test users (team invite → busy/free only), README and demo video.
-Hosting comes after your review. First merge the stacked branches (night → day4 → day5 → day6).
+**Task 6 (team management)** is on branch `day7/team-management` (see its entry). After that, the
+rest of Day 7: `evaluation/slo_config.yaml`, Langfuse gold sets, a second e2e with two users, the
+README and the demo video. Hosting comes after your review (`docs/DEPLOY.md`).
