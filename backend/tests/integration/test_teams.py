@@ -23,9 +23,9 @@ from app.models.goal import Goal, GoalStatus
 from app.models.step import Step
 from app.models.work_session import WorkSession
 from app.repositories import team_repository, user_repository
-from app.schemas.event_schemas import EventCreate
+from app.schemas.event_schemas import EventCreate, EventUpdate
 from app.schemas.team_schemas import InviteCreate
-from app.services import calendar_service, team_service
+from app.services import calendar_service, goal_service, team_service
 from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
 DB_URL = OWNER_URL
@@ -260,3 +260,82 @@ def test_viewers_read_but_cannot_assign(db, people):
     assert team_service.get_team(carol, team.id).my_role == "viewer"
     with pytest.raises(ForbiddenError):
         team_service.share_goal(carol, team.id, uuid.uuid4())
+
+
+def _shared_goal(people: People, team_id: uuid.UUID, owner: str = "alice") -> Goal:
+    ctx = people.as_(owner)
+    space = user_repository.get_personal_space(people.db, ctx.user_id)
+    assert space is not None
+    goal = Goal(
+        space_id=space.id,
+        created_by=ctx.user_id,
+        domain="launch",
+        plan_shape="effort",
+        title="Ship v2",
+        deadline=ctx.now() + timedelta(days=10),
+        priority="medium",
+        importance="normal",
+        priority_score=50,
+        status=GoalStatus.PLANNED,
+    )
+    people.db.add(goal)
+    people.db.flush()
+    team_service.share_goal(ctx, team_id, goal.id)
+    return goal
+
+
+def test_only_the_person_who_added_a_team_event_can_change_or_delete_it(db, people):
+    """Security pass (gap A): RLS lets every member see a team-space event and would let any member
+    DELETE it; the service now allows changes only by the person who added it."""
+    team_id, _ = _team_with_bob(people)
+    alice = people.as_("alice")
+    start = _tomorrow(alice, 11)
+    created = calendar_service.add_event(
+        alice,
+        EventCreate(title="Team demo", starts_at=start, ends_at=start + timedelta(hours=1), space_id=team_id),
+    )
+    event_id = created.event.id
+
+    bob = people.as_("bob")
+    assert "Team demo" in [
+        i.title for i in calendar_service.list_calendar(bob, start, start + timedelta(hours=1))
+    ]
+    with pytest.raises(ForbiddenError):
+        calendar_service.delete_event(bob, event_id)
+    with pytest.raises(ForbiddenError):
+        calendar_service.update_event(bob, event_id, EventUpdate(title="Cancelled by Bob"))
+
+    alice = people.as_("alice")
+    titles = [i.title for i in calendar_service.list_calendar(alice, start, start + timedelta(hours=1))]
+    assert "Team demo" in titles and "Cancelled by Bob" not in titles  # untouched
+    calendar_service.delete_event(alice, event_id)  # the owner still can
+    assert "Team demo" not in [
+        i.title for i in calendar_service.list_calendar(alice, start, start + timedelta(hours=1))
+    ]
+
+
+def test_a_member_cannot_archive_a_teammates_shared_goal(db, people):
+    """Security pass (gap B): RLS lets any member update a team goal; archiving it hides it for
+    everyone, so only its creator or the team's owner / a lead may do that."""
+    team_id, _ = _team_with_bob(people)
+    goal = _shared_goal(people, team_id, owner="alice")
+
+    with pytest.raises(ForbiddenError):
+        goal_service.archive_goal(people.as_("bob"), goal.id)
+    assert goal_service.get_goal(people.as_("bob"), goal.id).status == GoalStatus.PLANNED
+
+    alice = people.as_("alice")  # the creator (here also the team owner) can
+    assert goal_service.archive_goal(alice, goal.id).status == GoalStatus.ARCHIVED
+
+
+def test_a_lead_may_archive_a_shared_goal_a_viewer_may_not(db, people):
+    alice = people.as_("alice")
+    team = team_service.create_team(alice, "Crew")
+    for name, role in (("bob", "lead"), ("carol", "viewer")):
+        invite = InviteCreate(email=people.emails[name], role=role)
+        out = team_service.invite(people.as_("alice"), team.id, invite, FakeMailer())
+        team_service.accept_invite(people.as_(name), out.link.rsplit("/", 1)[1])
+    goal = _shared_goal(people, team.id, owner="alice")
+    with pytest.raises(ForbiddenError):
+        goal_service.archive_goal(people.as_("carol"), goal.id)
+    assert goal_service.archive_goal(people.as_("bob"), goal.id).status == GoalStatus.ARCHIVED

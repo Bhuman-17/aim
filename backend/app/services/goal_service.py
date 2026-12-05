@@ -14,12 +14,12 @@ from __future__ import annotations
 
 import uuid
 
-from app.core.errors import NotFoundError
+from app.core.errors import ForbiddenError, NotFoundError
 from app.core.user_context import UserContext
 from app.models.goal import Goal, GoalStatus
 from app.repositories import goal_repository
 from app.schemas.goal_schemas import GoalCreate, GoalOut
-from app.services.space_access import resolve_writable_space
+from app.services.space_access import MANAGE_ROLES, resolve_writable_space, space_role
 from app.skills.priority_score import calculate_priority_score
 
 
@@ -57,6 +57,11 @@ def archive_goal(ctx: UserContext, goal_id: uuid.UUID) -> GoalOut:
     if goal is None:
         raise NotFoundError("Goal")
     resolve_writable_space(ctx, goal.space_id)
+    # A shared goal is the team's: a plain member can't archive a teammate's goal for everyone.
+    if goal.created_by != ctx.user_id and space_role(ctx, goal.space_id) not in MANAGE_ROLES:
+        raise ForbiddenError(
+            "Only the person who made this goal, or the team's owner or a lead, can archive it."
+        )
     goal.status = GoalStatus.ARCHIVED
     ctx.db.flush()
     return GoalOut.model_validate(goal)

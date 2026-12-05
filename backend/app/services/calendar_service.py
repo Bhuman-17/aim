@@ -18,7 +18,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta
 
-from app.core.errors import NotFoundError, ValidationFailedError
+from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
 from app.models.event import Event, EventKind, EventSource
 from app.repositories import event_repository, user_repository, work_session_repository
@@ -180,6 +180,10 @@ def _writable_event(ctx: UserContext, event_id: uuid.UUID) -> Event:
     if event is None:
         raise NotFoundError("Event")
     resolve_writable_space(ctx, event.space_id)
+    # In a team space every member can SEE an event, but only the person who added it changes it.
+    # (Row-level security would let a teammate delete it, and fail an update with a raw DB error.)
+    if event.owner_id != ctx.user_id:
+        raise ForbiddenError("Only the person who added this event can change or delete it.")
     return event
 
 
