@@ -81,3 +81,7 @@ Router → Clarifier (questions, `interrupt()`) → Curriculum (steps; minutes f
    `POST /teams/{id}/goals`, `PATCH /teams/{id}/steps/{step_id}` → `team_service.assign_step`.
 4. "When is everyone free?" → `components/team/CommonSlots.tsx` → `GET /teams/{id}/free-slots` →
    `app_team_busy` (busy times only) → `skills/slot_finder.py`. Workload → `components/team/WorkloadChart.tsx`.
+5. Tidy up (owner) → "Unshare" on a goal in `SharedGoals.tsx` → `DELETE /teams/{id}/goals/{goal_id}` →
+   `team_service.unshare_goal` → `app_unshare_goal`; "Delete team…" in `components/team/DeleteTeamSection.tsx`
+   → `DELETE /teams/{id}` → `team_service.delete_team` → `app_delete_team`. Leave (anyone else) →
+   `MembersSection.tsx` → `DELETE /teams/{id}/members/{me}` → `app_release_member`. Migration 0006.

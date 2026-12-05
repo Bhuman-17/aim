@@ -1,11 +1,12 @@
 // TeamPage.tsx — One team: members and invites, shared goals with who does each step, when everyone
-// is free, and the workload chart.
+// is free, the workload chart, and (owner only) deleting the team.
 // Called by: App.tsx (route /teams/:teamId).  Calls: hooks/useTeams.ts, components/team/*.
 // Tested in: pages/TeamPage.test.tsx.
 // Phones: one column; laptops: two columns. The chart sits in its own ErrorBoundary.
 import { Link, useParams } from "react-router-dom";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { CommonSlots } from "../components/team/CommonSlots";
+import { DeleteTeamSection } from "../components/team/DeleteTeamSection";
 import { MembersSection } from "../components/team/MembersSection";
 import { SharedGoals } from "../components/team/SharedGoals";
 import { WorkloadChart } from "../components/team/WorkloadChart";
@@ -48,6 +49,7 @@ export function TeamPage() {
             <div className="flex min-w-0 flex-col gap-4">
               <CommonSlots teamId={team.data.id} />
               <MembersSection team={team.data} />
+              {team.data.my_role === "owner" && <DeleteTeamSection team={team.data} />}
             </div>
           </div>
         </>

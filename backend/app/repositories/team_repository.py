@@ -3,8 +3,9 @@ team_repository.py — All SQL for Teams-lite: teams, members, invites, shared g
 
 Called by: services/team_service.py
 Calls:     SQLAlchemy; database functions from migration 0005 (app_create_team, app_accept_invite,
-           app_team_members, app_team_busy, app_space_role)
-Tested in: tests/integration/test_teams.py
+           app_team_members, app_team_busy, app_space_role) and 0006 (app_unshare_goal,
+           app_release_member, app_delete_team)
+Tested in: tests/integration/test_teams.py, tests/integration/test_team_management.py
 
 Row-level security does the filtering: a team's goals, steps and sessions are visible to its members;
 invites only to its owner and leads. Teammates' people data and busy times come ONLY through the
@@ -199,3 +200,26 @@ def workload(db: Session, space_id: uuid.UUID, now: datetime) -> list[WorkloadRo
     estimate_by: dict[uuid.UUID | None, int] = {row[0]: row[1] for row in estimates}
     # Estimates are summed separately: joined to sessions, a step's estimate would count once per session.
     return [WorkloadRow(r[0], r[1], estimate_by.get(r[0], 0), r[2], r[3]) for r in rows]
+
+
+# ---- Team management (migration 0006). SECURITY DEFINER functions: they check the caller's role
+# again and move goals / sessions / events / notes back to their owners' personal spaces. ----
+
+
+def unshare_goal(db: Session, goal_id: uuid.UUID) -> int:
+    """Team owner only. Returns how many future sessions went back to the goal's creator."""
+    return int(db.execute(text("SELECT app_unshare_goal(:goal)"), {"goal": goal_id}).scalar_one())
+
+
+def release_member(db: Session, space_id: uuid.UUID, user_id: uuid.UUID) -> int:
+    """Leave (yourself) or remove (owner / lead). Returns how many future sessions changed hands."""
+    return int(
+        db.execute(
+            text("SELECT app_release_member(:space, :user)"), {"space": space_id, "user": user_id}
+        ).scalar_one()
+    )
+
+
+def delete_team(db: Session, space_id: uuid.UUID) -> int:
+    """Team owner only. Returns how many future sessions went back to the goals' creators."""
+    return int(db.execute(text("SELECT app_delete_team(:space)"), {"space": space_id}).scalar_one())

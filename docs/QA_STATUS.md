@@ -4,6 +4,75 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Task 6: team management, 5 Dec 2026 (branch `day7/team-management` from `day7/ship`; not merged)
+
+### ⚠ You need to run migration 0006 on aim-dev
+```bash
+cd backend && uv run alembic upgrade head     # 0005 -> 0006, uses DB_MIGRATION_URL
+```
+I did **not** run it (your rule). Until you do, on this branch:
+- qa.sh shows a loud `MIGRATION_PENDING` banner, and all 26 database tests are skipped, **including
+  the 4 new ones**. The tests check the database's version first and never run migrations themselves.
+- In the app, "Delete team", "Unshare" and "Leave"/"Remove" give an error, because the functions
+  they call don't exist yet. Your dev API on port 8000 reloads, so it runs this branch's code
+  while this branch is checked out.
+
+**The 0006 SQL has never been executed anywhere.** Docker isn't installed, and my attempt to start
+a throwaway Postgres (`uv run --with pgserver`) was blocked by the permission check, so I stopped
+there. I reviewed it by hand only. After `upgrade head`, run `./scripts/qa.sh`: the 4 new tests in
+`tests/integration/test_team_management.py` are the real check of the SQL. If one fails,
+`uv run alembic downgrade 0005` undoes it without losing data.
+
+**Is 0006 additive?** Yes. No table or column is created, changed or dropped, and the upgrade
+touches no rows. It adds four SECURITY DEFINER functions and replaces one `spaces` policy with two
+stricter ones. The `day7/ship` code still works on a 0006 database (it never writes `spaces`
+directly).
+
+### What it does
+| Action | Who | What happens |
+| --- | --- | --- |
+| Delete team (`DELETE /teams/{id}`) | owner only | Every shared goal goes back to its creator's personal space with its steps and sessions; future planned sessions someone else was doing go back to the creator (done and past ones keep who did them); team events and notes go to their owners' personal spaces; then invites, memberships and the team go. **Nothing personal is deleted.** |
+| Unshare goal (`DELETE /teams/{id}/goals/{goal}`) | team owner only | The goal, its steps and its sessions are kept; the goal moves back to its creator (steps unassigned, future sessions back to the creator). |
+| Leave (`DELETE /teams/{id}/members/{me}`) | anyone but the owner | Goals you shared come back with you; your steps on other goals are unassigned and their future sessions go to each goal's creator; your team events and notes go to your personal space. The owner can't leave; they delete the team. |
+| Remove a member | owner; a lead (members and viewers only) | Same as leaving, done by someone else. Now in the same database function. |
+
+- The UI: "Unshare" on each shared goal and a "Delete team…" section (owner only, each with a
+  second tap to confirm). After deleting or leaving, you land back on the team list.
+- **Security fix in 0006:** before, any member (even a viewer) could, through the database, delete
+  the team row (which deletes every shared goal and its steps and sessions) or make themselves
+  owner. No route did that, but the app role was allowed to. Now members can only read `spaces`,
+  and only the owner can rename.
+- **Decisions I made (say if you want them different):**
+  - Only the **team owner** can unshare, not the goal's creator. That's what you asked for. A
+    creator who wants their goal back can leave the team.
+  - Leaving takes your shared goals with you, so nobody keeps working on your goal after you leave.
+
+### Tests
+- Unit (fake DB, `test_team_service.py`): only the owner reaches the database for delete/unshare;
+  a lead, member or viewer gets 403 first; another team's goal gives 404; database refusals map
+  to 403/404.
+- Database (`test_team_management.py`, run after the migration):
+  - a lead, member, viewer and outsider can't delete or unshare: through the service, raw SQL on
+    `spaces`, and the internal function;
+  - deleting a team keeps every goal, step and session of every member (counted before and after);
+  - unsharing keeps the goal, steps and sessions;
+  - leaving takes your goals back and hands back your steps.
+- Frontend (`TeamPage.test.tsx`): the owner unshares and deletes after confirming; a lead, member or
+  viewer sees neither button; leaving goes back to the team list.
+
+| Check (`day7/team-management`) | Result |
+| --- | --- |
+| `scripts/qa.sh` | **PASSED** |
+| Backend unit tests | 252 passed, 1 live deselected |
+| Backend database tests | **26 skipped: MIGRATION_PENDING** (aim-dev is at 0005) |
+| Frontend vitest | 41 passed |
+| Playwright e2e | 2 passed |
+| gitleaks | no leaks |
+
+On `day7/ship` (no 0006) the database tests run: 22 passed, 0 skipped.
+
+---
+
 ## Day 7 prep run 5 Dec 2026 (branch `day7/ship` from `day6/teams`; not merged)
 
 ### Done
@@ -360,6 +429,7 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-**Task 6 (team management)** is on branch `day7/team-management` (see its entry). After that, the
-rest of Day 7: `evaluation/slo_config.yaml`, Langfuse gold sets, a second e2e with two users, the
+Run `cd backend && uv run alembic upgrade head` on aim-dev, then `./scripts/qa.sh` on
+`day7/team-management`: the 26 database tests must pass (4 of them are new). Then delete "QA crew"
+in the app. After that, the rest of Day 7: `evaluation/slo_config.yaml`, Langfuse gold sets, a second e2e with two users, the
 README and the demo video. Hosting comes after your review (`docs/DEPLOY.md`).

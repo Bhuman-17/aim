@@ -137,9 +137,18 @@ GET /progress  -> progress_service -> goal_repository + progress_repository (2 q
                  the email fails? the invite stays and the link is returned to copy
   join        -> app_accept_invite(hash)       (valid, unexpired, unused, and the caller's own email)
   members     -> app_team_members()            (names + roles, only for members of that team)
-  roles       -> memberships policies (0005): add / change / remove need owner or lead; nobody
-                 touches an owner row; anyone but the owner may leave
+  roles       -> memberships policies (0005): add / change need owner or lead; nobody touches an
+                 owner row
+  leave/remove-> app_release_member() (0006)   anyone but the owner leaves; owner (or lead, for members
+                 and viewers) removes. Goals that person shared go back to them; their steps on other
+                 goals are unassigned and future planned sessions go to each goal's creator; their
+                 team events and notes go to their personal space
   share goal  -> the creator moves a planned goal into the team space (RLS: members can read it)
+  unshare     -> app_unshare_goal() (0006)     team OWNER only; the goal, steps and sessions stay, the
+                 goal moves back to its creator (steps unassigned, future sessions back to the creator)
+  delete team -> app_delete_team() (0006)      team OWNER only; every shared goal is unshared as above,
+                 events and notes go back to their owners, then invites, memberships and the space go.
+                 Nothing personal is deleted
   assign step -> steps.assignee_id; future planned sessions move to the assignee; overlaps with
                  their busy time are counted (only "busy", never titles)
   free slots  -> app_team_busy()               (start/end/repeat rule only; no titles, ids or space)
@@ -151,6 +160,10 @@ Roles: owner > lead (invite, change roles) > member (take a free step) > viewer 
 Personal events live in the owner's personal space, which has no other members, so RLS never
 shows them to a teammate; tests/integration/test_teams.py proves it four ways (direct SQL, the
 calendar, the busy function's columns, an outsider gets nothing).
+Since 0006 the `spaces` table itself is read-only to members (only the owner may rename); creating
+and deleting a team happen only in the definer functions. tests/integration/test_team_management.py
+proves non-owners can't delete or unshare (service, raw SQL, policy) and that deleting a team keeps
+every goal, step and session.
 
 ## Re-planning (Day 3)
 

@@ -55,6 +55,14 @@ export function useTeamActions(teamId: string) {
     }),
     removeMember: useMutation({ mutationFn: (userId: string) => teamsApi.removeMember(teamId, userId), onSuccess: refreshAll }),
     shareGoal: useMutation({ mutationFn: (goalId: string) => teamsApi.shareGoal(teamId, goalId), onSuccess: refreshAll }),
+    unshareGoal: useMutation({ mutationFn: (goalId: string) => teamsApi.unshareGoal(teamId, goalId), onSuccess: refreshAll }),
+    deleteTeam: useMutation({
+      mutationFn: () => teamsApi.remove(teamId),
+      onSuccess: () => {
+        client.removeQueries({ queryKey: ["team", teamId] });
+        refreshAll();
+      },
+    }),
     assignStep: useMutation({
       mutationFn: ({ stepId, assigneeId }: { stepId: string; assigneeId: string | null }) =>
         teamsApi.assignStep(teamId, stepId, assigneeId),

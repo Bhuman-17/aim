@@ -3,17 +3,19 @@ team_routes.py — HTTP endpoints for Teams-lite. No business logic here.
 
 Called by: the frontend (src/api/teamsApi.ts)
 Calls:     services/team_service.py, integrations/mailer.py (the SMTP mailer, as a dependency)
-Tested in: tests/integration/test_teams.py
+Tested in: tests/integration/test_teams.py, tests/integration/test_team_management.py
 
   POST   /api/v1/teams                                create a team (you are the owner)
   GET    /api/v1/teams                                my teams
   GET    /api/v1/teams/{id}                           members, open invites (owner/lead), goals, workload
+  DELETE /api/v1/teams/{id}                           delete the team (owner; goals go back to their creators)
   POST   /api/v1/teams/{id}/invites                   invite by email (sends the email)
   DELETE /api/v1/teams/{id}/invites/{invite_id}       cancel an invite
   POST   /api/v1/teams/invites/accept                 join with the token from the email link (in the body)
   PATCH  /api/v1/teams/{id}/members/{user_id}         change a role
   DELETE /api/v1/teams/{id}/members/{user_id}         remove someone, or leave (your own id)
   POST   /api/v1/teams/{id}/goals                     share one of my goals with the team
+  DELETE /api/v1/teams/{id}/goals/{goal_id}           unshare (owner; the goal goes back to its creator)
   PATCH  /api/v1/teams/{id}/steps/{step_id}           assign a step (or unassign)
   GET    /api/v1/teams/{id}/free-slots?start&end&minutes   times when everyone is free
 """
@@ -30,6 +32,7 @@ from app.core.user_context import UserContext
 from app.integrations.mailer import Mailer, SmtpMailer
 from app.schemas.team_schemas import (
     CommonSlotOut,
+    GoalUnsharedOut,
     InviteAcceptedOut,
     InviteCreate,
     InviteOut,
@@ -39,6 +42,7 @@ from app.schemas.team_schemas import (
     StepAssignIn,
     StepAssignOut,
     TeamCreate,
+    TeamDeletedOut,
     TeamDetailOut,
     TeamGoalOut,
     TeamOut,
@@ -74,6 +78,11 @@ def accept_invite(body: AcceptIn, ctx: UserContext = Depends(get_user_context)) 
 @router.get("/{team_id}", response_model=TeamDetailOut)
 def read_team(team_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) -> TeamDetailOut:
     return team_service.get_team(ctx, team_id)
+
+
+@router.delete("/{team_id}", response_model=TeamDeletedOut)
+def delete_team(team_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) -> TeamDeletedOut:
+    return team_service.delete_team(ctx, team_id)
 
 
 @router.post("/{team_id}/invites", response_model=InviteOut, status_code=status.HTTP_201_CREATED)
@@ -114,6 +123,13 @@ def share_goal(
     team_id: uuid.UUID, data: ShareGoalIn, ctx: UserContext = Depends(get_user_context)
 ) -> TeamGoalOut:
     return team_service.share_goal(ctx, team_id, data.goal_id)
+
+
+@router.delete("/{team_id}/goals/{goal_id}", response_model=GoalUnsharedOut)
+def unshare_goal(
+    team_id: uuid.UUID, goal_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)
+) -> GoalUnsharedOut:
+    return team_service.unshare_goal(ctx, team_id, goal_id)
 
 
 @router.patch("/{team_id}/steps/{step_id}", response_model=StepAssignOut)

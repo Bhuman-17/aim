@@ -126,3 +126,15 @@ class CommonSlotOut(BaseModel):
     starts_at: datetime
     ends_at: datetime
     minutes: int
+
+
+class TeamDeletedOut(BaseModel):
+    """After deleting a team: every shared goal went back to its creator, nothing was deleted."""
+
+    team_id: uuid.UUID
+    moved_sessions: int  # future sessions that went back to their goal's creator
+
+
+class GoalUnsharedOut(BaseModel):
+    goal_id: uuid.UUID
+    moved_sessions: int

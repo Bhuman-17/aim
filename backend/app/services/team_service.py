@@ -1,16 +1,20 @@
 """
 team_service.py — Teams-lite: create a team, invite by email, roles, shared goals with assigned steps,
-common free slots (busy/free only) and workload.
+common free slots (busy/free only), workload; and managing a team: leave, remove, unshare a goal,
+delete the team (none of which deletes anyone's goal, steps or sessions).
 
 Called by: api/routes/team_routes.py
 Calls:     repositories/team_repository.py, repositories/goal_repository.py, integrations/mailer.py,
            skills/recurrence.py + skills/slot_finder.py (common free time),
            services/calendar_service.py (the caller's working hours), services/space_access.py
-Tested in: tests/unit/services/test_team_service.py, tests/integration/test_teams.py
+Tested in: tests/unit/services/test_team_service.py, tests/integration/test_teams.py,
+           tests/integration/test_team_management.py
 
 Roles: owner (created the team) > lead (invite, change roles, assign anyone) > member (plan in the
 team, take an unassigned step) > viewer (read only). The database enforces the same membership
-rules (migration 0005); the checks here give clear messages.
+rules (migrations 0005, 0006); the checks here give clear messages. Leaving, removing, unsharing
+and deleting run as SECURITY DEFINER functions (0006) because they move goals back into their
+creators' personal spaces, which the caller can't otherwise write to.
 
 Invites: a random token goes into the emailed link; only its SHA-256 hash is stored. If the email
 can't be sent, the invite still exists and the inviter gets the link to share another way.
@@ -24,6 +28,7 @@ import hashlib
 import logging
 import secrets
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from urllib.parse import quote
 
@@ -38,11 +43,13 @@ from app.models.space import MemberRole
 from app.repositories import goal_repository, team_repository
 from app.schemas.team_schemas import (
     CommonSlotOut,
+    GoalUnsharedOut,
     InviteAcceptedOut,
     InviteCreate,
     InviteOut,
     MemberOut,
     StepAssignOut,
+    TeamDeletedOut,
     TeamDetailOut,
     TeamGoalOut,
     TeamOut,
@@ -270,19 +277,57 @@ def change_role(ctx: UserContext, space_id: uuid.UUID, user_id: uuid.UUID, new_r
 
 
 def remove_member(ctx: UserContext, space_id: uuid.UUID, user_id: uuid.UUID) -> None:
-    """Remove someone (owner / lead), or leave the team yourself. The owner can't be removed."""
+    """Remove someone (owner / lead), or leave the team yourself. The owner can't be removed.
+    Goals that person shared go back to them; their steps on the team's other goals are unassigned
+    and their future sessions there go to each goal's creator (app_release_member, migration 0006)."""
     role = _role(ctx, space_id)
     membership = team_repository.get_membership(ctx.db, space_id, user_id)
     if membership is None:
         raise NotFoundError("Member")
     if membership.role == MemberRole.OWNER:
-        raise ForbiddenError("The owner can't leave or be removed.")
+        raise ForbiddenError("The owner can't leave or be removed. Delete the team instead.")
     if user_id != ctx.user_id:
         if role not in MANAGE:
             raise ForbiddenError("Only the team's owner or a lead can remove people.")
         if membership.role == MemberRole.LEAD and role != MemberRole.OWNER:
             raise ForbiddenError("Only the owner can remove a lead.")
-    team_repository.delete_membership(ctx.db, membership)
+    _definer(ctx, lambda: team_repository.release_member(ctx.db, space_id, user_id), "Member")
+
+
+def delete_team(ctx: UserContext, space_id: uuid.UUID) -> TeamDeletedOut:
+    """Owner only. Every shared goal goes back to its creator (with its steps and sessions), every
+    event and note to its owner's personal space; then invites, memberships and the team go."""
+    if _role(ctx, space_id) != MemberRole.OWNER:
+        raise ForbiddenError("Only the team's owner can delete the team.")
+    moved = _definer(ctx, lambda: team_repository.delete_team(ctx.db, space_id), "Team")
+    return TeamDeletedOut(team_id=space_id, moved_sessions=moved)
+
+
+def unshare_goal(ctx: UserContext, space_id: uuid.UUID, goal_id: uuid.UUID) -> GoalUnsharedOut:
+    """Owner only. The goal goes back to its creator's personal space with its steps and sessions."""
+    role = _role(ctx, space_id)
+    goal = goal_repository.get_goal(ctx.db, goal_id)
+    if goal is None or goal.space_id != space_id:
+        raise NotFoundError("Goal")
+    if role != MemberRole.OWNER:
+        raise ForbiddenError("Only the team's owner can unshare a goal.")
+    moved = _definer(ctx, lambda: team_repository.unshare_goal(ctx.db, goal_id), "Goal")
+    return GoalUnsharedOut(goal_id=goal_id, moved_sessions=moved)
+
+
+def _definer(ctx: UserContext, call: Callable[[], int], what: str) -> int:
+    """Run a SECURITY DEFINER function in a savepoint; its own role check maps to 403, "not found" to 404."""
+    try:
+        with ctx.db.begin_nested():
+            result = call()
+    except DBAPIError as error:
+        if getattr(error.orig, "sqlstate", None) == "42501":
+            raise ForbiddenError("You can't do that in this team.") from error
+        if getattr(error.orig, "sqlstate", None) == "P0002":
+            raise NotFoundError(what) from error
+        raise
+    ctx.db.expire_all()  # the function moved rows behind the ORM's back
+    return result
 
 
 def share_goal(ctx: UserContext, space_id: uuid.UUID, goal_id: uuid.UUID) -> TeamGoalOut:

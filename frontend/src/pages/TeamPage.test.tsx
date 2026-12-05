@@ -1,6 +1,7 @@
 // TeamPage.test.tsx — Teams-lite screens with a mocked API: roles decide what you can change, invites
 // show "sent" or a copy link, assigning a step reports moved/overlapping sessions, common free slots,
-// the workload table, creating a team, and joining only on an explicit tap.
+// the workload table, unshare / delete team (owner only), leaving, creating a team, and joining only on an
+// explicit tap.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -164,4 +165,42 @@ test("joining happens only on the button, and errors are shown", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Join team" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("different email");
   expect(accept).toHaveBeenCalledWith("tok123");
+});
+
+test("only the owner can unshare a goal or delete the team; deleting goes back to the team list", async () => {
+  vi.spyOn(teamsApi, "get").mockResolvedValue(team("owner"));
+  const unshare = vi.spyOn(teamsApi, "unshareGoal").mockResolvedValue({ goal_id: "g1", moved_sessions: 0 });
+  const remove = vi.spyOn(teamsApi, "remove").mockResolvedValue({ team_id: "t1", moved_sessions: 1 });
+  renderAt("/teams/t1");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Unshare Ship v1" }));
+  expect(unshare).not.toHaveBeenCalled(); // first tap only asks
+  fireEvent.click(screen.getByRole("button", { name: "Unshare" }));
+  expect(await screen.findByText(/"Ship v1" is no longer shared\. It keeps its steps and calendar sessions\./)).toBeInTheDocument();
+  expect(unshare).toHaveBeenCalledWith("t1", "g1");
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete team…" }));
+  expect(remove).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Yes, delete “Launch crew”" }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith("t1"));
+  expect(await screen.findByRole("heading", { name: "Teams" })).toBeInTheDocument();
+});
+
+test("members and viewers see no unshare or delete; leaving goes back to the team list", async () => {
+  for (const role of ["member", "viewer", "lead"] as const) {
+    vi.spyOn(teamsApi, "get").mockResolvedValue(team(role));
+    const { unmount } = renderAt("/teams/t1");
+    await screen.findByRole("heading", { name: "Launch crew" });
+    expect(screen.queryByRole("button", { name: /Unshare/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Delete team/ })).toBeNull();
+    unmount();
+  }
+
+  vi.spyOn(teamsApi, "get").mockResolvedValue(team("member"));
+  const leave = vi.spyOn(teamsApi, "removeMember").mockResolvedValue(undefined);
+  renderAt("/teams/t1");
+  fireEvent.click(await screen.findByRole("button", { name: "Leave team" }));
+  fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+  await waitFor(() => expect(leave).toHaveBeenCalledWith("t1", ME));
+  expect(await screen.findByRole("heading", { name: "Teams" })).toBeInTheDocument();
 });

@@ -1,8 +1,10 @@
 // MembersSection.tsx — Who is in the team, their roles, invites (owner / lead) and "Leave team".
 // Called by: pages/TeamPage.tsx.  Calls: hooks/useTeams.ts.  Tested in: pages/TeamPage.test.tsx.
+// Leaving takes you back to your teams; goals you shared come back to you (the server does that).
 // Roles: owner > lead (invite, change roles) > member > viewer (read only). The server checks every rule;
 // this screen only hides what you can't do.
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTeamActions } from "../../hooks/useTeams";
 import type { TeamDetail, TeamInvite, TeamRole } from "../../types/api";
 
@@ -11,6 +13,7 @@ const field = "min-h-11 rounded-xl border border-border bg-surface px-3";
 
 export function MembersSection({ team }: { team: TeamDetail }) {
   const actions = useTeamActions(team.id);
+  const navigate = useNavigate();
   const canManage = team.my_role === "owner" || team.my_role === "lead";
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<TeamRole>("member");
@@ -56,7 +59,12 @@ export function MembersSection({ team }: { team: TeamDetail }) {
                   <span className="flex gap-1">
                     <button
                       className="min-h-11 rounded-xl bg-care px-3 text-sm font-medium text-care-ink"
-                      onClick={() => actions.removeMember.mutate(m.user_id, { onSettled: () => setConfirm(null) })}
+                      onClick={() =>
+                        actions.removeMember.mutate(m.user_id, {
+                          onSuccess: () => m.is_me && navigate("/teams", { replace: true }),
+                          onSettled: () => setConfirm(null),
+                        })
+                      }
                     >
                       {m.is_me ? "Leave" : "Remove"}
                     </button>

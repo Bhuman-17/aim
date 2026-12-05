@@ -135,8 +135,10 @@ migrations are additive, the previous version runs fine on the newer schema.
 **Database (only if a migration itself is wrong):**
 1. Stop or roll back the app first, so nothing writes while you change the schema.
 2. If the migration's undo loses no data you need, run `cd backend && uv run alembic downgrade <previous revision>`
-   (for example `downgrade 0004` to undo `0005`). Every migration up to `0005` has a downgrade, and
+   (for example `downgrade 0004` to undo `0005`). Every migration has a downgrade, and
    **each one drops what it created**. Undoing `0005`, for example, deletes all invitations.
+   Undoing `0006` only drops its four functions and puts the old `spaces` policy back (no data is
+   lost), but then the app version with "Delete team" / "Unshare" gets errors on those buttons.
 3. Otherwise, restore the restore point from step 2.1 (on Neon, reset production to the backup
    branch), then redeploy the app version that matches it.
 4. Run `uv run alembic current` again and check `/api/v1/health/ready`.

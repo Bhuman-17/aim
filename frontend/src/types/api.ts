@@ -371,6 +371,18 @@ export interface CommonSlot {
   minutes: number;
 }
 
+/** DELETE /teams/{id}: every shared goal went back to its creator; nothing personal was deleted. */
+export interface TeamDeleted {
+  team_id: string;
+  moved_sessions: number;
+}
+
+/** DELETE /teams/{id}/goals/{goal}: the goal, its steps and its sessions stay, now in the creator's space. */
+export interface GoalUnshared {
+  goal_id: string;
+  moved_sessions: number;
+}
+
 export interface StepAssigned {
   step_id: string;
   assignee_id: string | null;

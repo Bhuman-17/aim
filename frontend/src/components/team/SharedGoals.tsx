@@ -1,4 +1,5 @@
-// SharedGoals.tsx — The team's goals with their steps and who does each one; share one of your goals.
+// SharedGoals.tsx — The team's goals with their steps and who does each one; share one of your goals;
+// the owner can unshare a goal (it goes back to its creator with its steps and sessions).
 // Called by: pages/TeamPage.tsx.  Calls: hooks/useTeams.ts, hooks/usePilotData.ts (your goals).
 // Tested in: pages/TeamPage.test.tsx.
 // Assigning a step moves its future sessions into that person's calendar; if some now overlap their
@@ -17,6 +18,7 @@ export function SharedGoals({ team }: { team: TeamDetail }) {
   const teams = useTeams();
   const [share, setShare] = useState("");
   const [result, setResult] = useState<string | null>(null);
+  const [unsharing, setUnsharing] = useState<string | null>(null);
   const me = team.members.find((m) => m.is_me);
   const names = new Map(team.members.map((m) => [m.user_id, m.is_me ? "Me" : m.name]));
   const workers = team.members.filter((m) => m.role !== "viewer");
@@ -57,12 +59,43 @@ export function SharedGoals({ team }: { team: TeamDetail }) {
       {team.goals.length === 0 && <p className="text-sm text-muted">No shared goals yet. Share one of yours below.</p>}
       {team.goals.map((goal) => (
         <div key={goal.id} className="flex flex-col gap-2">
-          <h3 className="font-medium">
-            {goal.title}{" "}
-            <span className="text-sm font-normal text-muted">
-              · due {new Date(goal.deadline).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-            </span>
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="min-w-0 flex-1 font-medium">
+              {goal.title}{" "}
+              <span className="text-sm font-normal text-muted">
+                · due {new Date(goal.deadline).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+              </span>
+            </h3>
+            {team.my_role === "owner" &&
+              (unsharing === goal.id ? (
+                <span className="flex gap-1">
+                  <button
+                    className="min-h-11 rounded-xl bg-care px-3 text-sm font-medium text-care-ink disabled:opacity-50"
+                    disabled={actions.unshareGoal.isPending}
+                    onClick={() =>
+                      actions.unshareGoal.mutate(goal.id, {
+                        onSuccess: () =>
+                          setResult(`"${goal.title}" is no longer shared. It keeps its steps and calendar sessions.`),
+                        onSettled: () => setUnsharing(null),
+                      })
+                    }
+                  >
+                    Unshare
+                  </button>
+                  <button className="min-h-11 px-2 text-sm text-muted underline" onClick={() => setUnsharing(null)}>
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <button
+                  aria-label={`Unshare ${goal.title}`}
+                  className="min-h-11 rounded-xl border border-border px-3 text-sm text-muted"
+                  onClick={() => setUnsharing(goal.id)}
+                >
+                  Unshare
+                </button>
+              ))}
+          </div>
           <ol className="flex flex-col divide-y divide-border">
             {goal.steps.map((step) => {
               const choices = options(step);
@@ -128,9 +161,9 @@ export function SharedGoals({ team }: { team: TeamDetail }) {
           </button>
         </form>
       )}
-      {(actions.assignStep.error ?? actions.shareGoal.error) && (
+      {(actions.assignStep.error ?? actions.shareGoal.error ?? actions.unshareGoal.error) && (
         <p role="alert" className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">
-          {(actions.assignStep.error ?? actions.shareGoal.error)?.message}
+          {(actions.assignStep.error ?? actions.shareGoal.error ?? actions.unshareGoal.error)?.message}
         </p>
       )}
     </section>
