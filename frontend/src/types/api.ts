@@ -391,3 +391,9 @@ export interface StepAssigned {
   moved_sessions: number;
   clashing_sessions: number;
 }
+
+// ---- Delete my account (migration 0008) ----
+export interface AccountDeleted {
+  teams_deleted: number; // teams I owned, deleted like "Delete team"
+  teams_left: number; // teams I was in, left like "Leave team"
+}

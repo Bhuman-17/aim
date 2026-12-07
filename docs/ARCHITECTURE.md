@@ -150,6 +150,10 @@ GET /progress  -> progress_service -> goal_repository + progress_repository (2 q
   delete team -> app_delete_team() (0006)      team OWNER only; every shared goal is unshared as above,
                  events and notes go back to their owners, then invites, memberships and the space go.
                  Nothing personal is deleted
+  delete me   -> app_delete_my_account() (0008) acts only on the caller (no user id argument): teams I
+                 own are deleted as above, teams I'm in are left (app_release_member), then my own rows
+                 go: sessions, goals, events, notes, plan changes, invites I sent, chat threads, my
+                 personal space, preferences and user row. Nobody else's rows are deleted
   assign step -> steps.assignee_id; future planned sessions move to the assignee; overlaps with
                  their busy time are counted (only "busy", never titles)
   free slots  -> app_team_busy()               (start/end/repeat rule only; no titles, ids or space)

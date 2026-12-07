@@ -14,6 +14,7 @@ import { Auth0Provider, useAuth0 } from "@auth0/auth0-react";
 import { useEffect, type ReactNode } from "react";
 import { setTokenGetter } from "../api/apiClient";
 import { AimMark, AimWordmark } from "../components/brand/AimLogo";
+import { setSignOut } from "./session";
 
 const AUTH_MODE = import.meta.env.VITE_AUTH_MODE ?? "local";
 
@@ -35,12 +36,17 @@ function Auth0Session({ children }: { children: ReactNode }) {
     isAuthenticated,
     loginWithRedirect,
     getAccessTokenSilently,
+    logout,
     error,
   } = useAuth0();
 
   useEffect(() => {
     setTokenGetter(async () => (await getAccessTokenSilently()) ?? null);
   }, [getAccessTokenSilently]);
+
+  useEffect(() => {
+    setSignOut(() => void logout({ logoutParams: { returnTo: window.location.origin } }));
+  }, [logout]);
 
   if (isLoading) return <p className="p-8 text-muted">Signing you in…</p>;
   if (error)

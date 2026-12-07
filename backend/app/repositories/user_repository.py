@@ -1,7 +1,8 @@
 """
 user_repository.py — All SQL about users, spaces, memberships and preferences.
 
-Called by: services/me_service.py, services/goal_service.py, services/calendar_service.py
+Called by: services/me_service.py (incl. delete_my_account, migration 0008), services/goal_service.py,
+           services/calendar_service.py
 Calls:     SQLAlchemy, models/
 Tested in: tests/integration/test_repositories.py
 
@@ -14,7 +15,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.models.preference import Preference
@@ -55,3 +56,10 @@ def set_terms_accepted(db: Session, user: User, accepted_at: datetime) -> User:
     user.terms_accepted_at = accepted_at
     db.flush()
     return user
+
+
+def delete_my_account(db: Session) -> dict[str, int]:
+    """Migration 0008: deletes the CURRENT user (app.user_id) and only their own data; teams they own
+    are deleted like "Delete team", teams they are in are left like "Leave team"."""
+    result = db.execute(text("SELECT app_delete_my_account()")).scalar_one()
+    return {"teams_deleted": int(result["teams_deleted"]), "teams_left": int(result["teams_left"])}

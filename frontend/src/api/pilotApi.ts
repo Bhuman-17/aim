@@ -2,6 +2,7 @@
 // Called by: src/hooks/*.  Calls: apiClient.ts.
 
 import type {
+  AccountDeleted,
   CalendarItem,
   EventCreate,
   EventCreated,
@@ -23,6 +24,9 @@ export const meApi = {
   acceptTerms: () => apiRequest<Me>("/me/accept-terms", { method: "POST" }),
   updatePreferences: (changes: Partial<Preferences>) =>
     apiRequest<Preferences>("/me/preferences", { method: "PUT", body: JSON.stringify(changes) }),
+  /** Deletes the signed-in user and only their own data. `confirm` must be exactly "DELETE". */
+  deleteAccount: (confirm: string) =>
+    apiRequest<AccountDeleted>("/me/delete-account", { method: "POST", body: JSON.stringify({ confirm }) }),
 };
 
 export const goalsApi = {
