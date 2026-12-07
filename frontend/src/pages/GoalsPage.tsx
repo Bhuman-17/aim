@@ -1,25 +1,16 @@
 // GoalsPage.tsx — Your goals: domain, plan shape, deadline and status; "Plan a new goal" opens the Chat.
 // A goal can still be added by hand (folded away), without a plan (priority score comes from the backend skill).
-// Called by: App.tsx (route /goals).  Calls: hooks/usePilotData.ts.  Tested in: by hand at 390 / 1280 px.
+// Each goal links to its read-only detail page (GoalDetailPage, /goals/:goalId).
+// Called by: App.tsx (route /goals).  Calls: hooks/usePilotData.ts, goalText.ts.
+// Tested in: pages/GoalDetailPage.test.tsx (the link), by hand at 390 / 1280 px.
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useCreateGoal, useGoals } from "../hooks/usePilotData";
-import type { Goal, GoalType, Importance, Priority } from "../types/api";
+import type { GoalType, Importance, Priority } from "../types/api";
 import { formatDay } from "../utils/time";
+import { SHAPE_TEXT, STATUS_TEXT, statusTone } from "./goalText";
 
 const GOAL_TYPES: GoalType[] = ["study", "project", "work", "trip", "personal"];
-const SHAPE_TEXT: Record<Goal["plan_shape"], string> = {
-  effort: "Hours before a deadline",
-  countdown: "Countdown to a date",
-  routine: "Routine",
-  itinerary: "Itinerary",
-};
-const STATUS_TEXT: Record<Goal["status"], string> = {
-  draft: "Not planned yet",
-  planned: "Planned",
-  done: "Done",
-  archived: "Archived",
-};
 const field = "min-h-11 rounded-xl border border-border bg-surface px-3";
 
 export function GoalsPage() {
@@ -62,20 +53,21 @@ export function GoalsPage() {
 
       <ul className="flex flex-col gap-2">
         {goals.data?.map((goal) => (
-          <li key={goal.id} className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
-            <div className="min-w-0">
-              <p className="font-medium break-words">{goal.title}</p>
-              <p className="text-sm text-muted">
-                {[goal.domain, SHAPE_TEXT[goal.plan_shape], `due ${formatDay(goal.deadline)}`].filter(Boolean).join(" · ")}
-              </p>
-            </div>
-            <span
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                goal.status === "planned" ? "bg-accent-soft text-accent-ink" : goal.status === "done" ? "bg-success-soft text-success-ink" : "bg-routine text-muted"
-              }`}
+          <li key={goal.id}>
+            <Link
+              to={`/goals/${goal.id}`}
+              className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-accent"
             >
-              {STATUS_TEXT[goal.status]}
-            </span>
+              <div className="min-w-0">
+                <p className="font-medium break-words">{goal.title}</p>
+                <p className="text-sm text-muted">
+                  {[goal.domain, SHAPE_TEXT[goal.plan_shape], `due ${formatDay(goal.deadline)}`].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${statusTone(goal.status)}`}>
+                {STATUS_TEXT[goal.status]}
+              </span>
+            </Link>
           </li>
         ))}
       </ul>

@@ -22,6 +22,9 @@ const CalendarPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
+const GoalDetailPage = lazy(() =>
+  import("./pages/GoalDetailPage").then((m) => ({ default: m.GoalDetailPage })),
+);
 const TeamPage = lazy(() =>
   import("./pages/TeamPage").then((m) => ({ default: m.TeamPage })),
 );
@@ -30,6 +33,7 @@ const pages = [
   { path: "/chat", element: <ChatPage /> },
   { path: "/calendar", element: <CalendarPage /> },
   { path: "/goals", element: <GoalsPage /> },
+  { path: "/goals/:goalId", element: <GoalDetailPage /> },
   { path: "/dashboard", element: <DashboardPage /> },
   { path: "/settings", element: <SettingsPage /> },
   { path: "/teams", element: <TeamsPage /> },

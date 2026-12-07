@@ -64,7 +64,7 @@ def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[Cale
                     recurring=bool(event.recurrence),
                 )
             )
-    for session, step_title in work_session_repository.list_sessions_with_titles(
+    for session, step_title, goal_id in work_session_repository.list_sessions_with_titles(
         ctx.db, ctx.user_id, start, end
     ):
         items.append(
@@ -72,6 +72,7 @@ def list_calendar(ctx: UserContext, start: datetime, end: datetime) -> list[Cale
                 item_type="work_session",
                 id=session.id,
                 title=step_title,
+                goal_id=goal_id,
                 starts_at=session.starts_at,
                 ends_at=session.ends_at,
                 kind="flexible",

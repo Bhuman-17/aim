@@ -16,6 +16,8 @@ export function useAcceptTerms() {
 }
 
 export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: goalsApi.list });
+export const useGoal = (goalId: string) =>
+  useQuery({ queryKey: ["goals", goalId], queryFn: () => goalsApi.get(goalId) });
 
 export function useCreateGoal() {
   const client = useQueryClient();

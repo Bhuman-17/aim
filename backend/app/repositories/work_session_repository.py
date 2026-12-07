@@ -23,14 +23,14 @@ from app.models.work_session import WorkSession, WorkSessionStatus
 
 def list_sessions_with_titles(
     db: Session, user_id: uuid.UUID, range_start: datetime, range_end: datetime
-) -> list[tuple[WorkSession, str]]:
-    """This user's sessions overlapping the range, each with its step's title (for the calendar).
+) -> list[tuple[WorkSession, str, uuid.UUID]]:
+    """This user's sessions overlapping the range, each with its step's title and goal id (calendar).
 
     Filtered by user, not only by row-level security: in a team goal, RLS lets every member see
     every session, but a teammate's session is not MY time.
     """
     query = (
-        select(WorkSession, Step.title)
+        select(WorkSession, Step.title, Step.goal_id)
         .join(Step, Step.id == WorkSession.step_id)
         .where(
             WorkSession.user_id == user_id,
@@ -39,7 +39,7 @@ def list_sessions_with_titles(
         )
         .order_by(WorkSession.starts_at)
     )
-    return [(session, title) for session, title in db.execute(query).all()]
+    return [(session, title, goal_id) for session, title, goal_id in db.execute(query).all()]
 
 
 def list_planned_sessions(

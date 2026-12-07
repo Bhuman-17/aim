@@ -240,7 +240,8 @@ def test_shared_goal_assigned_step_moves_sessions_and_shows_in_workload(db, peop
         team_service.assign_step(bob, team_id, step.id, people.ids["alice"])
 
     window = (start - timedelta(hours=1), start + timedelta(hours=2))
-    assert "Write release notes" in [i.title for i in calendar_service.list_calendar(bob, *window)]
+    bobs = [i for i in calendar_service.list_calendar(bob, *window) if i.title == "Write release notes"]
+    assert len(bobs) == 1 and bobs[0].goal_id == goal.id  # the goal detail page filters on it
     alice = people.as_("alice")
     assert "Write release notes" not in [i.title for i in calendar_service.list_calendar(alice, *window)]
 

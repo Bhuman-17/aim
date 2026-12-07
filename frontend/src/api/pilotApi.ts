@@ -27,6 +27,7 @@ export const meApi = {
 
 export const goalsApi = {
   list: () => apiRequest<Goal[]>("/goals"),
+  get: (goalId: string) => apiRequest<Goal>(`/goals/${goalId}`),
   create: (goal: GoalCreate) => apiRequest<Goal>("/goals", { method: "POST", body: JSON.stringify(goal) }),
   archive: (goalId: string) => apiRequest<Goal>(`/goals/${goalId}/archive`, { method: "POST" }),
 };

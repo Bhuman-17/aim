@@ -155,6 +155,7 @@ export interface CalendarItem {
   status: string | null;
   recurring: boolean;
   is_pinned: boolean;
+  goal_id?: string | null; // work sessions only: the goal of the session's step
 }
 
 export interface FreeSlot {
