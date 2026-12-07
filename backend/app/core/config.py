@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     chat_reasoning_effort: str = "low"
     chat_agent_planner_effort: str = "medium"
     provider_requests_per_minute: int = 60
+    # Cost guard (core/usage_limit.py): paid model calls per day; 0 = off (refused in production).
+    ai_calls_per_user_per_day: int = Field(default=150, ge=0)
+    ai_calls_per_day: int = Field(default=1500, ge=0)
 
     # ===== Web search (Tavily first, Exa as fallback; through MCP when enabled) =====
     mcp_enabled: bool = True
@@ -162,6 +165,10 @@ class Settings(BaseSettings):
             problems.append("OPENAI_API_KEY must be set")
         if self.log_level.upper() == "DEBUG":
             problems.append("LOG_LEVEL must not be DEBUG (debug logs may contain personal data)")
+        if not self.ai_calls_per_user_per_day or not self.ai_calls_per_day:
+            problems.append(
+                "AI_CALLS_PER_USER_PER_DAY and AI_CALLS_PER_DAY must be above 0 (the cost guard must be on)"
+            )
         if self.bootstrap_demo_data:
             problems.append("BOOTSTRAP_DEMO_DATA must be false")
         return problems

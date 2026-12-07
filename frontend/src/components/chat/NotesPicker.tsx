@@ -4,6 +4,7 @@
 // Attached notes show as chips; AIm searches only those when planning or explaining
 // ("Explain osmosis from my notes") and cites their pages. At most 5 at once (the API's limit).
 import { useRef, useState } from "react";
+import { isLimitReached } from "../../api/apiClient";
 import { MAX_UPLOAD_MB } from "../../api/documentsApi";
 import { useDocuments, useUploadDocument } from "../../hooks/useDocuments";
 
@@ -20,6 +21,7 @@ export function NotesPicker({ attached, onChange, disabled }: Props) {
   const upload = useUploadDocument();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null); // a used-up daily AI limit: calm, not red
   const fileRef = useRef<HTMLInputElement>(null);
   const all = documents.data ?? [];
   const byId = new Map(all.map((d) => [d.id, d]));
@@ -30,6 +32,7 @@ export function NotesPicker({ attached, onChange, disabled }: Props) {
 
   const onFile = (file: File | undefined) => {
     setError(null);
+    setNotice(null);
     if (!file) return;
     if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
       setError(`That file is over ${MAX_UPLOAD_MB} MB.`);
@@ -39,7 +42,8 @@ export function NotesPicker({ attached, onChange, disabled }: Props) {
       onSuccess: (doc) => {
         if (!full) onChange([...attached, doc.id]);
       },
-      onError: (e) => setError(e instanceof Error ? e.message : "That file couldn't be uploaded."),
+      onError: (e) =>
+        isLimitReached(e) ? setNotice(e.message) : setError(e instanceof Error ? e.message : "That file couldn't be uploaded."),
     });
   };
 
@@ -125,6 +129,11 @@ export function NotesPicker({ attached, onChange, disabled }: Props) {
           {error && (
             <p role="alert" className="rounded-lg bg-care px-3 py-2 text-sm text-care-ink">
               {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink">
+              {notice}
             </p>
           )}
         </div>

@@ -2,7 +2,8 @@
 chat_service.py — Runs the planning conversation and streams what happens as server-sent events.
 
 Called by: api/routes/chat_routes.py (POST /chat, POST /chat/{thread_id}/resume, GET /chat/{thread_id})
-Calls:     agents/graph.py, agents/llm.py, integrations/web_search.py, services/plan_service.py,
+Calls:     agents/graph.py, agents/llm.py, core/usage_limit.py (cost guard), integrations/web_search.py,
+           services/plan_service.py,
            db/checkpointer.py, repositories/user_repository.py, services/document_service.py
            (NotesSearcher: the agents read the user's notes through it, one short transaction each),
            services/insights_service.py (InsightsRunner: allow-listed progress queries),
@@ -45,9 +46,10 @@ from langgraph.types import Command
 
 from app.agents.common import AgentDeps, NotesSearch
 from app.agents.graph import build_graph
-from app.agents.llm import LlmGateway, OpenAIGateway
+from app.agents.llm import LlmGateway, MeteredGateway, OpenAIGateway
 from app.core.config import get_settings
-from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
+from app.core.errors import ForbiddenError, NotFoundError, UsageLimitError, ValidationFailedError
+from app.core.usage_limit import get_budget
 from app.core.user_context import UserContext
 from app.db.checkpointer import user_checkpointer
 from app.guardrails.input_guard import InputRejectedError, clean_message
@@ -161,8 +163,10 @@ def _run(
             _require_terms(ctx)
             thread = _own_thread(ctx, thread_id)
             user_id = ctx.user_id
+            budget = get_budget()
+            budget.check(user_id)  # used up already? say so before any work starts
             deps = AgentDeps(
-                llm=gateway(),
+                llm=MeteredGateway(gateway(), budget, user_id),
                 search=search(),
                 today=ctx.now().date(),
                 preferences_note=_prefs(ctx),
@@ -188,6 +192,8 @@ def _run(
         yield sse("error", {"message": error.message})
     except InputRejectedError as error:
         yield sse("error", {"message": str(error)})
+    except UsageLimitError as error:  # the cost guard: a calm reply in the chat, not an error
+        yield sse("message", {"text": error.message})
     except Exception as error:  # noqa: BLE001 - the stream must end cleanly; details go to the log
         logger.exception("Chat run failed: %s", type(error).__name__)
         yield sse("error", {"message": "Something went wrong. Please try again."})

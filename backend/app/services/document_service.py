@@ -9,13 +9,15 @@ Tested in: tests/unit/services/test_document_service.py, tests/integration/test_
 Upload, step by step:
   1. A short transaction checks the user may write (consent accepted, the goal is theirs).
   2. With NO transaction open: read the PDF page by page, cut page-tagged chunks, embed them
-     (the slow, paid part: one request per ~96 chunks).
+     (the slow, paid part: one request per ~96 chunks, each counted by the cost guard,
+     core/usage_limit.py; the whole upload is refused if today's calls can't cover it).
   3. A second short transaction stores the document and its chunks.
 Search embeds the question first, then opens a short transaction for the two SQL searches.
 """
 
 from __future__ import annotations
 
+import math
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -25,10 +27,11 @@ from pathlib import PurePath
 
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
+from app.core.usage_limit import get_budget
 from app.core.user_context import UserContext
 from app.models.document import Chunk, Document
 from app.rag.chunker import chunk_pages
-from app.rag.embedder import Embedder, OpenAIEmbedder
+from app.rag.embedder import BATCH_SIZE, Embedder, OpenAIEmbedder
 from app.rag.pdf_reader import UnreadablePdfError, read_pdf_pages
 from app.rag.retriever import Passage, retrieve
 from app.repositories import document_repository, goal_repository, user_repository
@@ -63,11 +66,15 @@ def upload(
         raise ValidationFailedError(f"That file is over {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
     with open_ctx() as ctx:  # 1. may this user upload here?
         target = _check_target(ctx, goal_id)
+        user_id = ctx.user_id
+    budget = get_budget()
+    budget.check(user_id)  # the cost guard, before the PDF is even read
     try:  # 2. no transaction while reading and embedding
         pages = read_pdf_pages(data)
     except UnreadablePdfError as error:
         raise ValidationFailedError(str(error)) from error
     pieces = chunk_pages(pages)
+    budget.charge(user_id, math.ceil(len(pieces) / BATCH_SIZE))  # one call per embeddings request
     vectors = embedder().embed([p.text for p in pieces])
     if len(vectors) != len(pieces):
         raise RuntimeError("The embeddings service returned the wrong number of vectors")

@@ -33,6 +33,17 @@ any secret in it has a value. In production, set the values in the host's dashbo
 
 ### API: optional
 
+**Cost guard** (dev and production share one OpenAI key): `AI_CALLS_PER_USER_PER_DAY` (default
+`150`) and `AI_CALLS_PER_DAY` (default `1500`) cap paid model calls per user and for everyone, per
+day. One call is one chat-model answer or one embeddings request (a PDF is one per ~96 chunks); the
+moderation check is free and not counted. When a limit is used up, the chat answers with a calm
+message, and upload and the Progress "Ask" box show a calm notice (HTTP 429 `limit_reached`).
+Plans, calendar and progress keep working. `0` switches a limit off, which production refuses.
+The counts live in the API's memory: they reset at midnight (`DEFAULT_TIMEZONE`) and on every
+restart, and dev and production count separately. **Also set a monthly budget limit on the OpenAI
+project** (OpenAI dashboard → Settings → Limits); that is the hard cap, the app's guard only stops
+runaways.
+
 `TAVILY_API_KEY` / `EXA_API_KEY` (web sources for plans; without them plans cite fewer URLs),
 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_BASE_URL` (tracing), `SENTRY_DSN`
 (errors; no personal data is sent), `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` /
@@ -43,7 +54,7 @@ model names and rate limits (defaults are fine). `R2_*` and `REDIS_*` are not us
 names, never their values (`Settings.production_problems()`):
 local sign-in, missing Auth0 settings, `FRONTEND_URL` not `https://` or pointing at localhost or using
 `*`, `DB_URL` on localhost or using the same role as `DB_MIGRATION_URL`, no OpenAI key, `DEBUG` logs,
-demo data.
+demo data, a cost-guard limit set to `0`.
 
 ### Web app (Vercel): build-time values
 

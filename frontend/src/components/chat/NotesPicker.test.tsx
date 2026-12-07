@@ -3,6 +3,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
+import { ApiError } from "../../api/apiClient";
 import { documentsApi } from "../../api/documentsApi";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import type { NoteDocument, PlanPreview } from "../../types/api";
@@ -67,6 +68,11 @@ test("an uploaded PDF is attached at once; a server refusal is shown", async () 
   upload.mockRejectedValueOnce(new Error("No text found in that PDF (scanned pages aren't supported yet)."));
   fireEvent.change(screen.getByLabelText("Upload a PDF"), { target: { files: [file] } });
   expect(await screen.findByRole("alert")).toHaveTextContent("No text found");
+
+  upload.mockRejectedValueOnce(new ApiError(429, "limit_reached", "AIm has reached its AI limit for today."));
+  fireEvent.change(screen.getByLabelText("Upload a PDF"), { target: { files: [file] } });
+  expect(await screen.findByText("AIm has reached its AI limit for today.")).toHaveAttribute("role", "status");
+  expect(screen.queryByRole("alert")).toBeNull(); // the earlier error is cleared, nothing red
 });
 
 test(`no more than ${MAX_ATTACHED} notes can be attached`, async () => {

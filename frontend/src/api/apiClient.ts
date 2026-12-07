@@ -1,6 +1,7 @@
 // apiClient.ts — The one place that talks HTTP to the backend.
 // Called by: src/api/*Api.ts.  Calls: fetch, with the Auth0 token when AUTH_MODE=auth0.
-// Errors from the backend ({code, message}) become an ApiError with a readable message.
+// Errors from the backend ({code, message}) become an ApiError with a readable message;
+// isLimitReached() tells a used-up daily AI limit apart from a real error.
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
 
@@ -10,6 +11,11 @@ let getToken: TokenGetter = async () => null;
 /** Called once by AuthGate so every request carries the signed-in user's token. */
 export function setTokenGetter(getter: TokenGetter): void {
   getToken = getter;
+}
+
+/** The daily AI limit is used up (backend cost guard, 429 "limit_reached"): show it calmly, not as an error. */
+export function isLimitReached(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "limit_reached";
 }
 
 export class ApiError extends Error {

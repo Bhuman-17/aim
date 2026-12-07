@@ -2,6 +2,7 @@
 // and a crashing chart stays inside its ErrorBoundary.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
+import { ApiError } from "../api/apiClient";
 import { progressApi } from "../api/progressApi";
 import { dayText, minuteTicks, minutesText } from "../components/progress/format";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -88,6 +89,17 @@ test("the Ask box shows the Insights answer", async () => {
   fireEvent.click(screen.getByRole("button", { name: "How much did I study last week?" }));
   expect(await screen.findByText("Last week you did 3 h 20 min of 5 h.")).toBeInTheDocument();
   expect(ask).toHaveBeenCalledWith("How much did I study last week?");
+});
+
+test("a used-up daily AI limit is a calm notice, not an error", async () => {
+  vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [], weeks: [] });
+  vi.spyOn(progressApi, "ask").mockRejectedValue(
+    new ApiError(429, "limit_reached", "You've used today's AI requests (150). They reset at midnight."),
+  );
+  renderWithProviders(<DashboardPage />);
+  fireEvent.click(screen.getByRole("button", { name: "How much did I study last week?" }));
+  expect(await screen.findByText(/You've used today's AI requests/)).toHaveAttribute("role", "status");
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("a broken chart stays inside its own box", async () => {
