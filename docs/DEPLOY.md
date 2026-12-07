@@ -112,7 +112,9 @@ uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
 
 **Web app:** `cd frontend && npm ci && npm run build`, then serve `frontend/dist/` as static files.
 Every unknown path must fall back to `index.html`, because routes like `/teams/<id>` and
-`/join/<token>` live in the browser. On Vercel, that means a rewrite of `/(.*)` to `/index.html`.
+`/join/<token>` live in the browser. On Vercel, `frontend/vercel.json` does that: every path is
+rewritten to `/index.html`, but a real file (the JS, CSS and images in `dist/`) is always served first.
+Set the Vercel project's root folder to `frontend` (build `npm run build`, output `dist`).
 
 ### Check it
 
@@ -149,6 +151,7 @@ migrations are additive, the previous version runs fine on the newer schema.
 
 - Build and run `backend/Dockerfile` once (Docker wasn't available on the dev machine). Also consider
   running the container as a non-root user.
-- Add the Vercel rewrite and build settings to the repo, and set the Render health check path.
+- Set the Vercel project's root folder to `frontend` (the rewrite is in `frontend/vercel.json`), and
+  set the Render health check path.
 - `scripts/qa.sh` runs the database tests whenever `DB_URL` is set. In CI, point
   `TEST_DB_OWNER_URL` at a **throwaway** database, never at production.

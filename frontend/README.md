@@ -17,6 +17,14 @@ test on a 390 px phone width and in WebKit as well as Chromium.
 
 Settings come from the ONE root `.env` (`vite.config.ts` → `envDir: ".."`); only `VITE_*` values reach the browser.
 
+## Hosting (Vercel)
+
+`vercel.json` sends every path to `/index.html`, so links such as `/teams/<id>` and `/join/<token>`
+work when opened directly or refreshed (React Router reads the path in the browser). Vercel serves a
+real file first and applies the rewrite only when no file has that path, so `/assets/*.js`, CSS and
+images are served as normal. (JSON allows no comments, so this note is its header.) Build settings:
+root folder `frontend`, `npm run build`, output `dist`; the `VITE_*` values are listed in `docs/DEPLOY.md`.
+
 ## End-to-end tests
 
 `npm run e2e` (also in `scripts/qa.sh`): `e2e/main-flow.spec.ts` plays plan → approve → Busy now → Move them → Undo in desktop Chromium (1280 px) and WebKit iPhone 13. Playwright starts its own Vite on port 5180; every API call is answered by `e2e/fakeApi.ts`, so no backend, database or model is used. First time on a machine: `npx playwright install chromium webkit`.
