@@ -4,6 +4,9 @@ How to run AIm for real users: the settings it needs, migrations, starting it, c
 rolling back. This is written for the planned setup (API on Render from `backend/Dockerfile`,
 web app on Vercel, Postgres on Neon), but every step is plain Postgres + a container + static files.
 
+**First deploy? Follow `docs/DEPLOY_CHECKLIST.md`** (click-by-click, in order), then run
+`./scripts/smoke.sh <api-url> <frontend-url>`.
+
 > Nothing here has been deployed yet. The production checks run in the unit tests
 > (`tests/unit/api/test_app_security.py`). The Docker image has not been built on the dev machine,
 > because Docker isn't installed there.
@@ -140,6 +143,8 @@ nothing is sent twice.
 in groups and kept as 4-byte floats (`backend/tests/perf/README.md`).
 
 ### Check it
+
+`./scripts/smoke.sh <api-url> <frontend-url>` runs the checks below that need no sign-in.
 
 | Check | Expect |
 | --- | --- |

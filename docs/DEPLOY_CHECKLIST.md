@@ -1,0 +1,165 @@
+# Deploy checklist (first time)
+
+A step-by-step guide to put AIm online with **Neon** (database), **Auth0** (sign-in), **Render** (API)
+and **Vercel** (web app). Do the steps in this order; each one says exactly which field to fill.
+`docs/DEPLOY.md` explains the why; this page is the how.
+
+Values in `<angle brackets>` are yours to fill in. **Never paste a real password or key into a file
+in this repo**; they go only into the dashboards (and, for the migration, into one terminal command).
+
+You will collect these as you go (keep them in a password manager):
+
+| Name | Where it comes from |
+| --- | --- |
+| `OWNER_URL` | Neon, step 1.4 (the owner connection string, direct host) |
+| `APP_URL` | Neon, step 1.6 (the `pilot_app` connection string, direct host) |
+| `AUTH0_DOMAIN` | Auth0, step 2.2 |
+| `API_AUDIENCE` | Auth0, step 2.1 (the API identifier you choose) |
+| `CLIENT_ID` | Auth0, step 2.2 |
+| `NAMESPACE` | Auth0, step 2.3 (you choose it, e.g. `https://aim.app`) |
+| `RENDER_URL` | Render, step 3.2, e.g. `https://aim-api.onrender.com` |
+| `VERCEL_URL` | Vercel, step 4.4, e.g. `https://aim.vercel.app` |
+
+---
+
+## 1. Neon (database)
+
+1. Sign in at console.neon.tech → **New Project**.
+   - **Project name:** `aim-prod` (keep it separate from `aim-dev`).
+   - **Postgres version:** the default (17 or newer).
+   - **Region:** the one closest to your Render region (for India: *AWS Asia Pacific (Singapore)*).
+2. **pgvector** is available on every Neon plan. You don't switch it on by hand: migration `0004`
+   runs `CREATE EXTENSION IF NOT EXISTS vector` as the owner role in step 1.7.
+3. Open **SQL Editor** (database `neondb`, the default) and create the app's role. Use a long random
+   password (32+ characters, letters and digits; Neon refuses weak ones):
+   ```sql
+   CREATE ROLE pilot_app LOGIN PASSWORD '<a new long random password>';
+   ```
+   `pilot_app` never owns a table, so row-level security always applies to it. Migration `0001`
+   grants it exactly what it needs.
+4. **Dashboard → Connect.** Choose branch `main`, database `neondb`, role = the owner (`neondb_owner`).
+   **Turn "Connection pooling" OFF.** The host must NOT contain `-pooler`. AIm needs a direct
+   connection: chat memory sets the user once per connection, and the pooler would mix users.
+   Copy the string, then change its start from `postgresql://` to `postgresql+psycopg://`.
+   That is `OWNER_URL`. It ends with `?sslmode=require` (keep that, and `&channel_binding=require` if present).
+5. Check: the host looks like `ep-<words>-<id>.<region>.aws.neon.tech`, with no `-pooler`.
+6. Build `APP_URL`: the same string as `OWNER_URL`, with the user and password replaced by
+   `pilot_app` and its password: `postgresql+psycopg://pilot_app:<password>@<same host>/neondb?sslmode=require`.
+7. **Run the migrations from your laptop.** The variable set in front of the command applies to
+   this one command only, so your `.env` (which points at `aim-dev`) stays as it is:
+   ```bash
+   cd backend
+   DB_MIGRATION_URL='<OWNER_URL>' uv run alembic upgrade head
+   DB_MIGRATION_URL='<OWNER_URL>' uv run alembic current      # must print the newest version, "(head)"
+   ```
+   On Windows PowerShell instead: `$env:DB_MIGRATION_URL='<OWNER_URL>'; uv run alembic upgrade head;
+   Remove-Item Env:DB_MIGRATION_URL`.
+8. Check in the SQL Editor: `SELECT extname FROM pg_extension;` lists `vector`.
+
+## 2. Auth0 (sign-in)
+
+1. **Applications → APIs → + Create API**
+   - **Name:** `AIm API`
+   - **Identifier:** `https://api.aim.app` (any URL-shaped name; it is never called). This is `API_AUDIENCE`.
+   - **JWT Profile:** Auth0. **Signing Algorithm:** `RS256`.
+   - Then open the API → **Settings** → **Allow Offline Access: ON** (needed for refresh tokens) → **Save**.
+2. **Applications → Applications → + Create Application**
+   - **Name:** `AIm Web`. **Type:** *Single Page Web Applications* → **Create**.
+   - Tab **Settings**: copy **Domain** (`AUTH0_DOMAIN`, e.g. `aim.eu.auth0.com`, without `https://`)
+     and **Client ID** (`CLIENT_ID`). The Client Secret is not used.
+   - For now set **Allowed Callback URLs**, **Allowed Logout URLs** and **Allowed Web Origins** to
+     `http://localhost:5173`. The Vercel URL is added in step 5.
+   - Same page, section **Refresh Token Rotation**: **Allow Refresh Token Rotation: ON** → **Save**.
+     (iPhone Safari blocks Auth0's hidden iframe, so AIm keeps sessions with rotating refresh tokens.)
+3. **Put the email in the access token** (team invites match on it):
+   **Actions → Library → Create Action → Build from scratch**. Name `Add email to access token`,
+   **Trigger:** *Login / Post Login* → **Create**, then replace the code with:
+   ```js
+   exports.onExecutePostLogin = async (event, api) => {
+     const ns = "https://aim.app"; // NAMESPACE: the same value as AUTH0_ROLE_NAMESPACE
+     api.accessToken.setCustomClaim(`${ns}/email`, event.user.email);
+     api.accessToken.setCustomClaim(`${ns}/email_verified`, event.user.email_verified);
+     api.accessToken.setCustomClaim(`${ns}/name`, event.user.name);
+   };
+   ```
+   **Deploy** → **Actions → Triggers → post-login** → drag the action into the flow → **Apply**.
+   Do this BEFORE anyone signs in: a user's email is saved at their first sign-in. AIm trusts only a
+   verified email, so leave the database connection's email verification on.
+
+## 3. Render (API)
+
+1. dashboard.render.com → **+ New → Web Service** → connect GitHub → pick the `aim` repository.
+2. Fill in:
+   - **Name:** `aim-api` (this makes `RENDER_URL` = `https://aim-api.onrender.com`; Render shows the
+     exact URL at the top of the service page).
+   - **Language:** `Docker`. **Branch:** `main`. **Region:** the one closest to Neon (*Singapore*).
+   - **Root Directory:** `backend`. **Dockerfile Path:** `./Dockerfile`.
+   - **Instance Type:** `Free` (see `docs/DEPLOY.md` for what that means: sleeps after 15 minutes,
+     no SMTP).
+3. **Environment Variables** (Add from .env is NOT advised: type each one):
+
+   | Key | Value |
+   | --- | --- |
+   | `APP_ENV` | `production` |
+   | `PORT` | `8000` (the port the Dockerfile listens on) |
+   | `LOG_LEVEL` | `INFO` |
+   | `FRONTEND_URL` | `https://<your Vercel project name>.vercel.app` for now; corrected in step 5 |
+   | `AUTH_MODE` | `auth0` |
+   | `AUTH0_DOMAIN` | `AUTH0_DOMAIN` |
+   | `API_AUDIENCE` | `API_AUDIENCE` |
+   | `ALGORITHMS` | `["RS256"]` |
+   | `AUTH0_ROLE_NAMESPACE` | `NAMESPACE` |
+   | `DB_URL` | `APP_URL` (the `pilot_app` one, never the owner) |
+   | `OPENAI_API_KEY` | your key |
+   | `BOOTSTRAP_DEMO_DATA` | `false` |
+   | `AI_CALLS_PER_USER_PER_DAY` / `AI_CALLS_PER_DAY` | `150` / `1500` (or lower) |
+   | optional | `TAVILY_API_KEY`, `EXA_API_KEY`, `LANGFUSE_*`, `SENTRY_DSN`, email settings (`docs/DEPLOY.md`) |
+
+   Do NOT add `DB_MIGRATION_URL`: the owner password stays on your laptop.
+4. **Advanced → Health Check Path:** `/api/v1/health/ready` → **Deploy Web Service**.
+5. Wait for "Live". If the log says *Not safe for production*, it lists the setting names to fix.
+6. Check: open `<RENDER_URL>/api/v1/health/ready` → `{"status":"ok","database":"ok"}`.
+7. In OpenAI's dashboard (**Settings → Limits**), set a monthly budget for the project the key
+   belongs to. That is the hard spending cap.
+
+## 4. Vercel (web app)
+
+1. vercel.com → **Add New… → Project** → import the `aim` repository.
+2. **Root Directory:** `frontend` (click *Edit*). **Framework Preset:** Vite (detected).
+   **Build Command:** `npm run build`. **Output Directory:** `dist`. `frontend/vercel.json` already
+   makes links like `/teams/<id>` work.
+3. **Environment Variables** (all are visible in the browser, so no secrets):
+
+   | Key | Value |
+   | --- | --- |
+   | `VITE_API_URL` | `<RENDER_URL>/api/v1` |
+   | `VITE_AUTH_MODE` | `auth0` (must be set: without it nobody can sign in) |
+   | `VITE_AUTH0_DOMAIN` | `AUTH0_DOMAIN` |
+   | `VITE_AUTH0_CLIENT_ID` | `CLIENT_ID` |
+   | `VITE_AUTH0_AUDIENCE` | `API_AUDIENCE` |
+
+4. **Deploy.** Your address is under **Settings → Domains** (e.g. `https://aim.vercel.app`): that is
+   `VERCEL_URL`.
+
+## 5. Fill the URLs back in
+
+1. **Render → aim-api → Environment:** set `FRONTEND_URL` to exactly `VERCEL_URL` (https, no
+   trailing slash). It is the only website allowed to call the API (CORS). **Save** (Render redeploys).
+2. **Auth0 → Applications → AIm Web → Settings:** add `VERCEL_URL` to **Allowed Callback URLs**,
+   **Allowed Logout URLs** and **Allowed Web Origins** (comma-separated, keep `http://localhost:5173`
+   if you still use local sign-in) → **Save**.
+3. If you changed `VITE_*` values in Vercel after the first deploy: **Deployments → … → Redeploy**
+   (they are built into the page).
+
+## 6. Check it
+
+```bash
+./scripts/smoke.sh <RENDER_URL> <VERCEL_URL>
+```
+It checks: health and readiness, that protected routes refuse requests without a token, the
+security headers, CORS for your web app only, `/docs` hidden, and that the web app (and a deep link
+like `/teams/x`) loads. Then, in a browser: open `VERCEL_URL`, sign in, accept the consent screen,
+and send one chat message.
+
+If a check fails: `docs/DEPLOY.md` § "Check it" lists the usual causes (CORS errors mean
+`FRONTEND_URL` doesn't exactly match the web app's address).
