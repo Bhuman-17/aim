@@ -34,13 +34,18 @@ class ChunkHit:
     text: str
 
 
+INSERT_BATCH = 500  # chunk rows per flush: building one INSERT for 17,000 rows at once costs memory
+
+
 def add_document(db: Session, document: Document, chunks: list[Chunk]) -> Document:
     db.add(document)
     db.flush()
-    for chunk in chunks:
-        chunk.document_id = document.id
-    db.add_all(chunks)
-    db.flush()
+    for start in range(0, len(chunks), INSERT_BATCH):
+        batch = chunks[start : start + INSERT_BATCH]
+        for chunk in batch:
+            chunk.document_id = document.id
+        db.add_all(batch)
+        db.flush()
     db.refresh(document)
     return document
 

@@ -11,6 +11,8 @@ Upload, step by step:
   2. With NO transaction open: read the PDF page by page, cut page-tagged chunks, embed them
      (the slow, paid part: one request per ~96 chunks, each counted by the cost guard,
      core/usage_limit.py; the whole upload is refused if today's calls can't cover it).
+     Embeddings are fetched in groups and kept as 4-byte floats at once (embed_compact), so even a
+     15 MB, 300-page text PDF fits in a 512 MB server.
   3. A second short transaction stores the document and its chunks.
 Search embeds the question first, then opens a short transaction for the two SQL searches.
 """
@@ -24,6 +26,8 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import PurePath
+
+from pgvector import Vector as PgVector
 
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
@@ -39,6 +43,7 @@ from app.schemas.document_schemas import DocumentOut
 from app.services.space_access import resolve_writable_space
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+EMBED_GROUP = BATCH_SIZE * 5  # texts per embed() call: 5 requests' worth, so memory stays bounded
 MAX_DOCUMENTS = 50  # per user, keeps storage and embedding costs bounded
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
@@ -75,9 +80,7 @@ def upload(
         raise ValidationFailedError(str(error)) from error
     pieces = chunk_pages(pages)
     budget.charge(user_id, math.ceil(len(pieces) / BATCH_SIZE))  # one call per embeddings request
-    vectors = embedder().embed([p.text for p in pieces])
-    if len(vectors) != len(pieces):
-        raise RuntimeError("The embeddings service returned the wrong number of vectors")
+    vectors = embed_compact(embedder(), [p.text for p in pieces])
     name = PurePath(filename or "notes.pdf").name[:300] or "notes.pdf"
     with open_ctx() as ctx:  # 3. store it
         document = document_repository.add_document(
@@ -97,6 +100,22 @@ def upload(
             ],
         )
         return _out(document, len(pieces))
+
+
+def embed_compact(embedder: Embedder, texts: list[str]) -> list[PgVector]:
+    """Embed in groups of EMBED_GROUP texts and keep each vector as 4-byte floats straight away.
+
+    A list of 1536 Python floats takes ~49 KB; pgvector's Vector keeps the same numbers in 6 KB, and
+    the column stores 4-byte floats anyway, so the saved values are identical. For the worst 15 MB
+    PDF (~17,000 chunks) this is the difference between ~1 GB and ~100 MB (docs/QA_STATUS.md)."""
+    vectors: list[PgVector] = []
+    for start in range(0, len(texts), EMBED_GROUP):
+        group = texts[start : start + EMBED_GROUP]
+        embedded = embedder.embed(group)
+        if len(embedded) != len(group):
+            raise RuntimeError("The embeddings service returned the wrong number of vectors")
+        vectors.extend(PgVector(vector) for vector in embedded)
+    return vectors
 
 
 def list_documents(ctx: UserContext) -> list[DocumentOut]:

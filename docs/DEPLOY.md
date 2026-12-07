@@ -134,6 +134,10 @@ it shows "Waking up the server…", polls with backoff for up to about 90 second
 request again. A change (POST/PATCH/DELETE) is re-sent only if the server was really down, so
 nothing is sent twice.
 
+**Memory (Render free has 512 MB):** the API uses about 150 MB. The worst upload the app accepts
+(15 MB, 300 pages of dense text, ~17,000 chunks) adds about 180 MB, because embeddings are fetched
+in groups and kept as 4-byte floats (`backend/tests/perf/README.md`).
+
 ### Check it
 
 | Check | Expect |

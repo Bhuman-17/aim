@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import uuid
 
+from pgvector import Vector as PgVector
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import Computed, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
@@ -49,7 +50,8 @@ class Chunk(IdMixin, Base):
     page: Mapped[int] = mapped_column(Integer)
     position: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
-    embedding: Mapped[list[float]] = mapped_column(Vector(EMBED_DIM))
+    # Written as pgvector.Vector (4-byte floats, like the column) so a big upload stays small in memory.
+    embedding: Mapped[list[float] | PgVector] = mapped_column(Vector(EMBED_DIM))
     tsv: Mapped[str] = mapped_column(
         TSVECTOR, Computed("to_tsvector('english'::regconfig, text)", persisted=True)
     )
