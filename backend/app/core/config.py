@@ -98,6 +98,10 @@ class Settings(BaseSettings):
     sentry_dsn: str = ""
 
     # ===== Email =====
+    # smtp (default) or an HTTPS email API: resend | postmark | brevo (for hosts that block SMTP ports,
+    # like Render's free plan). Nothing configured = invites show a copy-link instead.
+    email_provider: Literal["smtp", "resend", "postmark", "brevo"] = "smtp"
+    email_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""

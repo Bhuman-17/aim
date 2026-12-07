@@ -2,7 +2,7 @@
 team_routes.py — HTTP endpoints for Teams-lite. No business logic here.
 
 Called by: the frontend (src/api/teamsApi.ts)
-Calls:     services/team_service.py, integrations/mailer.py (the SMTP mailer, as a dependency)
+Calls:     services/team_service.py, integrations/mailer.py (SMTP or HTTPS mailer, as a dependency)
 Tested in: tests/integration/test_teams.py, tests/integration/test_team_management.py
 
   POST   /api/v1/teams                                create a team (you are the owner)
@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_user_context
 from app.core.config import get_settings
 from app.core.user_context import UserContext
-from app.integrations.mailer import Mailer, SmtpMailer
+from app.integrations.mailer import Mailer, build_mailer
 from app.schemas.team_schemas import (
     CommonSlotOut,
     GoalUnsharedOut,
@@ -53,7 +53,7 @@ router = APIRouter(prefix="/teams", tags=["teams"])
 
 
 def get_mailer() -> Mailer:
-    return SmtpMailer(get_settings())
+    return build_mailer(get_settings())
 
 
 class AcceptIn(BaseModel):

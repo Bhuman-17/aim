@@ -51,7 +51,12 @@ runaways.
 `TAVILY_API_KEY` / `EXA_API_KEY` (web sources for plans; without them plans cite fewer URLs),
 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_BASE_URL` (tracing), `SENTRY_DSN`
 (errors; no personal data is sent), `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` /
-`APPLICATION_EMAIL` (team invites; without them the app shows a copy-link instead),
+`APPLICATION_EMAIL` (team invites; without them the app shows a copy-link instead). Render's free plan
+blocks outgoing SMTP, so there set `EMAIL_PROVIDER` to `resend`, `postmark` or `brevo` and
+`EMAIL_API_KEY` to that service's API key (Postmark: the *Server API token*), plus `APPLICATION_EMAIL`
+(a sender address the service has verified) and optionally `SUPPORT_EMAIL` (reply-to). No account is
+chosen for you: any one of the three works, the SMTP settings are then ignored, and the copy-link
+fallback stays when sending fails,
 model names and rate limits (defaults are fine). `R2_*` and `REDIS_*` are not used yet.
 
 **The API refuses to start** in production while any of these is wrong. The error lists the setting
