@@ -37,7 +37,7 @@ class Settings(BaseSettings):
         env_file=ROOT_ENV_FILE,  # a missing file is fine (e.g. on Render, values come from the dashboard)
         env_file_encoding="utf-8",
         env_ignore_empty=True,  # "NAME=" with no value -> use the default
-        extra="ignore",  # VITE_*, E2E_* and FinDoc leftovers are ignored here
+        extra="ignore",  # VITE_*, E2E_*, FinDoc leftovers and retired names (R2_*, REDIS_*) are ignored
     )
 
     # ===== App =====
@@ -108,15 +108,6 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     application_email: str = ""
     support_email: str = ""
-
-    # ===== Storage and cache (used from hosting onwards) =====
-    r2_bucket_name: str = ""
-    r2_endpoint_url: str = ""
-    r2_access_key_id: str = ""
-    r2_secret_access_key: str = ""
-    redis_enabled: bool = False
-    redis_url: str = ""
-    redis_key_prefix: str = "aim:"
 
     default_timezone: str = "Asia/Kolkata"
 
