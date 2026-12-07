@@ -2,11 +2,13 @@
 // behind the consent screen (ConsentGate) until the user has accepted it.
 // The heavy pages load on first visit (React.lazy): Progress and Team pull in Recharts, Calendar pulls
 // in FullCalendar. The first screen (Chat) stays in the main bundle. A chunk that fails to load is
-// caught by the page's ErrorBoundary like any other error.
+// caught by the page's ErrorBoundary like any other error. WakeBanner sits above everything: it shows
+// "Waking up the server…" while the API host starts after a quiet spell (api/wake.ts).
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ConsentGate } from "./components/common/ConsentGate";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
+import { WakeBanner } from "./components/common/WakeBanner";
 import { AppLayout } from "./components/layout/AppLayout";
 import { ChatPage } from "./pages/ChatPage";
 import { GoalsPage } from "./pages/GoalsPage";
@@ -14,9 +16,15 @@ import { JoinTeamPage } from "./pages/JoinTeamPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TeamsPage } from "./pages/TeamsPage";
 
-const CalendarPage = lazy(() => import("./pages/CalendarPage").then((m) => ({ default: m.CalendarPage })));
-const DashboardPage = lazy(() => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
-const TeamPage = lazy(() => import("./pages/TeamPage").then((m) => ({ default: m.TeamPage })));
+const CalendarPage = lazy(() =>
+  import("./pages/CalendarPage").then((m) => ({ default: m.CalendarPage })),
+);
+const DashboardPage = lazy(() =>
+  import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const TeamPage = lazy(() =>
+  import("./pages/TeamPage").then((m) => ({ default: m.TeamPage })),
+);
 
 const pages = [
   { path: "/chat", element: <ChatPage /> },
@@ -37,23 +45,26 @@ const loading = (
 
 export default function App() {
   return (
-    <ConsentGate>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/chat" replace />} />
-          {pages.map(({ path, element }) => (
-            <Route
-              key={path}
-              path={path}
-              element={
-                <ErrorBoundary>
-                  <Suspense fallback={loading}>{element}</Suspense>
-                </ErrorBoundary>
-              }
-            />
-          ))}
-        </Route>
-      </Routes>
-    </ConsentGate>
+    <>
+      <WakeBanner />
+      <ConsentGate>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<Navigate to="/chat" replace />} />
+            {pages.map(({ path, element }) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <ErrorBoundary>
+                    <Suspense fallback={loading}>{element}</Suspense>
+                  </ErrorBoundary>
+                }
+              />
+            ))}
+          </Route>
+        </Routes>
+      </ConsentGate>
+    </>
   );
 }

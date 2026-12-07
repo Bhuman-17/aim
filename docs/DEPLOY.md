@@ -127,6 +127,13 @@ Every unknown path must fall back to `index.html`, because routes like `/teams/<
 rewritten to `/index.html`, but a real file (the JS, CSS and images in `dist/`) is always served first.
 Set the Vercel project's root folder to `frontend` (build `npm run build`, output `dist`).
 
+**Cold starts (Render free):** the API sleeps after 15 quiet minutes and takes about a minute to
+wake. The web app handles it (`frontend/src/api/wake.ts`): a request that hangs, fails to connect or
+gets a 502/503/504 from Render's proxy makes it check `GET /api/v1/health`. If that doesn't answer,
+it shows "Waking up the server…", polls with backoff for up to about 90 seconds, then sends the
+request again. A change (POST/PATCH/DELETE) is re-sent only if the server was really down, so
+nothing is sent twice.
+
 ### Check it
 
 | Check | Expect |
