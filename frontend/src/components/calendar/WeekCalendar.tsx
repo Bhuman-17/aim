@@ -1,7 +1,9 @@
 // WeekCalendar.tsx — The FullCalendar time grid: week view on tablets/laptops, 3 days on phones.
 // Shows events (dark), planned work (indigo), done/missed work, and free time as a light background.
 // Drag or resize to move things; tap empty time to add an event; tap an item to open it.
-// Called by: pages/CalendarPage.tsx.  Tested in: by hand at 390 px and 1280 px (FullCalendar needs layout).
+// The grid starts at 06:00, or earlier when the user's day (or anything booked) starts earlier (firstHour.ts).
+// Called by: pages/CalendarPage.tsx.  Tested in: by hand at 390 px and 1280 px (FullCalendar needs layout),
+// firstHour.test.ts, e2e/main-flow.spec.ts.
 import type { DateSelectArg, DatesSetArg, EventClickArg, EventDropArg, EventInput } from "@fullcalendar/core";
 import interactionPlugin, { type DateClickArg, type EventResizeDoneArg } from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
@@ -9,11 +11,14 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import { useMemo } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { CalendarItem, FreeSlot } from "../../types/api";
+import { firstHour } from "./firstHour";
 import "./weekCalendar.css";
 
 interface Props {
   items: CalendarItem[];
   freeSlots: FreeSlot[];
+  /** The user's day start (preferences.day_start, "HH:MM:SS"). */
+  dayStart?: string | null;
   onRangeChange: (start: Date, end: Date) => void;
   onAdd: (start: Date, end: Date) => void;
   onOpen: (item: CalendarItem) => void;
@@ -26,7 +31,7 @@ function classesFor(item: CalendarItem): string[] {
   return [`aim-session`, `aim-${item.status ?? "planned"}`, ...(item.is_pinned ? ["aim-pinned"] : [])];
 }
 
-export function WeekCalendar({ items, freeSlots, onRangeChange, onAdd, onOpen, onMove }: Props) {
+export function WeekCalendar({ items, freeSlots, dayStart, onRangeChange, onAdd, onOpen, onMove }: Props) {
   const wide = useMediaQuery("(min-width: 768px)");
 
   const events = useMemo<EventInput[]>(
@@ -78,7 +83,7 @@ export function WeekCalendar({ items, freeSlots, onRangeChange, onAdd, onOpen, o
         firstDay={1}
         nowIndicator
         allDaySlot={false}
-        slotMinTime="06:00:00"
+        slotMinTime={firstHour(items, dayStart)}
         slotMaxTime="24:00:00"
         scrollTime="08:00:00"
         height="auto"
