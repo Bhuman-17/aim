@@ -32,6 +32,7 @@ function team(myRole: TeamRole): TeamDetail {
         title: "Ship v1",
         deadline: "2026-12-20T00:00:00Z",
         status: "planned",
+        shared_by: BOB,
         steps: [
           { id: "s1", position: 1, title: "Release notes", est_minutes: 120, assignee_id: null },
           { id: "s2", position: 2, title: "Demo video", est_minutes: 90, assignee_id: BOB },
@@ -167,7 +168,7 @@ test("joining happens only on the button, and errors are shown", async () => {
   expect(accept).toHaveBeenCalledWith("tok123");
 });
 
-test("only the owner can unshare a goal or delete the team; deleting goes back to the team list", async () => {
+test("the owner can unshare any goal and delete the team; deleting goes back to the team list", async () => {
   vi.spyOn(teamsApi, "get").mockResolvedValue(team("owner"));
   const unshare = vi.spyOn(teamsApi, "unshareGoal").mockResolvedValue({ goal_id: "g1", moved_sessions: 0 });
   const remove = vi.spyOn(teamsApi, "remove").mockResolvedValue({ team_id: "t1", moved_sessions: 1 });
@@ -186,7 +187,20 @@ test("only the owner can unshare a goal or delete the team; deleting goes back t
   expect(await screen.findByRole("heading", { name: "Teams" })).toBeInTheDocument();
 });
 
-test("members and viewers see no unshare or delete; leaving goes back to the team list", async () => {
+test("the person who shared a goal can unshare it, whatever their role", async () => {
+  const mine = team("member");
+  mine.goals = [{ ...mine.goals[0], shared_by: ME }];
+  vi.spyOn(teamsApi, "get").mockResolvedValue(mine);
+  const unshare = vi.spyOn(teamsApi, "unshareGoal").mockResolvedValue({ goal_id: "g1", moved_sessions: 0 });
+  renderAt("/teams/t1");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Unshare Ship v1" }));
+  fireEvent.click(screen.getByRole("button", { name: "Unshare" }));
+  await waitFor(() => expect(unshare).toHaveBeenCalledWith("t1", "g1"));
+  expect(screen.queryByRole("button", { name: /Delete team/ })).toBeNull(); // still not the owner
+});
+
+test("members and viewers see no unshare (on goals others shared) or delete; leaving goes back to the team list", async () => {
   for (const role of ["member", "viewer", "lead"] as const) {
     vi.spyOn(teamsApi, "get").mockResolvedValue(team(role));
     const { unmount } = renderAt("/teams/t1");

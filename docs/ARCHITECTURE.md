@@ -144,7 +144,8 @@ GET /progress  -> progress_service -> goal_repository + progress_repository (2 q
                  goals are unassigned and future planned sessions go to each goal's creator; their
                  team events and notes go to their personal space
   share goal  -> the creator moves a planned goal into the team space (RLS: members can read it)
-  unshare     -> app_unshare_goal() (0006)     team OWNER only; the goal, steps and sessions stay, the
+  unshare     -> app_unshare_goal() (0006/0007) team OWNER, or (0007) the person who shared it; the goal,
+                 steps and sessions stay, the
                  goal moves back to its creator (steps unassigned, future sessions back to the creator)
   delete team -> app_delete_team() (0006)      team OWNER only; every shared goal is unshared as above,
                  events and notes go back to their owners, then invites, memberships and the space go.

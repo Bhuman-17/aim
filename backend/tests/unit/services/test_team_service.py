@@ -72,11 +72,14 @@ class _Ctx:
 
 
 class _Goal:
-    def __init__(self, space_id: uuid.UUID) -> None:
+    def __init__(self, space_id: uuid.UUID, created_by: uuid.UUID | None = None) -> None:
         self.space_id = space_id
+        self.created_by = created_by or uuid.uuid4()  # someone else, unless given
 
 
-def _calls(monkeypatch, role: str, goal_space: uuid.UUID | None = None) -> list[str]:
+def _calls(
+    monkeypatch, role: str, goal_space: uuid.UUID | None = None, creator: uuid.UUID | None = None
+) -> list[str]:
     calls: list[str] = []
     monkeypatch.setattr(team_service, "_role", lambda ctx, space: role)
     monkeypatch.setattr(
@@ -85,9 +88,8 @@ def _calls(monkeypatch, role: str, goal_space: uuid.UUID | None = None) -> list[
     monkeypatch.setattr(
         team_service.team_repository, "unshare_goal", lambda db, g: calls.append("unshare") or 1
     )
-    monkeypatch.setattr(
-        team_service.goal_repository, "get_goal", lambda db, g: _Goal(goal_space) if goal_space else None
-    )
+    goal = _Goal(goal_space, creator) if goal_space else None
+    monkeypatch.setattr(team_service.goal_repository, "get_goal", lambda db, g: goal)
     return calls
 
 
@@ -100,12 +102,20 @@ def test_only_the_owner_can_delete_a_team(monkeypatch, role):
 
 
 @pytest.mark.parametrize("role", ["lead", "member", "viewer"])
-def test_only_the_owner_can_unshare_a_goal(monkeypatch, role):
+def test_only_the_owner_or_the_sharer_can_unshare_a_goal(monkeypatch, role):
     team = uuid.uuid4()
-    calls = _calls(monkeypatch, role, goal_space=team)
-    with pytest.raises(ForbiddenError, match="owner"):
+    calls = _calls(monkeypatch, role, goal_space=team)  # someone else shared it
+    with pytest.raises(ForbiddenError, match="owner or the person who shared it"):
         team_service.unshare_goal(_Ctx(), team, uuid.uuid4())  # type: ignore[arg-type]
     assert calls == []
+
+
+@pytest.mark.parametrize("role", ["lead", "member", "viewer"])
+def test_the_sharer_can_unshare_their_own_goal(monkeypatch, role):
+    team, ctx = uuid.uuid4(), _Ctx()
+    calls = _calls(monkeypatch, role, goal_space=team, creator=ctx.user_id)
+    assert team_service.unshare_goal(ctx, team, uuid.uuid4()).moved_sessions == 1  # type: ignore[arg-type]
+    assert calls == ["unshare"] and ctx.db.expired
 
 
 def test_the_owner_deletes_and_unshares_through_the_database_functions(monkeypatch):

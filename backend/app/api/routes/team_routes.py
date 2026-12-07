@@ -15,7 +15,7 @@ Tested in: tests/integration/test_teams.py, tests/integration/test_team_manageme
   PATCH  /api/v1/teams/{id}/members/{user_id}         change a role
   DELETE /api/v1/teams/{id}/members/{user_id}         remove someone, or leave (your own id)
   POST   /api/v1/teams/{id}/goals                     share one of my goals with the team
-  DELETE /api/v1/teams/{id}/goals/{goal_id}           unshare (owner; the goal goes back to its creator)
+  DELETE /api/v1/teams/{id}/goals/{goal_id}           unshare (owner or the sharer; back to its creator)
   PATCH  /api/v1/teams/{id}/steps/{step_id}           assign a step (or unassign)
   GET    /api/v1/teams/{id}/free-slots?start&end&minutes   times when everyone is free
 """

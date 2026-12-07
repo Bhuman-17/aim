@@ -344,6 +344,7 @@ export interface TeamGoal {
   title: string;
   deadline: string;
   status: string;
+  shared_by: string; // the user who shared it (its creator): they or the owner may unshare it
   steps: TeamStep[];
 }
 
