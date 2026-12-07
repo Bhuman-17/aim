@@ -70,6 +70,11 @@ export function WeekCalendar({ items, freeSlots, onRangeChange, onAdd, onOpen, o
         initialView={wide ? "timeGridWeek" : "timeGridThreeDay"}
         views={{ timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, buttonText: "3 days" } }}
         headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
+        // Text arrows, not FullCalendar's icon font: its icons are role="img" with no text, which screen
+        // readers announce as an unnamed image (axe: role-img-alt). The buttons keep their names from
+        // FullCalendar's hints ("Previous week", "Next week").
+        buttonIcons={false}
+        buttonText={{ prev: "‹", next: "›", today: "Today" }}
         firstDay={1}
         nowIndicator
         allDaySlot={false}
