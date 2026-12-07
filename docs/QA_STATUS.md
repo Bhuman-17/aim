@@ -4,6 +4,25 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## 0006 applied to aim-dev, 7 Dec 2026 (branch `day7/team-management`)
+
+- **aim-dev is at 0006.** Backup taken first: `C:/Users/Bhuman Wadekar/aim-dev-backup-0005.sql`
+  (pg_dump 18, complete, all tables, policies and grants).
+- First attempt: the migration applied, but 2 of the new database tests failed with
+  `ObjectDeletedError`. The cause was the tests: they read `.id` from Goal objects after the
+  service had cleared SQLAlchemy's cache, and the row was correctly hidden from that user.
+  aim-dev was downgraded to 0005 (confirmed), and no data was lost.
+- Fix (tests only, `2937e86`):
+  - the tests keep plain ids;
+  - acting as each goal's creator, the goal exists in a personal space with the same steps and
+    sessions as before, and the other members can't see it;
+  - 3 new route tests (delete team, unshare, leave) run against the real functions.
+  The routes and the 0006 SQL needed no change: the routes return only the ids passed in and the
+  count the function returns.
+- Second attempt: `scripts/qa.sh` **PASSED** with 252 backend unit tests, **29 database tests passed,
+  0 skipped**, 41 vitest, 2 e2e, gitleaks clean. Still 98 old `test|` users on aim-dev, none new.
+- Minor: pytest shows Alembic's DeprecationWarning about `path_separator` missing from `alembic.ini`.
+
 ## Task 6: team management, 5 Dec 2026 (branch `day7/team-management` from `day7/ship`; not merged)
 
 ### ⚠ You need to run migration 0006 on aim-dev
@@ -429,7 +448,6 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-Run `cd backend && uv run alembic upgrade head` on aim-dev, then `./scripts/qa.sh` on
-`day7/team-management`: the 26 database tests must pass (4 of them are new). Then delete "QA crew"
-in the app. After that, the rest of Day 7: `evaluation/slo_config.yaml`, Langfuse gold sets, a second e2e with two users, the
+Delete "QA crew" in the app (0006 is on aim-dev), review and merge `day7/ship` and
+`day7/team-management`. After that, the rest of Day 7: `evaluation/slo_config.yaml`, Langfuse gold sets, a second e2e with two users, the
 README and the demo video. Hosting comes after your review (`docs/DEPLOY.md`).
