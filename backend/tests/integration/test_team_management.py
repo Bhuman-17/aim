@@ -432,13 +432,13 @@ def test_route_delete_team(db, people, api):
 
 
 def test_route_unshare_goal(db, people, api):
-    team_id = _team(people, {"bob": "member"})
+    team_id = _team(people, {"bob": "member", "carol": "lead"})
     plan = _goal(people, "bob", "Bob shared")
     team_service.share_goal(people.as_("bob"), team_id, plan.goal)
     before = _seen(people, "bob", plan.goal)
 
     path = f"/teams/{team_id}/goals/{plan.goal}"
-    assert api.call("bob", "DELETE", path).status_code == 403  # not even the goal's creator
+    assert api.call("carol", "DELETE", path).status_code == 403  # a lead who didn't share it
     answer = api.call("alice", "DELETE", path)
     assert answer.status_code == 200, answer.text
     assert answer.json() == {"goal_id": str(plan.goal), "moved_sessions": 0}
