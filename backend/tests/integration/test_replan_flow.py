@@ -1,0 +1,158 @@
+"""
+Re-plan flow on a real database: an event clashes -> proposal -> approve -> undo; a missed session -> rebook.
+
+Runs the real services (calendar_service, replan_service) as the `pilot_app` role with row-level
+security, inside ONE transaction that is rolled back at the end, so nothing is left behind.
+Skipped when no database is configured (tests/integration/db_target.py).
+"""
+
+import uuid
+from datetime import datetime, time, timedelta
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
+
+from app.core.user_context import UserContext
+from app.db.session import add_connect_retry, get_or_create_user_id, set_current_user
+from app.models.goal import Goal, GoalStatus
+from app.models.step import Step
+from app.models.work_session import WorkSession
+from app.repositories import user_repository
+from app.schemas.event_schemas import EventCreate
+from app.schemas.replan_schemas import SessionMark
+from app.services import calendar_service, replan_service
+from tests.integration.db_target import OWNER_URL, SKIP_REASON
+
+DB_URL = OWNER_URL
+pytestmark = pytest.mark.skipif(not DB_URL, reason=SKIP_REASON)
+
+
+@pytest.fixture()
+def ctx():
+    url = (DB_URL or "").replace("postgresql://", "postgresql+psycopg://", 1)
+    engine = create_engine(url)
+    add_connect_retry(engine)  # Neon wake-up / DNS hiccups
+    with Session(engine) as db:
+        db.execute(text("SET LOCAL ROLE pilot_app"))
+        user_id = get_or_create_user_id(db, f"test|replan-{uuid.uuid4().hex[:8]}", None, "Replan")
+        set_current_user(db, user_id)
+        context = UserContext(db=db, user_id=user_id)
+        prefs = user_repository.get_preferences(db, user_id)
+        if prefs is not None:  # a predictable day: 06:30-23:00, every day, ask before moving
+            prefs.day_start, prefs.day_end, prefs.work_weekdays = time(6, 30), time(23, 0), list(range(7))
+            prefs.approval_mode, prefs.max_sessions_per_day = "ask", 3
+        yield context
+        db.rollback()
+    engine.dispose()
+
+
+def _plan(ctx: UserContext, starts: list[datetime]) -> list[WorkSession]:
+    space = user_repository.get_personal_space(ctx.db, ctx.user_id)
+    assert space is not None
+    goal = Goal(
+        space_id=space.id,
+        created_by=ctx.user_id,
+        domain="test",
+        plan_shape="effort",
+        title="Replan test",
+        deadline=ctx.now() + timedelta(days=10),
+        priority="medium",
+        importance="normal",
+        priority_score=50,
+        status=GoalStatus.PLANNED,
+    )
+    ctx.db.add(goal)
+    ctx.db.flush()
+    step = Step(goal_id=goal.id, position=1, title="Read chapter 1", size="medium", est_minutes=120)
+    ctx.db.add(step)
+    ctx.db.flush()
+    sessions = [
+        WorkSession(step_id=step.id, user_id=ctx.user_id, starts_at=s, ends_at=s + timedelta(hours=1))
+        for s in starts
+    ]
+    ctx.db.add_all(sessions)
+    ctx.db.flush()
+    return sessions
+
+
+def _tomorrow(ctx: UserContext, hour: int) -> datetime:
+    day = (ctx.now() + timedelta(days=1)).date()
+    return datetime.combine(day, time(hour, 0), ctx.tz)
+
+
+def test_clash_propose_approve_undo(ctx):
+    (session,) = _plan(ctx, [_tomorrow(ctx, 18)])
+    original = (session.starts_at, session.ends_at)
+
+    created = calendar_service.add_event(
+        ctx, EventCreate(title="Dinner", starts_at=_tomorrow(ctx, 18), ends_at=_tomorrow(ctx, 19))
+    )
+    change = created.plan_change
+    assert change is not None and change.status == "proposed"
+    (item,) = change.items
+    assert item.action == "move" and item.new and change.fits
+    assert session.starts_at == original[0]  # nothing moves before approval
+
+    applied = replan_service.approve(ctx, change.id)
+    assert applied.status == "applied"
+    ctx.db.refresh(session)
+    assert session.starts_at == item.new[0].starts_at
+    assert not (session.starts_at < _tomorrow(ctx, 19) and _tomorrow(ctx, 18) < session.ends_at)
+
+    undone = replan_service.undo(ctx, change.id)
+    assert undone.status == "undone"
+    ctx.db.refresh(session)
+    assert (session.starts_at, session.ends_at) == original
+
+
+def test_missed_session_is_rebooked(ctx):
+    (session,) = _plan(ctx, [ctx.now() - timedelta(hours=3)])
+    result = replan_service.mark_session(ctx, session.id, SessionMark(status="missed"))
+    assert result.session.status == "missed"
+    change = result.plan_change
+    assert change is not None and change.items[0].action == "rebook"
+    assert sum(int((n.ends_at - n.starts_at).total_seconds() // 60) for n in change.items[0].new) == 60
+
+    replan_service.approve(ctx, change.id)
+    replan_service.undo(ctx, change.id)  # removes the new session, keeps "missed"
+    ctx.db.refresh(session)
+    assert session.status == "missed"
+
+
+def test_stale_proposal_is_refused(ctx):
+    (session,) = _plan(ctx, [_tomorrow(ctx, 18)])
+    change = calendar_service.add_event(
+        ctx, EventCreate(title="Call", starts_at=_tomorrow(ctx, 18), ends_at=_tomorrow(ctx, 19))
+    ).plan_change
+    assert change is not None
+    session.starts_at += timedelta(minutes=5)  # the user dragged it meanwhile
+    session.ends_at += timedelta(minutes=5)
+    ctx.db.flush()
+    from app.core.errors import ConflictError
+
+    with pytest.raises(ConflictError):
+        replan_service.approve(ctx, change.id)
+
+
+def test_a_new_repeating_event_replans_every_clashing_session(ctx):
+    day_after = _tomorrow(ctx, 18) + timedelta(days=1)
+    sessions = _plan(ctx, [_tomorrow(ctx, 18), day_after])
+    created = calendar_service.add_event(
+        ctx,
+        EventCreate(
+            title="Evening class",
+            starts_at=_tomorrow(ctx, 18),
+            ends_at=_tomorrow(ctx, 19),
+            recurrence="FREQ=DAILY",
+        ),
+    )
+    assert {c.session_id for c in created.clashes} == {str(s.id) for s in sessions}
+    change = created.plan_change
+    assert change is not None and change.status == "proposed"
+    assert {i.session_id for i in change.items} == {str(s.id) for s in sessions}
+    for item in change.items:  # the new times avoid the class on every day
+        for new in item.new:
+            local = new.starts_at.astimezone(ctx.tz)
+            class_start = local.replace(hour=18, minute=0, second=0, microsecond=0)
+            assert not (new.starts_at < class_start + timedelta(hours=1) and class_start < new.ends_at)

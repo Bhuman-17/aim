@@ -1,7 +1,7 @@
 [project]
-name = "pilot-backend"
+name = "aim-backend"
 version = "0.1.0"
-description = "Pilot: an agentic planner for study, work, trips and teams"
+description = "AIm: an agentic planner for any goal"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
@@ -22,6 +22,7 @@ dependencies = [
     "langchain-openai>=0.2",
     "langfuse>=2.50",
     "sentry-sdk[fastapi]>=2.0",
+    "python-multipart>=0.0.9",
 ]
 
 [dependency-groups]
@@ -31,12 +32,14 @@ dev = [
     "hypothesis>=6.100",
     "ruff>=0.6",
     "mypy>=1.11",
+    "pyyaml>=6.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q -m 'not live'"
+markers = ["live: calls real paid APIs (OpenAI); run with -m live"]
 
 [tool.ruff]
 line-length = 110
@@ -44,6 +47,12 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency markers are meant to be used as argument defaults (ruff's documented setting).
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body", "fastapi.Header", "fastapi.File", "fastapi.Form",
+]
 
 [tool.mypy]
 python_version = "3.12"

@@ -1,5 +1,6 @@
 // AppLayout.tsx — The frame around every page: side navigation on desktop, bottom tabs on phones.
 // Mobile first: bottom tabs below 1024 px, side navigation on laptops (docs/DESIGN.md → Phone and laptop).
+// Teams is in the side navigation only; on phones it is reached from the Goals page (five tabs fit).
 import { NavLink, Outlet } from "react-router-dom";
 import { AimMark, AimWordmark } from "../brand/AimLogo";
 
@@ -8,21 +9,23 @@ const tabs = [
   { to: "/calendar", label: "Calendar" },
   { to: "/goals", label: "Goals" },
   { to: "/dashboard", label: "Progress" },
-  { to: "/settings", label: "Settings" },
+  { to: "/settings", label: "You" },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3 py-2 text-sm ${isActive ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-200"}`;
+  `flex min-h-11 items-center justify-center rounded-xl px-3 text-sm ${
+    isActive ? "bg-accent text-white" : "text-muted hover:bg-accent-soft"
+  }`;
 
 export function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
-      <nav className="hidden w-56 flex-col gap-1 border-r border-slate-200 bg-white p-4 lg:flex">
+      <nav className="hidden w-56 flex-col gap-1 border-r border-border bg-surface p-4 lg:flex">
         <span className="mb-4 flex items-center gap-2">
           <AimMark size={28} />
           <AimWordmark className="text-xl" />
         </span>
-        {tabs.map((tab) => (
+        {[...tabs.slice(0, 4), { to: "/teams", label: "Teams" }, tabs[4]].map((tab) => (
           <NavLink key={tab.to} to={tab.to} className={linkClass}>
             {tab.label}
           </NavLink>
@@ -33,7 +36,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 flex justify-around border-t border-slate-200 bg-white p-2 lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-border bg-surface p-2 lg:hidden">
         {tabs.map((tab) => (
           <NavLink key={tab.to} to={tab.to} className={linkClass}>
             {tab.label}

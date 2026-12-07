@@ -1,0 +1,101 @@
+"""
+critic_agent.py — Checks every generated plan before the user sees it, and pauses for approval.
+
+Called by: agents/graph.py (nodes "critic" and "await_approval")
+Calls:     agents/llm.py (SMART, structured CriticOutput)
+Tested in: tests/unit/agents/test_graph.py
+
+Checks, in order:
+  1. Code: every step has a source (no model needed for that).
+  2. Model: the same safety rules as the Safety Gate, sensible sizes and order.
+An unsafe plan is never shown: the user gets the refusal text instead.
+Other problems get ONE revision by the Curriculum agent. The plan card then flags only steps that
+still have no source ("Step 3 has no source."); the Critic's other notes are not shown to the user.
+
+await_approval() pauses the graph with the plan (LangGraph interrupt). chat_service adds the
+timetable preview from plan_service and, when the user approves, books the plan BEFORE resuming,
+so nothing is ever booked without the user's tap (approval_mode "ask").
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
+from langgraph.types import interrupt
+
+from app.agents.common import deps_from, load_prompt
+from app.agents.curriculum_agent import revision_request
+from app.agents.llm import Tier
+from app.agents.schemas import CriticOutput, Verdict
+from app.agents.state import PilotState
+from app.core.disclaimers import REFUSAL
+
+MAX_REVISIONS = 1
+DONE_MESSAGE = "Done! Your plan is in your calendar. You can move any session there, and I'll keep the order."
+
+
+def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
+    deps = deps_from(config)
+    draft = state.get("draft")
+    if draft is None:
+        raise RuntimeError("The critic needs a draft plan")
+    no_source = [f"Step {s['position']} has no source." for s in draft["steps"] if not s["source_ref"]]
+    plan_text = "\n".join(
+        f"{s['position']}. {s['title']} ({s['size']}) - {s['description']} [{_source_text(s['source_ref'])}]"
+        for s in draft["steps"]
+    )
+    care = state.get("care_area")
+    prompt = f"Goal: {draft['title']} ({draft['plan_shape']})\nCare area: {care or 'none'}\n\n{plan_text}"
+    out = deps.llm.structured(Tier.SMART, CriticOutput, load_prompt("critic"), [HumanMessage(prompt)])
+
+    if out.unsafe:
+        return {
+            "verdict": Verdict.REFUSE.value,
+            "draft": None,
+            "messages": [AIMessage(REFUSAL)],
+            "phase": "done",
+        }
+
+    revisions = state.get("revisions", 0)
+    can_improve = not out.approved or (no_source and state.get("sources"))
+    if can_improve and revisions < MAX_REVISIONS:
+        note = "\n".join([*out.issues, *no_source, out.revision_instructions]).strip()
+        return {"revisions": revisions + 1, "revision_note": note, "phase": "revise"}
+
+    # The user sees only the missing-source flags; the Critic's other notes were used for the revision.
+    return {"critic_flags": no_source, "phase": "approval"}
+
+
+def await_approval(state: PilotState) -> dict[str, Any]:
+    """Pause with the plan.
+
+    Resumed with {"approved": true, "goal_id": ...} or {"approved": false, "feedback": ...}.
+    """
+    reply = interrupt(
+        {
+            "type": "plan",
+            "draft": state["draft"],
+            "care_area": state.get("care_area"),
+            "flags": state.get("critic_flags", []),
+        }
+    )
+    reply = reply if isinstance(reply, dict) else {}
+    if reply.get("approved") and reply.get("goal_id"):
+        return {"goal_id": str(reply["goal_id"]), "phase": "done", "messages": [AIMessage(DONE_MESSAGE)]}
+    feedback = str(reply.get("feedback") or "Please suggest a different plan.").strip()[:1000]
+    return {
+        "phase": "revise",
+        "revision_note": feedback,
+        "revisions": 0,
+        "messages": [revision_request(feedback)],
+    }
+
+
+def _source_text(ref: dict[str, Any] | None) -> str:
+    if not ref:
+        return "NO SOURCE"
+    if ref.get("kind") == "document":
+        return f"source: the user's notes '{ref.get('title', '')}', p. {ref.get('page')}"
+    return f"source: {ref.get('url', '')}"

@@ -5,7 +5,7 @@ React 18 + Vite + TypeScript + Tailwind + TanStack Query. Auth0 when `VITE_AUTH_
 | Folder | What lives there |
 | --- | --- |
 | `src/pages/` | One file per screen (`<Name>Page.tsx`). Pages arrange components and call hooks. |
-| `src/components/` | Reusable pieces, grouped by area: `common/` (ErrorBoundary), `layout/`, later `chat/`, `calendar/`, `charts/`, `team/`. |
+| `src/components/` | Reusable pieces, grouped by area: `common/` (ErrorBoundary, ConsentGate), `layout/`, `brand/`, `chat/` (question and plan cards), `calendar/` (FullCalendar week grid, re-plan card, sheets), later `charts/`, `team/`. |
 | `src/hooks/` | Data hooks (`use<Thing>`): fetch, cache, refresh. Pages never call `fetch` directly. |
 | `src/api/` | `apiClient.ts` (the only place that talks HTTP) and one object per backend resource. |
 | `src/types/` | TypeScript shapes matching `backend/app/schemas/`. Same field names. |
@@ -16,3 +16,7 @@ Rules: every page is wrapped in `ErrorBoundary` (see `App.tsx`); use `min-h-dvh`
 test on a 390 px phone width and in WebKit as well as Chromium.
 
 Settings come from the ONE root `.env` (`vite.config.ts` → `envDir: ".."`); only `VITE_*` values reach the browser.
+
+## End-to-end tests
+
+`npm run e2e` (also in `scripts/qa.sh`): `e2e/main-flow.spec.ts` plays plan → approve → Busy now → Move them → Undo in desktop Chromium (1280 px) and WebKit iPhone 13. Playwright starts its own Vite on port 5180; every API call is answered by `e2e/fakeApi.ts`, so no backend, database or model is used. First time on a machine: `npx playwright install chromium webkit`.

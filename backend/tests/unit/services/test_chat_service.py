@@ -1,0 +1,235 @@
+"""
+services/chat_service.py with a fake LLM, an in-memory checkpointer and stubbed repositories:
+the event stream, the consent check, thread ownership and booking before resuming.
+"""
+
+import json
+import uuid
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+
+from app.agents.critic_agent import DONE_MESSAGE
+from app.agents.schemas import Intent, NotesAnswer, RouterDecision
+from app.core.user_context import UserContext
+from app.schemas.chat_schemas import ChatMessageIn, PlanPreviewOut, ResumeIn
+from app.services import chat_service
+from tests.fakes.fake_llm import FakeLlm, FakeNotes, FakePassage, FakeSearch
+from tests.unit.agents.test_graph import planner_script
+
+USER = uuid.UUID("11111111-1111-1111-1111-111111111111")
+
+
+@pytest.fixture()
+def env(monkeypatch):
+    user = SimpleNamespace(terms_accepted_at=datetime(2026, 12, 1, tzinfo=UTC))
+    booked: list[dict] = []
+    monkeypatch.setattr(chat_service.user_repository, "get_user", lambda db, uid: user)
+    monkeypatch.setattr(chat_service.user_repository, "get_preferences", lambda db, uid: None)
+    monkeypatch.setattr(
+        chat_service.plan_service,
+        "build_preview",
+        lambda ctx, draft, answers, care, flags: PlanPreviewOut(
+            title=draft["title"],
+            domain="d",
+            plan_shape="effort",
+            summary="",
+            steps=[],
+            sessions=[],
+            fits=True,
+            needed_minutes=1,
+            available_minutes=1,
+            leftover_minutes=0,
+            options=[],
+            ends_on=datetime(2027, 2, 1, tzinfo=UTC),
+            disclaimer="AI-generated plan",
+            flags=flags,
+        ),
+    )
+
+    def approve(ctx, draft, answers, questions):
+        booked.append({"draft": draft, "answers": answers, "questions": questions})
+        return uuid.UUID("22222222-2222-2222-2222-222222222222")
+
+    monkeypatch.setattr(chat_service.plan_service, "approve_plan", approve)
+    saver = InMemorySaver()
+
+    @contextmanager
+    def checkpointer(_uid):
+        yield saver
+
+    open_transactions = [0]
+
+    @contextmanager
+    def open_ctx():
+        open_transactions[0] += 1
+        try:
+            yield UserContext(db=None, user_id=USER)  # type: ignore[arg-type]
+        finally:
+            open_transactions[0] -= 1
+
+    llm = FakeLlm(planner_script())
+    open_during_model_calls: list[int] = []
+    scripted = llm.structured
+
+    def structured(*args, **kwargs):
+        open_during_model_calls.append(open_transactions[0])
+        return scripted(*args, **kwargs)
+
+    llm.structured = structured  # type: ignore[method-assign]
+    kwargs = dict(gateway=lambda: llm, search=FakeSearch, checkpointer=checkpointer)
+    return SimpleNamespace(
+        user=user,
+        booked=booked,
+        open_ctx=open_ctx,
+        kwargs=kwargs,
+        llm=llm,
+        saver=saver,
+        open_during_model_calls=open_during_model_calls,
+    )
+
+
+def events(stream):
+    out = []
+    for chunk in stream:
+        lines = chunk.strip().split("\n")
+        out.append((lines[0].removeprefix("event: "), json.loads(lines[1].removeprefix("data: "))))
+    return out
+
+
+def test_full_flow_streams_questions_then_plan_then_books_on_approval(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    names = [name for name, _ in first]
+    assert names[0] == "status" and "questions" in names and names[-1] == "done"
+    thread = first[-1][1]["thread_id"]
+    assert thread.startswith(f"{USER}:")
+
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    second = events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+    plan = [data for name, data in second if name == "plan"]
+    assert plan and plan[0]["disclaimer"].startswith("AI-generated plan")
+    assert env.booked == []  # nothing is booked without approval
+
+    third = events(chat_service.stream_resume(env.open_ctx, thread, ResumeIn(approve=True), **env.kwargs))
+    assert len(env.booked) == 1
+    assert env.booked[0]["answers"] == {"deadline": "2027-02-01", "level": "beginner"}
+    assert [q["id"] for q in env.booked[0]["questions"]][:2] == ["deadline", "level"]
+    assert ("message", {"text": DONE_MESSAGE}) in third
+    assert third[-1] == ("done", {"thread_id": thread, "goal_id": "22222222-2222-2222-2222-222222222222"})
+
+
+def test_no_database_transaction_is_open_while_the_model_runs(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+    assert env.open_during_model_calls, "the model was never called"
+    assert set(env.open_during_model_calls) == {0}
+
+
+def _history(env, thread):
+    @contextmanager
+    def saver(_uid):
+        yield env.saver
+
+    return chat_service.get_history(UserContext(db=None, user_id=USER), thread, checkpointer=saver)  # type: ignore[arg-type]
+
+
+def test_history_after_a_refresh_shows_messages_and_pending_questions_then_the_plan(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    history = _history(env, thread)
+    assert history.lines[0].role == "user" and history.lines[0].text == "Crack GATE"
+    assert [q["id"] for q in history.questions or []][:2] == ["deadline", "level"]
+    assert history.plan is None
+
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+    history = _history(env, thread)
+    assert history.questions is None
+    assert history.plan is not None and history.plan.disclaimer.startswith("AI-generated plan")
+    calls_before = len(env.llm.calls)
+    _history(env, thread)
+    assert len(env.llm.calls) == calls_before
+
+
+def test_history_of_someone_elses_or_an_unknown_thread_is_not_found(env):
+    with pytest.raises(chat_service.NotFoundError):
+        _history(env, f"{uuid.uuid4()}:{uuid.uuid4()}")
+    with pytest.raises(chat_service.NotFoundError):
+        _history(env, f"{USER}:{uuid.uuid4()}")
+
+
+def test_terms_must_be_accepted_first(env):
+    env.user.terms_accepted_at = None
+    out = events(chat_service.stream_message(env.open_ctx, ChatMessageIn(message="hi"), **env.kwargs))
+    assert out == [("error", {"message": "Please read and accept how AIm works first."})]
+    assert env.llm.calls == []
+
+
+def test_someone_elses_thread_is_not_found(env):
+    other = f"{uuid.uuid4()}:{uuid.uuid4()}"
+    out = events(chat_service.stream_resume(env.open_ctx, other, ResumeIn(approve=True), **env.kwargs))
+    assert out == [("error", {"message": "Conversation not found."})]
+    assert env.booked == []
+
+
+def test_approve_without_a_pending_plan_is_rejected(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    out = events(chat_service.stream_resume(env.open_ctx, thread, ResumeIn(approve=True), **env.kwargs))
+    assert out[-1][0] == "error" and env.booked == []
+
+
+def test_unexpected_failure_ends_the_stream_cleanly(env):
+    env.llm.script["SafetyVerdict"] = lambda *_: (_ for _ in ()).throw(RuntimeError("model down"))
+    out = events(chat_service.stream_message(env.open_ctx, ChatMessageIn(message="hi"), **env.kwargs))
+    assert out[-1] == ("error", {"message": "Something went wrong. Please try again."})
+
+
+def test_resume_body_needs_exactly_one_kind():
+    with pytest.raises(ValueError):
+        ResumeIn(approve=True, feedback="also this")
+    with pytest.raises(ValueError):
+        ResumeIn()
+
+
+def test_attached_notes_reach_the_notes_agent_and_the_reply_cites_the_page(env):
+    doc = uuid.uuid4()
+    notes = FakeNotes([FakePassage(str(doc), "Biology notes", 3, "Osmosis moves water across a membrane.")])
+    env.llm.script["RouterDecision"] = [RouterDecision(intent=Intent.NOTES_QUESTION)]
+    env.llm.script["NotesAnswer"] = [NotesAnswer(text="Water moves across a membrane [1].", found=True)]
+    body = ChatMessageIn(message="Explain osmosis from my notes", document_ids=[doc])
+    out = events(chat_service.stream_message(env.open_ctx, body, **env.kwargs, notes=lambda _open: notes))
+    assert ("message", {"text": "Water moves across a membrane [p. 3]."}) in out
+    assert ("status", {"step": "Reading your notes"}) in out
+    assert notes.calls == [("Explain osmosis from my notes", [str(doc)])]
+    assert env.open_during_model_calls and max(env.open_during_model_calls) == 0
+
+
+def test_at_most_five_notes_can_be_attached():
+    with pytest.raises(ValueError):
+        ChatMessageIn(message="hi", document_ids=[uuid.uuid4() for _ in range(6)])
+
+
+def test_messages_are_cleaned_before_the_gate_and_blank_ones_refused(env):
+    seen = []
+    scripted = env.llm.script["SafetyVerdict"]
+    env.llm.script["SafetyVerdict"] = lambda system, messages: (
+        seen.append(messages[-1].content) or scripted[0]
+    )
+    events(chat_service.stream_message(env.open_ctx, ChatMessageIn(message="ｃｒａｃｋ​ GATE"), **env.kwargs))
+    assert seen[0] == "crack GATE"
+    out = events(chat_service.stream_message(env.open_ctx, ChatMessageIn(message="​​"), **env.kwargs))
+    assert out == [("error", {"message": "Please type a message."})]

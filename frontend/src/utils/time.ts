@@ -24,3 +24,9 @@ export const formatDay = (iso: string) => dayFormat.format(new Date(iso));
 
 /** "2026-12-12T17:00" from an <input type="datetime-local"> → ISO string with the browser's time zone. */
 export const localInputToIso = (value: string) => new Date(value).toISOString();
+
+/** A Date → "2026-12-12T17:00" for an <input type="datetime-local"> (in the browser's time zone). */
+export function toLocalInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}

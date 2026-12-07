@@ -6,7 +6,9 @@ Calls:     repositories/user_repository.py
 Tested in: tests/unit/services/test_space_access.py
 
 Row-level security already stops anyone touching a space they are not in. This adds the
-team rule on top: a "viewer" (e.g. a mentor) can read a team space but not change it.
+team rules on top: a "viewer" (e.g. a mentor) can read a team space but not change it, and
+`space_role` tells the services who manages a team (owner / lead) for per-item rules
+(only the event's owner may change it; only the goal's creator or a manager may archive it).
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from app.models.space import MemberRole
 from app.repositories import user_repository
 
 WRITE_ROLES = {MemberRole.OWNER, MemberRole.LEAD, MemberRole.MEMBER}
+MANAGE_ROLES = {MemberRole.OWNER, MemberRole.LEAD}
 
 
 def resolve_writable_space(ctx: UserContext, space_id: uuid.UUID | None) -> uuid.UUID:
@@ -35,3 +38,8 @@ def resolve_writable_space(ctx: UserContext, space_id: uuid.UUID | None) -> uuid
     if role not in WRITE_ROLES:
         raise ForbiddenError("Viewers can't change this space.")
     return space_id
+
+
+def space_role(ctx: UserContext, space_id: uuid.UUID) -> str | None:
+    """The caller's role in a space (owner / lead / member / viewer), or None if not a member."""
+    return user_repository.get_role(ctx.db, space_id, ctx.user_id)

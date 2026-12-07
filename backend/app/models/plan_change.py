@@ -33,7 +33,9 @@ class PlanChangeStatus(StrEnum):
 class PlanChange(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "plan_changes"
 
-    goal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("goals.id", ondelete="CASCADE"))
+    goal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("goals.id", ondelete="CASCADE")
+    )
     requested_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     reason: Mapped[str] = mapped_column(Text)
     before: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)

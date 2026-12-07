@@ -1,3 +1,13 @@
 # app/services/
 
-Business logic (`<subject>_service.py`): what happens, in what order. Services receive a `UserContext`, call repositories for data, skills for maths and (from Day 2) agents for the model. No SQL, no HTTP.
+Business logic (`<subject>_service.py`): what happens, in what order. Services receive a `UserContext`, call repositories for data, skills for maths and agents for the model. No SQL, no HTTP.
+
+- `chat_service.py`: runs the planner graph for one request and turns it into server-sent events; books an approved plan in its own transaction before resuming the graph; never holds a transaction while a model runs; `get_history` returns the conversation after a page refresh.
+- `plan_service.py`: draft plan -> timetable preview (via the scheduling skill for the plan shape) -> booking (goal, answers, steps, work sessions).
+- `calendar_service.py`: events, clashes, free slots / `free_blocks`; hands clashes to replan_service.
+- `replan_service.py`: re-plans after a clash or a missed/partial session; `plan_changes` with approve / reject / undo.
+- `document_service.py`: upload a PDF (checks, then read/chunk/embed OUTSIDE any transaction, then store), list, delete (owner only), `search_notes` / `NotesSearcher` for the agents.
+- `progress_service.py`: the Progress screen (SQL + `skills/progress.py`, no model).
+- `insights_service.py`: runs the Insights agent's allow-listed query and writes the facts; `ask` = the Ask box (input guard -> Safety Gate -> agent).
+- `team_service.py`: Teams-lite: create, delete (owner only), invite (email, or a link if sending fails), join, roles, leave / remove, share and unshare (owner only) a goal, assign steps (sessions move to the assignee), common free slots, workload.
+- `health_service.py`: readiness (`GET /health/ready`): can the app role reach the database? Never raises.

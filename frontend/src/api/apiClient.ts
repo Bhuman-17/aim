@@ -22,15 +22,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+/** Headers every request needs: JSON + the signed-in user's token (used by the chat stream too). */
+export async function authHeaders(): Promise<Record<string, string>> {
   const token = await getToken();
+  return { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+}
+
+export { API_URL };
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
+    headers: { ...(await authHeaders()), ...options.headers },
   });
 
   if (!response.ok) {

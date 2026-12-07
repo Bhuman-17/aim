@@ -1,0 +1,49 @@
+"""
+connect_retry.py — Retries opening a database connection a few times before giving up.
+
+Called by: db/session.py (hooked into SQLAlchemy's "do_connect" event)
+Calls:     nothing but the connect function it is given, and time.sleep
+Tested in: tests/unit/db/test_connect_retry.py
+
+Why: Neon (our hosted Postgres) can take a moment to wake up, and home networks sometimes fail a
+DNS lookup once. Both show up as an OperationalError while *connecting*. Retrying only the
+connect step is safe: no query has run yet, so nothing can be done twice.
+Errors from queries are never retried here.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
+
+CONNECT_ATTEMPTS = 3
+FIRST_DELAY_SECONDS = 0.5  # then 1.0, doubling each time
+
+
+def connect_with_retry[T](
+    connect: Callable[[], T],
+    retry_on: tuple[type[BaseException], ...],
+    attempts: int = CONNECT_ATTEMPTS,
+    first_delay: float = FIRST_DELAY_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
+) -> T:
+    """Call `connect()`; on one of `retry_on`, wait and try again, up to `attempts` times in total."""
+    if attempts < 1:
+        raise ValueError("attempts must be at least 1")
+    delay = first_delay
+    for attempt in range(1, attempts + 1):
+        try:
+            return connect()
+        except retry_on as error:
+            if attempt == attempts:
+                raise
+            # Only the error class is logged: the message can contain the host name.
+            logger.warning(
+                "Database connect failed (%s), retry %d/%d", type(error).__name__, attempt, attempts - 1
+            )
+            sleep(delay)
+            delay *= 2
+    raise AssertionError("unreachable")  # pragma: no cover

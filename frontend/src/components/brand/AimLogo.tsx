@@ -41,7 +41,7 @@ export function AimMark({ size = 40, animated = false }: AimMarkProps) {
 export function AimWordmark({ className = "" }: { className?: string }) {
   return (
     <span className={`font-['Space_Grotesk'] font-bold tracking-tight ${className}`}>
-      <span className="text-indigo-700">AI</span>m
+      <span className="text-accent">AI</span>m
     </span>
   );
 }

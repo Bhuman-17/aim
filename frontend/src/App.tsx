@@ -1,12 +1,22 @@
-// App.tsx — Page routing. Every page sits inside the layout and its own ErrorBoundary.
+// App.tsx — Page routing. Every page sits inside the layout and its own ErrorBoundary,
+// behind the consent screen (ConsentGate) until the user has accepted it.
+// The heavy pages load on first visit (React.lazy): Progress and Team pull in Recharts, Calendar pulls
+// in FullCalendar. The first screen (Chat) stays in the main bundle. A chunk that fails to load is
+// caught by the page's ErrorBoundary like any other error.
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { ConsentGate } from "./components/common/ConsentGate";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { AppLayout } from "./components/layout/AppLayout";
-import { CalendarPage } from "./pages/CalendarPage";
 import { ChatPage } from "./pages/ChatPage";
-import { DashboardPage } from "./pages/DashboardPage";
 import { GoalsPage } from "./pages/GoalsPage";
+import { JoinTeamPage } from "./pages/JoinTeamPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { TeamsPage } from "./pages/TeamsPage";
+
+const CalendarPage = lazy(() => import("./pages/CalendarPage").then((m) => ({ default: m.CalendarPage })));
+const DashboardPage = lazy(() => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const TeamPage = lazy(() => import("./pages/TeamPage").then((m) => ({ default: m.TeamPage })));
 
 const pages = [
   { path: "/chat", element: <ChatPage /> },
@@ -14,17 +24,36 @@ const pages = [
   { path: "/goals", element: <GoalsPage /> },
   { path: "/dashboard", element: <DashboardPage /> },
   { path: "/settings", element: <SettingsPage /> },
+  { path: "/teams", element: <TeamsPage /> },
+  { path: "/teams/:teamId", element: <TeamPage /> },
+  { path: "/join/:token", element: <JoinTeamPage /> },
 ];
+
+const loading = (
+  <p role="status" className="text-muted">
+    Loading…
+  </p>
+);
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route index element={<Navigate to="/calendar" replace />} />
-        {pages.map(({ path, element }) => (
-          <Route key={path} path={path} element={<ErrorBoundary>{element}</ErrorBoundary>} />
-        ))}
-      </Route>
-    </Routes>
+    <ConsentGate>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route index element={<Navigate to="/chat" replace />} />
+          {pages.map(({ path, element }) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={loading}>{element}</Suspense>
+                </ErrorBoundary>
+              }
+            />
+          ))}
+        </Route>
+      </Routes>
+    </ConsentGate>
   );
 }

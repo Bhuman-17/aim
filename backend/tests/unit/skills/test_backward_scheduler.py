@@ -1,0 +1,72 @@
+"""Tests for skills/backward_scheduler.py — one test per rule in the module header, plus random calendars."""
+
+import random
+from datetime import datetime, timedelta
+
+import pytest
+
+from app.skills.backward_scheduler import CountdownTask, LeadTime, latest_by_dates, plan_countdown
+from app.skills.scheduler import SchedulingRules
+from app.skills.time_block import TimeBlock
+
+START = datetime(2026, 12, 7, 0, 0)
+WEDDING = START + timedelta(days=100)
+
+
+def task(step_id: str, lead: LeadTime, minutes: int = 60) -> CountdownTask:
+    return CountdownTask(step_id, step_id, minutes, lead)
+
+
+def test_rule_1_dates_between_start_and_fixed_date():
+    tasks = [task(str(i), lead) for i, lead in enumerate(LeadTime)]
+    for due in latest_by_dates(tasks, START, WEDDING).values():
+        assert START <= due < WEDDING
+
+
+def test_rule_2_dates_never_go_backwards_in_order():
+    tasks = [task("a", LeadTime.LATE), task("b", LeadTime.EARLY), task("c", LeadTime.MIDDLE)]
+    due = latest_by_dates(tasks, START, WEDDING)
+    assert due["a"] <= due["b"] <= due["c"]
+
+
+def test_rule_4_lead_times_in_order():
+    tasks = [task(lead.value, lead) for lead in LeadTime]
+    due = latest_by_dates(tasks, START, WEDDING)
+    assert due["early"] == START + timedelta(days=40)  # 60% of 100 days still left
+    assert due["middle"] == START + timedelta(days=70)
+    assert due["late"] == START + timedelta(days=90)
+    assert due["final"] == WEDDING - timedelta(days=1)
+
+
+def test_fixed_date_must_be_after_start():
+    with pytest.raises(ValueError):
+        latest_by_dates([task("a", LeadTime.EARLY)], WEDDING, START)
+
+
+def test_rule_3_random_calendars_never_book_after_latest_by():
+    rng = random.Random(7)
+    for _ in range(200):
+        days = rng.randint(5, 60)
+        fixed = START + timedelta(days=days)
+        slots = [
+            TimeBlock(
+                (START + timedelta(days=d)).replace(hour=18),
+                (START + timedelta(days=d)).replace(hour=18)
+                + timedelta(minutes=rng.choice([30, 60, 120, 240])),
+            )
+            for d in range(days)
+            if rng.random() < 0.7
+        ]
+        tasks = [
+            task(f"t{i}", rng.choice(list(LeadTime)), rng.choice([30, 60, 120, 300]))
+            for i in range(rng.randint(1, 8))
+        ]
+        result = plan_countdown(tasks, slots, SchedulingRules(session_minutes=60), START, fixed)
+        for session in result.schedule.sessions:
+            assert session.block.end <= result.latest_by[session.step_id]
+            assert any(slot.contains(session.block) for slot in slots)
+        placed = {t.step_id: 0 for t in tasks}
+        for session in result.schedule.sessions:
+            placed[session.step_id] += session.block.minutes
+        for t in tasks:
+            assert placed[t.step_id] + result.schedule.unscheduled_minutes.get(t.step_id, 0) >= t.minutes

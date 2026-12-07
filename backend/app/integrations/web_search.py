@@ -1,0 +1,120 @@
+"""
+web_search.py — Finds real web pages a plan's steps can cite (Tavily first, Exa as fallback).
+
+Called by: agents/graph.py (the "research" step, through AgentDeps.search), services/chat_service.py
+Calls:     Tavily and Exa search APIs over HTTPS (httpx), core/rate_limit.py
+Tested in: tests/unit/integrations/test_web_search.py (HTTP is mocked; no real calls)
+
+Rules:
+  * API keys go in request headers only and are never logged.
+  * Respects OPEN_WEB_SEARCHES_PER_MINUTE (searches) and PROVIDER_REQUESTS_PER_MINUTE (HTTP calls).
+    When the limit is reached, search returns nothing and the plan is built without sources
+    (the Critic then flags the steps) instead of making the user wait.
+  * Any provider error falls through to the next provider, then to "no results": a search
+    problem never breaks planning.
+  * MCP transport (MCP_ENABLED) is not wired yet; the direct APIs are used either way
+    (see docs/QA_STATUS.md, Known issues).
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+import httpx
+
+from app.core.rate_limit import RateLimiter
+
+logger = logging.getLogger(__name__)
+
+TAVILY_URL = "https://api.tavily.com/search"
+EXA_URL = "https://api.exa.ai/search"
+SNIPPET_CHARS = 300
+TIMEOUT_SECONDS = 15.0
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    title: str
+    url: str
+    snippet: str
+
+
+class WebSearch(Protocol):
+    def search(self, query: str, max_results: int = 6) -> list[SearchResult]: ...
+
+
+class NoWebSearch:
+    """Used when no search key is configured."""
+
+    def search(self, query: str, max_results: int = 6) -> list[SearchResult]:
+        return []
+
+
+class TavilyExaSearch:
+    def __init__(self, settings: Any, client: httpx.Client | None = None) -> None:
+        self._settings = settings
+        self._client = client or httpx.Client(timeout=TIMEOUT_SECONDS)
+        self._searches = RateLimiter(settings.open_web_searches_per_minute)
+        self._requests = RateLimiter(settings.provider_requests_per_minute)
+
+    def search(self, query: str, max_results: int = 6) -> list[SearchResult]:
+        if not self._searches.try_acquire():
+            logger.warning("Web search skipped: per-minute limit reached")
+            return []
+        providers = []
+        if self._settings.tavily_enabled and self._settings.tavily_api_key:
+            providers.append(("tavily", self._tavily))
+        if self._settings.exa_enabled and self._settings.exa_api_key:
+            providers.append(("exa", self._exa))
+        for name, provider in providers:
+            if not self._requests.try_acquire():
+                logger.warning("Web search skipped: provider request limit reached")
+                return []
+            try:
+                results = provider(query, max_results)
+            except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
+                logger.warning("Web search via %s failed: %s", name, type(error).__name__)
+                continue
+            if results:
+                return results[:max_results]
+        return []
+
+    def _tavily(self, query: str, max_results: int) -> list[SearchResult]:
+        response = self._client.post(
+            TAVILY_URL,
+            headers={"Authorization": f"Bearer {self._settings.tavily_api_key}"},
+            json={"query": query, "max_results": max_results, "search_depth": "basic"},
+        )
+        response.raise_for_status()
+        return [
+            SearchResult(item["title"], item["url"], (item.get("content") or "")[:SNIPPET_CHARS])
+            for item in response.json().get("results", [])
+            if item.get("url", "").startswith("https://")
+        ]
+
+    def _exa(self, query: str, max_results: int) -> list[SearchResult]:
+        response = self._client.post(
+            EXA_URL,
+            headers={"x-api-key": self._settings.exa_api_key},
+            json={
+                "query": query,
+                "numResults": max_results,
+                "contents": {"text": {"maxCharacters": SNIPPET_CHARS}},
+            },
+        )
+        response.raise_for_status()
+        return [
+            SearchResult(
+                item.get("title") or item["url"], item["url"], (item.get("text") or "")[:SNIPPET_CHARS]
+            )
+            for item in response.json().get("results", [])
+            if item.get("url", "").startswith("https://")
+        ]
+
+
+def build_web_search(settings: Any) -> WebSearch:
+    if settings.web_search_ready:
+        return TavilyExaSearch(settings)
+    return NoWebSearch()

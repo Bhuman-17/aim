@@ -1,0 +1,123 @@
+/* weekCalendar.css — FullCalendar in AIm's colours (tokens from docs/DESIGN.md / styles/index.css). */
+.aim-calendar {
+  --fc-border-color: var(--color-border);
+  --fc-today-bg-color: rgb(238 240 255 / 0.45);
+  --fc-now-indicator-color: var(--color-accent);
+  --fc-button-bg-color: var(--color-surface);
+  --fc-button-text-color: var(--color-ink);
+  --fc-button-border-color: var(--color-border);
+  --fc-button-hover-bg-color: var(--color-routine);
+  --fc-button-hover-border-color: var(--color-border);
+  --fc-button-active-bg-color: var(--color-accent-soft);
+  --fc-button-active-border-color: var(--color-accent);
+  --fc-event-border-color: transparent;
+  --fc-highlight-color: rgb(67 56 202 / 0.15);
+  font-size: 0.8125rem;
+  /* FullCalendar's own z-indexes stay inside the calendar, never above the tab bar or sheets. */
+  isolation: isolate;
+}
+
+.aim-calendar .fc .fc-toolbar-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.aim-calendar .fc .fc-button {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.aim-calendar .fc .fc-button-primary:not(:disabled).fc-button-active,
+.aim-calendar .fc .fc-button-primary:not(:disabled):active {
+  color: var(--color-accent-ink);
+}
+
+.aim-calendar .fc .fc-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.aim-calendar .fc .fc-col-header-cell-cushion,
+.aim-calendar .fc .fc-timegrid-slot-label-cushion {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.aim-calendar .fc .fc-timegrid-slot {
+  height: 1.75rem;
+}
+
+.aim-calendar .fc-event {
+  border-radius: 8px;
+  padding: 1px 3px;
+  cursor: pointer;
+}
+
+.aim-calendar .fc-event:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.aim-calendar .aim-fixed {
+  background: var(--color-ink);
+  color: #fff;
+}
+
+.aim-calendar .aim-routine {
+  background: var(--color-routine);
+}
+
+.aim-calendar .aim-routine .fc-event-main {
+  color: var(--color-ink);
+}
+
+.aim-calendar .aim-session {
+  background: var(--color-accent-soft);
+  border-left: 3px solid var(--color-accent);
+}
+
+.aim-calendar .aim-session .fc-event-main {
+  color: var(--color-accent-ink);
+}
+
+.aim-calendar .aim-done {
+  background: var(--color-success-soft);
+  border-left-color: var(--color-success);
+}
+
+.aim-calendar .aim-done .fc-event-main {
+  color: var(--color-success-ink);
+}
+
+.aim-calendar .aim-partial {
+  background: var(--color-care);
+  border-left-color: var(--color-care-ink);
+}
+
+.aim-calendar .aim-partial .fc-event-main {
+  color: var(--color-care-ink);
+}
+
+.aim-calendar .aim-missed {
+  background: var(--color-routine);
+  border-left-color: var(--color-muted);
+}
+
+.aim-calendar .aim-missed .fc-event-main {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.aim-calendar .aim-pinned {
+  border-left-style: double;
+  border-left-width: 4px;
+}
+
+.aim-calendar .fc .aim-free {
+  background: var(--color-success-soft);
+  opacity: 0.55;
+}

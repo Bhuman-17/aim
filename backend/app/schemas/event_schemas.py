@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.models.event import EventKind
+from app.schemas.replan_schemas import PlanChangeOut
 
 
 class EventCreate(BaseModel):
@@ -24,7 +26,9 @@ class EventCreate(BaseModel):
     starts_at: AwareDatetime
     ends_at: AwareDatetime
     kind: EventKind = EventKind.FIXED
-    recurrence: str | None = Field(default=None, max_length=300, examples=["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"])
+    recurrence: str | None = Field(
+        default=None, max_length=300, examples=["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"]
+    )
     space_id: uuid.UUID | None = None  # None = the user's personal space
 
     @model_validator(mode="after")
@@ -42,6 +46,9 @@ class EventUpdate(BaseModel):
     ends_at: AwareDatetime | None = None
     kind: EventKind | None = None
     recurrence: str | None = None
+    # Repeating events: which occurrence was dragged, and whether to move only it or all of them.
+    occurrence_start: AwareDatetime | None = None
+    scope: Literal["this", "all"] = "all"
 
 
 class EventOut(BaseModel):
@@ -58,7 +65,7 @@ class EventOut(BaseModel):
 
 
 class ClashOut(BaseModel):
-    """A planned session the new event clashes with. Day 3's re-planner acts on these."""
+    """A planned session the new event clashes with (the plan change says what happens to it)."""
 
     session_id: str
     step_id: str
@@ -71,6 +78,7 @@ class ClashOut(BaseModel):
 class EventCreatedOut(BaseModel):
     event: EventOut
     clashes: list[ClashOut]
+    plan_change: PlanChangeOut | None = None  # how AIm re-plans around the clash (proposed or applied)
 
 
 class CalendarItemOut(BaseModel):
@@ -83,6 +91,8 @@ class CalendarItemOut(BaseModel):
     ends_at: datetime
     kind: str
     status: str | None = None
+    recurring: bool = False  # an occurrence of a repeating event: edit the series, not this one
+    is_pinned: bool = False  # a work session the user placed by hand: the re-planner leaves it
 
 
 class FreeSlotOut(BaseModel):

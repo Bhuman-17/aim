@@ -1,5 +1,5 @@
 """
-errors.py — Pilot's own error types and how each becomes an HTTP response.
+errors.py — AIm's own error types and how each becomes an HTTP response.
 
 Called by: services raise these; app/main.py registers `add_error_handlers`
 Calls:     FastAPI
@@ -46,6 +46,13 @@ class ValidationFailedError(PilotError):
     code = "validation_failed"
 
 
+class ConflictError(PilotError):
+    """The data changed since the user looked at it (e.g. a re-plan proposal went stale)."""
+
+    status_code = 409
+    code = "conflict"
+
+
 class UnauthorizedError(PilotError):
     status_code = 401
     code = "unauthorized"
@@ -54,7 +61,9 @@ class UnauthorizedError(PilotError):
 def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(PilotError)
     async def handle_pilot_error(_: Request, error: PilotError) -> JSONResponse:
-        return JSONResponse(status_code=error.status_code, content={"code": error.code, "message": error.message})
+        return JSONResponse(
+            status_code=error.status_code, content={"code": error.code, "message": error.message}
+        )
 
     @app.exception_handler(Exception)
     async def handle_unexpected(_: Request, error: Exception) -> JSONResponse:

@@ -34,7 +34,9 @@ class GoalOut(BaseModel):
 
     id: uuid.UUID
     space_id: uuid.UUID
-    goal_type: str
+    goal_type: str | None
+    domain: str | None
+    plan_shape: str
     title: str
     deadline: datetime
     priority: str

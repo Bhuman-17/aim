@@ -1,0 +1,154 @@
+# Deploying AIm
+
+How to run AIm for real users: the settings it needs, migrations, starting it, checking it and
+rolling back. This is written for the planned setup (API on Render from `backend/Dockerfile`,
+web app on Vercel, Postgres on Neon), but every step is plain Postgres + a container + static files.
+
+> Nothing here has been deployed yet. The production checks run in the unit tests
+> (`tests/unit/api/test_app_security.py`). The Docker image has not been built on the dev machine,
+> because Docker isn't installed there.
+
+---
+
+## 1. Settings
+
+There is **one** list of names: the root `.env.example`. A unit test
+(`tests/unit/core/test_production_config.py`) fails if a backend setting is missing from it, or if
+any secret in it has a value. In production, set the values in the host's dashboard, not in a file.
+
+### API (Render): required in production
+
+| Name | Value in production | Why |
+| --- | --- | --- |
+| `APP_ENV` | `production` | Turns on the production checks below, HSTS, and turns off `/docs` |
+| `LOG_LEVEL` | `INFO` (never `DEBUG`) | Debug logs can contain personal data |
+| `FRONTEND_URL` | `https://<your web app>` | The **only** CORS origin, and the link in invite emails |
+| `AUTH_MODE` | `auth0` | The local sign-in is refused in production |
+| `AUTH0_DOMAIN`, `API_AUDIENCE` | from Auth0 | Token checks |
+| `ALGORITHMS`, `AUTH0_ROLE_NAMESPACE`, `ADMIN_ROLES` | as in Auth0 | Token checks / roles |
+| `DB_URL` | `postgresql+psycopg://pilot_app:…@<prod host>/…` | **App role** (row-level security applies) |
+| `DB_MIGRATION_URL` | `postgresql+psycopg://<owner>:…@<prod host>/…` | Owner role, for migrations **only** |
+| `OPENAI_API_KEY` | key | All agents and embeddings |
+| `BOOTSTRAP_DEMO_DATA` | `false` | |
+
+### API: optional
+
+`TAVILY_API_KEY` / `EXA_API_KEY` (web sources for plans; without them plans cite fewer URLs),
+`LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_BASE_URL` (tracing), `SENTRY_DSN`
+(errors; no personal data is sent), `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` /
+`APPLICATION_EMAIL` (team invites; without them the app shows a copy-link instead),
+model names and rate limits (defaults are fine). `R2_*` and `REDIS_*` are not used yet.
+
+**The API refuses to start** in production while any of these is wrong. The error lists the setting
+names, never their values (`Settings.production_problems()`):
+local sign-in, missing Auth0 settings, `FRONTEND_URL` not `https://` or pointing at localhost or using
+`*`, `DB_URL` on localhost or using the same role as `DB_MIGRATION_URL`, no OpenAI key, `DEBUG` logs,
+demo data.
+
+### Web app (Vercel): build-time values
+
+`VITE_API_URL=https://<api host>/api/v1`, `VITE_AUTH_MODE=auth0`, `VITE_AUTH0_DOMAIN`,
+`VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_AUDIENCE`. These end up **inside the JavaScript bundle**, so
+never put a secret in a `VITE_*` value.
+**Set `VITE_AUTH_MODE=auth0` explicitly.** When it's missing, the build defaults to local sign-in,
+and the production API refuses that, so nobody could sign in.
+
+### What is already safe by default
+
+- **CORS:** only `FRONTEND_URL`, no credentials (sign-in uses a Bearer token), and only the
+  methods and headers the web app uses.
+- **Cookies:** the API sets none. The Auth0 SPA SDK keeps its tokens in the browser.
+- **Headers on every answer:** `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
+  `Cache-Control: no-store`, a CSP that allows nothing (it's a JSON API), and HSTS in production.
+- **Errors:** an unexpected error returns `{"code": "internal", "message": "Something went
+  wrong."}`. Tracebacks stay in the server log.
+- **Docs:** `/docs`, `/redoc` and `/openapi.json` exist only outside production.
+- **Database:** the app connects as `pilot_app`, which never owns tables, so row-level security
+  always applies. Connections are checked before use and replaced every 4 minutes, because Neon
+  closes idle ones.
+
+---
+
+## 2. Database and migrations
+
+Migrations are plain SQL in `backend/alembic/versions/` and run as the **owner** role
+(`DB_MIGRATION_URL`). The app never runs them by itself.
+
+```bash
+cd backend
+uv run alembic current            # which version the database is on
+uv run alembic history            # what exists
+uv run alembic upgrade head       # apply what is missing
+```
+
+**Before every migration in production:**
+1. Make a restore point. On Neon, create a branch from production ("backup-YYYY-MM-DD"), or use
+   point-in-time restore; on other hosts, use `pg_dump`.
+2. Read the new migration. Migrations from `0006` on should be **additive** (new tables, columns,
+   functions or policies; no drops or renames in the same release), so the previous app version
+   still works against the new schema. That is what makes an app-only rollback safe.
+3. Run it **before** starting the new app version (the new code may need it).
+
+First setup of an empty database: create the `pilot_app` role (`docs/SETUP.md`), then
+`uv run alembic upgrade head`. Migration `0001` grants `pilot_app` exactly what it needs.
+
+---
+
+## 3. Start the app
+
+**API (container):** `backend/Dockerfile` runs
+`uvicorn app.main:app --host 0.0.0.0 --port 8000` (no `--reload`).
+- On Render, set the health check path to `/api/v1/health/ready`.
+- If the host assigns a port through `$PORT`, change the command to use it. Render can also be set
+  to forward to port 8000.
+
+Without Docker:
+
+```bash
+cd backend
+uv sync --no-dev
+uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
+```
+
+**Web app:** `cd frontend && npm ci && npm run build`, then serve `frontend/dist/` as static files.
+Every unknown path must fall back to `index.html`, because routes like `/teams/<id>` and
+`/join/<token>` live in the browser. On Vercel, that means a rewrite of `/(.*)` to `/index.html`.
+
+### Check it
+
+| Check | Expect |
+| --- | --- |
+| `GET /api/v1/health` | `200 {"status":"ok"}`: the process answers (no database needed) |
+| `GET /api/v1/health/ready` | `200 {"status":"ok","database":"ok"}`, or `503` if the database can't be reached |
+| `GET /docs` | `404` in production |
+| Sign in on the web app | The consent screen first, then Chat |
+| Browser console | No CORS errors (if there are any, `FRONTEND_URL` doesn't exactly match the web app's origin) |
+
+---
+
+## 4. Roll back
+
+**App only (the usual case):** redeploy the previous image or commit. On Render, use
+"Rollback" on the last good deploy; on Vercel, "Promote" the previous deployment. Because
+migrations are additive, the previous version runs fine on the newer schema.
+
+**Database (only if a migration itself is wrong):**
+1. Stop or roll back the app first, so nothing writes while you change the schema.
+2. If the migration's undo loses no data you need, run `cd backend && uv run alembic downgrade <previous revision>`
+   (for example `downgrade 0004` to undo `0005`). Every migration has a downgrade, and
+   **each one drops what it created**. Undoing `0005`, for example, deletes all invitations.
+   Undoing `0006` only drops its four functions and puts the old `spaces` policy back (no data is
+   lost), but then the app version with "Delete team" / "Unshare" gets errors on those buttons.
+3. Otherwise, restore the restore point from step 2.1 (on Neon, reset production to the backup
+   branch), then redeploy the app version that matches it.
+4. Run `uv run alembic current` again and check `/api/v1/health/ready`.
+
+---
+
+## 5. Not done yet (before the first real deploy)
+
+- Build and run `backend/Dockerfile` once (Docker wasn't available on the dev machine). Also consider
+  running the container as a non-root user.
+- Add the Vercel rewrite and build settings to the repo, and set the Render health check path.
+- `scripts/qa.sh` runs the database tests whenever `DB_URL` is set. In CI, point
+  `TEST_DB_OWNER_URL` at a **throwaway** database, never at production.

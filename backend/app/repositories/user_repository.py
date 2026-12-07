@@ -12,6 +12,7 @@ every query to what the current user may see. Filters here are for meaning, not 
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,7 +35,9 @@ def get_personal_space(db: Session, user_id: uuid.UUID) -> Space | None:
 
 
 def get_role(db: Session, space_id: uuid.UUID, user_id: uuid.UUID) -> str | None:
-    return db.scalar(select(Membership.role).where(Membership.space_id == space_id, Membership.user_id == user_id))
+    return db.scalar(
+        select(Membership.role).where(Membership.space_id == space_id, Membership.user_id == user_id)
+    )
 
 
 def get_preferences(db: Session, user_id: uuid.UUID) -> Preference | None:
@@ -46,3 +49,9 @@ def update_preferences(db: Session, preference: Preference, changes: dict[str, o
         setattr(preference, field, value)
     db.flush()
     return preference
+
+
+def set_terms_accepted(db: Session, user: User, accepted_at: datetime) -> User:
+    user.terms_accepted_at = accepted_at
+    db.flush()
+    return user

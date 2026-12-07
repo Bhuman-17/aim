@@ -9,7 +9,7 @@
 | **Step size** | small / medium / large, chosen by the model; turned into minutes by a skill | `steps.size` |
 | **Work session** | A booked block of time to work on a step (called "session" in the UI) | `work_sessions` |
 | **Event** | Anything else on the calendar (meeting a friend, college, gym) | `events` |
-| **Fixed / flexible** | Fixed events never move; flexible items may be moved by Pilot | `events.kind` |
+| **Fixed / flexible** | Fixed events never move; flexible items may be moved by AIm | `events.kind` |
 | **Routine** | A recurring event, stored once with an RRULE | `events.recurrence` |
 | **Space** | Where goals and events live: one personal space per user, plus team spaces | `spaces` |
 | **Membership / role** | Who is in a space: owner, lead, member, viewer | `memberships` |

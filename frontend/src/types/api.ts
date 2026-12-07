@@ -4,11 +4,14 @@
 export type GoalType = "study" | "project" | "work" | "trip" | "personal";
 export type Priority = "low" | "medium" | "high";
 export type Importance = "flexible" | "normal" | "critical";
+export type PlanShape = "effort" | "countdown" | "routine" | "itinerary";
 
 export interface Goal {
   id: string;
   space_id: string;
-  goal_type: GoalType;
+  goal_type: GoalType | null;
+  domain: string | null;
+  plan_shape: PlanShape;
   title: string;
   deadline: string;
   priority: Priority;
@@ -46,6 +49,7 @@ export interface Me {
   display_name: string | null;
   email: string | null;
   timezone: string;
+  terms_accepted_at: string | null; // null = show the consent screen first
   spaces: Space[];
   preferences: Preferences;
 }
@@ -78,6 +82,69 @@ export interface Clash {
   minutes_done: number;
 }
 
+// ----- Re-planning (Day 3): backend/app/schemas/replan_schemas.py -----
+
+export interface TimeRange {
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface PlanChangeItem {
+  session_id: string;
+  title: string;
+  action: "move" | "shorten" | "keep" | "rebook";
+  before: TimeRange;
+  kept: TimeRange | null;
+  new: TimeRange[];
+  minutes_done: number;
+  unplaced_minutes: number;
+  /** It now comes after the next step starts (replanner rule 3c). */
+  order_relaxed?: boolean;
+}
+
+export interface PlanChange {
+  id: string;
+  status: "proposed" | "applied" | "rejected" | "undone";
+  reason: string;
+  items: PlanChangeItem[];
+  fits: boolean;
+  leftover_minutes: number;
+}
+
+/** Moving or deleting a repeating event: only the occurrence that starts at `occurrence_start`, or all. */
+export interface OccurrenceScope {
+  occurrence_start: string;
+  scope: "this" | "all";
+}
+
+export type EventUpdate = Partial<EventCreate> & Partial<OccurrenceScope>;
+
+export interface EventCreated {
+  event: CalendarEvent;
+  clashes: Clash[];
+  plan_change: PlanChange | null;
+}
+
+export interface WorkSession {
+  id: string;
+  step_id: string;
+  starts_at: string;
+  ends_at: string;
+  status: "planned" | "done" | "partial" | "missed";
+  actual_minutes: number | null;
+  is_pinned: boolean;
+}
+
+export interface SessionUpdated {
+  session: WorkSession;
+  plan_change: PlanChange | null;
+}
+
+export interface SessionMark {
+  status: "done" | "partial" | "missed";
+  actual_minutes?: number | null;
+}
+
 export interface CalendarItem {
   item_type: "event" | "work_session";
   id: string;
@@ -86,10 +153,239 @@ export interface CalendarItem {
   ends_at: string;
   kind: string;
   status: string | null;
+  recurring: boolean;
+  is_pinned: boolean;
 }
 
 export interface FreeSlot {
   starts_at: string;
   ends_at: string;
   minutes: number;
+}
+
+// ----- Chat (Day 2): backend/app/schemas/chat_schemas.py and services/chat_service.py -----
+
+export interface QuestionOption {
+  label: string;
+  value: string;
+}
+
+export interface Question {
+  id: string;
+  text: string;
+  kind: "choice" | "date";
+  options: QuestionOption[];
+  allow_free_text: boolean;
+}
+
+export interface SourceRef {
+  kind: "url" | "document";
+  url?: string;
+  title?: string;
+  document_id?: string; // kind "document": one of the user's uploaded notes
+  page?: number;
+}
+
+/** An uploaded PDF ("your notes"), searched by the chat with page citations. */
+export interface NoteDocument {
+  id: string;
+  title: string;
+  filename: string;
+  page_count: number;
+  size_bytes: number;
+  goal_id: string | null;
+  chunk_count: number;
+  created_at: string;
+}
+
+export interface PreviewStep {
+  position: number;
+  title: string;
+  description: string;
+  est_minutes: number;
+  optional: boolean;
+  source_ref: SourceRef | null;
+  latest_by: string | null;
+}
+
+export interface PreviewSession {
+  step_position: number;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface PlanPreview {
+  title: string;
+  domain: string;
+  plan_shape: PlanShape;
+  summary: string;
+  steps: PreviewStep[];
+  sessions: PreviewSession[];
+  fits: boolean;
+  needed_minutes: number;
+  available_minutes: number;
+  leftover_minutes: number;
+  options: ("more_time" | "later_date" | "drop_optional")[];
+  ends_on: string;
+  care_area: "health" | "money" | "legal" | null;
+  care_note: string | null;
+  disclaimer: string;
+  flags: string[];
+}
+
+/** GET /chat/{thread_id}: the conversation so far, for showing it again after a page refresh. */
+export interface ChatHistory {
+  thread_id: string;
+  lines: { role: "user" | "assistant"; text: string }[];
+  questions: Question[] | null;
+  round: number;
+  plan: PlanPreview | null;
+  goal_id: string | null;
+}
+
+export type ChatEvent =
+  | { event: "status"; data: { step: string } }
+  | { event: "message"; data: { text: string } }
+  | { event: "questions"; data: { questions: Question[]; round: number } }
+  | { event: "plan"; data: PlanPreview }
+  | { event: "done"; data: { thread_id: string; goal_id: string | null } }
+  | { event: "error"; data: { message: string } };
+
+export type ResumeBody = { answers: Record<string, string> } | { approve: true } | { feedback: string };
+
+// ---- Progress (Day 5) ----
+export type Pace = "not_started" | "on_track" | "ahead" | "behind" | "done";
+
+export interface BurnPoint {
+  day: string; // YYYY-MM-DD
+  ideal: number; // minutes left on the ideal line
+  actual: number | null; // minutes left; null after today
+}
+
+export interface WeekBar {
+  week_start: string;
+  planned: number;
+  actual: number;
+}
+
+export interface StepProgress {
+  position: number;
+  title: string;
+  est_minutes: number;
+  done_minutes: number;
+  percent: number;
+}
+
+export interface GoalProgress {
+  goal_id: string;
+  title: string;
+  domain: string | null;
+  plan_shape: PlanShape;
+  deadline: string;
+  total_minutes: number;
+  done_minutes: number;
+  left_minutes: number;
+  percent: number;
+  due_minutes: number;
+  pace: Pace;
+  sessions_done: number;
+  sessions_missed: number;
+  sessions_left: number;
+  next_session: string | null;
+  burndown: BurnPoint[];
+  weeks: WeekBar[];
+  steps: StepProgress[];
+}
+
+export interface Progress {
+  goals: GoalProgress[];
+  weeks: WeekBar[];
+}
+
+// ---- Teams-lite (Day 6) ----
+export type TeamRole = "owner" | "lead" | "member" | "viewer";
+
+export interface Team {
+  id: string;
+  name: string;
+  role: TeamRole;
+  member_count: number;
+}
+
+export interface TeamMember {
+  user_id: string;
+  name: string;
+  email: string | null;
+  role: TeamRole;
+  is_me: boolean;
+}
+
+export interface TeamInvite {
+  id: string;
+  email: string;
+  role: TeamRole;
+  expires_at: string;
+  sent?: boolean | null; // only right after inviting
+  link?: string | null; // only right after inviting
+}
+
+export interface TeamStep {
+  id: string;
+  position: number;
+  title: string;
+  est_minutes: number;
+  assignee_id: string | null;
+}
+
+export interface TeamGoal {
+  id: string;
+  title: string;
+  deadline: string;
+  status: string;
+  steps: TeamStep[];
+}
+
+export interface Workload {
+  user_id: string | null; // null = not assigned yet
+  name: string;
+  steps: number;
+  estimate_minutes: number;
+  booked_minutes: number;
+  done_minutes: number;
+}
+
+export interface TeamDetail {
+  id: string;
+  name: string;
+  my_role: TeamRole;
+  members: TeamMember[];
+  invitations: TeamInvite[];
+  goals: TeamGoal[];
+  workload: Workload[];
+}
+
+export interface CommonSlot {
+  starts_at: string;
+  ends_at: string;
+  minutes: number;
+}
+
+/** DELETE /teams/{id}: every shared goal went back to its creator; nothing personal was deleted. */
+export interface TeamDeleted {
+  team_id: string;
+  moved_sessions: number;
+}
+
+/** DELETE /teams/{id}/goals/{goal}: the goal, its steps and its sessions stay, now in the creator's space. */
+export interface GoalUnshared {
+  goal_id: string;
+  moved_sessions: number;
+}
+
+export interface StepAssigned {
+  step_id: string;
+  assignee_id: string | null;
+  moved_sessions: number;
+  clashing_sessions: number;
 }

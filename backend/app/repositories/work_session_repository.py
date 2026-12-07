@@ -1,39 +1,109 @@
 """
 work_session_repository.py — All SQL about planned work sessions.
 
-Called by: services/calendar_service.py (Day 1), services/plan_service.py (Day 2)
+Called by: services/calendar_service.py (Day 1), services/plan_service.py (Day 2),
+           services/replan_service.py (Day 3)
 Calls:     SQLAlchemy, models/work_session.py, models/step.py
 Tested in: tests/integration/test_repositories.py
 """
 
 from __future__ import annotations
 
+import uuid
+from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.models.goal import Goal
 from app.models.step import Step
 from app.models.work_session import WorkSession, WorkSessionStatus
 
 
 def list_sessions_with_titles(
-    db: Session, range_start: datetime, range_end: datetime
+    db: Session, user_id: uuid.UUID, range_start: datetime, range_end: datetime
 ) -> list[tuple[WorkSession, str]]:
-    """Sessions overlapping the range, each with its step's title (for the calendar)."""
+    """This user's sessions overlapping the range, each with its step's title (for the calendar).
+
+    Filtered by user, not only by row-level security: in a team goal, RLS lets every member see
+    every session, but a teammate's session is not MY time.
+    """
     query = (
         select(WorkSession, Step.title)
         .join(Step, Step.id == WorkSession.step_id)
-        .where(WorkSession.starts_at < range_end, WorkSession.ends_at > range_start)
+        .where(
+            WorkSession.user_id == user_id,
+            WorkSession.starts_at < range_end,
+            WorkSession.ends_at > range_start,
+        )
         .order_by(WorkSession.starts_at)
     )
     return [(session, title) for session, title in db.execute(query).all()]
 
 
-def list_planned_sessions(db: Session, range_start: datetime, range_end: datetime) -> list[WorkSession]:
+def list_planned_sessions(
+    db: Session, user_id: uuid.UUID, range_start: datetime, range_end: datetime
+) -> list[WorkSession]:
+    """This user's planned sessions overlapping the range (their busy time)."""
     query = select(WorkSession).where(
+        WorkSession.user_id == user_id,
         WorkSession.status == WorkSessionStatus.PLANNED,
         WorkSession.starts_at < range_end,
         WorkSession.ends_at > range_start,
     )
     return list(db.scalars(query))
+
+
+@dataclass(frozen=True)
+class SessionInPlan:
+    """A planned session with its place in the plan (what the re-planner needs to keep order)."""
+
+    session: WorkSession
+    step_title: str
+    position: int
+    goal_id: uuid.UUID
+    deadline: datetime
+
+
+def list_open_sessions_in_plans(db: Session, user_id: uuid.UUID, after: datetime) -> list[SessionInPlan]:
+    """This user's planned sessions that end after `after`, with step position and goal deadline."""
+    query = (
+        select(WorkSession, Step.title, Step.position, Goal.id, Goal.deadline)
+        .join(Step, Step.id == WorkSession.step_id)
+        .join(Goal, Goal.id == Step.goal_id)
+        .where(
+            WorkSession.user_id == user_id,
+            WorkSession.status == WorkSessionStatus.PLANNED,
+            WorkSession.ends_at > after,
+        )
+        .order_by(WorkSession.starts_at)
+    )
+    return [SessionInPlan(*row) for row in db.execute(query).all()]
+
+
+def get_session_in_plan(db: Session, session_id: uuid.UUID) -> SessionInPlan | None:
+    query = (
+        select(WorkSession, Step.title, Step.position, Goal.id, Goal.deadline)
+        .join(Step, Step.id == WorkSession.step_id)
+        .join(Goal, Goal.id == Step.goal_id)
+        .where(WorkSession.id == session_id)
+    )
+    row = db.execute(query).first()
+    return SessionInPlan(*row) if row else None
+
+
+def get_sessions(db: Session, session_ids: list[uuid.UUID]) -> list[WorkSession]:
+    return list(db.scalars(select(WorkSession).where(WorkSession.id.in_(session_ids))))
+
+
+def add_sessions(db: Session, sessions: list[WorkSession]) -> list[WorkSession]:
+    db.add_all(sessions)
+    db.flush()
+    return sessions
+
+
+def delete_sessions(db: Session, session_ids: list[uuid.UUID]) -> None:
+    if session_ids:
+        db.execute(delete(WorkSession).where(WorkSession.id.in_(session_ids)))
+        db.flush()

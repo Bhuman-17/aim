@@ -1,5 +1,5 @@
 """
-0001_create_core_tables.py — Creates Pilot's Day 1 tables, the app role and row-level security.
+0001_create_core_tables.py — Creates AIm's Day 1 tables, the app role and row-level security.
 
 Run with:  cd backend && uv run alembic upgrade head   (uses DB_MIGRATION_URL, the owner role)
 Undo with: uv run alembic downgrade base

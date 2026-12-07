@@ -1,11 +1,26 @@
-// pilotApi.ts — One function per backend endpoint (Day 1). Split into <subject>Api.ts files as it grows.
+// pilotApi.ts — One function per backend endpoint. Split into <subject>Api.ts files as it grows.
 // Called by: src/hooks/*.  Calls: apiClient.ts.
 
-import type { CalendarEvent, CalendarItem, Clash, EventCreate, FreeSlot, Goal, GoalCreate, Me, Preferences } from "../types/api";
+import type {
+  CalendarItem,
+  EventCreate,
+  EventCreated,
+  EventUpdate,
+  FreeSlot,
+  Goal,
+  GoalCreate,
+  Me,
+  OccurrenceScope,
+  PlanChange,
+  Preferences,
+  SessionMark,
+  SessionUpdated,
+} from "../types/api";
 import { apiRequest } from "./apiClient";
 
 export const meApi = {
   get: () => apiRequest<Me>("/me"),
+  acceptTerms: () => apiRequest<Me>("/me/accept-terms", { method: "POST" }),
   updatePreferences: (changes: Partial<Preferences>) =>
     apiRequest<Preferences>("/me/preferences", { method: "PUT", body: JSON.stringify(changes) }),
 };
@@ -17,9 +32,17 @@ export const goalsApi = {
 };
 
 export const eventsApi = {
-  create: (event: EventCreate) =>
-    apiRequest<{ event: CalendarEvent; clashes: Clash[] }>("/events", { method: "POST", body: JSON.stringify(event) }),
-  remove: (eventId: string) => apiRequest<void>(`/events/${eventId}`, { method: "DELETE" }),
+  create: (event: EventCreate) => apiRequest<EventCreated>("/events", { method: "POST", body: JSON.stringify(event) }),
+  update: (eventId: string, changes: EventUpdate) =>
+    apiRequest<EventCreated>(`/events/${eventId}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  /** For a repeating event, pass `which` to delete only one occurrence (scope "this"). */
+  remove: (eventId: string, which?: OccurrenceScope) =>
+    apiRequest<void>(
+      `/events/${eventId}${
+        which ? `?occurrence_start=${encodeURIComponent(which.occurrence_start)}&scope=${which.scope}` : ""
+      }`,
+      { method: "DELETE" },
+    ),
 };
 
 const range = (start: Date, end: Date) =>
@@ -28,4 +51,18 @@ const range = (start: Date, end: Date) =>
 export const calendarApi = {
   items: (start: Date, end: Date) => apiRequest<CalendarItem[]>(`/calendar?${range(start, end)}`),
   freeSlots: (start: Date, end: Date) => apiRequest<FreeSlot[]>(`/calendar/free-slots?${range(start, end)}`),
+};
+
+export const sessionsApi = {
+  move: (sessionId: string, starts_at: string, ends_at: string) =>
+    apiRequest<SessionUpdated>(`/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify({ starts_at, ends_at }) }),
+  mark: (sessionId: string, mark: SessionMark) =>
+    apiRequest<SessionUpdated>(`/sessions/${sessionId}/mark`, { method: "POST", body: JSON.stringify(mark) }),
+};
+
+export type PlanChangeAction = "approve" | "reject" | "undo";
+
+export const planChangesApi = {
+  act: (changeId: string, action: PlanChangeAction) =>
+    apiRequest<PlanChange>(`/plan-changes/${changeId}/${action}`, { method: "POST" }),
 };

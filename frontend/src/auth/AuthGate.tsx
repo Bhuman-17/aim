@@ -13,11 +13,11 @@ function Auth0Session({ children }: { children: ReactNode }) {
   const { isLoading, isAuthenticated, loginWithRedirect, getAccessTokenSilently, error } = useAuth0();
 
   useEffect(() => {
-    setTokenGetter(() => getAccessTokenSilently());
+    setTokenGetter(async () => (await getAccessTokenSilently()) ?? null);
   }, [getAccessTokenSilently]);
 
-  if (isLoading) return <p className="p-8 text-slate-500">Signing you in…</p>;
-  if (error) return <p className="p-8 text-red-600">Sign-in failed: {error.message}</p>;
+  if (isLoading) return <p className="p-8 text-muted">Signing you in…</p>;
+  if (error) return <p className="m-8 rounded-xl bg-care px-3 py-2 text-care-ink">Sign-in failed: {error.message}</p>;
   if (!isAuthenticated) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-8">
@@ -25,13 +25,13 @@ function Auth0Session({ children }: { children: ReactNode }) {
           <AimMark size={48} />
           <AimWordmark className="text-3xl" />
         </div>
-        <h1 className="text-4xl font-bold tracking-tight">
-          What's your <span className="text-indigo-700">AI</span>m?
+        <h1 className="text-center text-4xl font-bold tracking-tight">
+          What's your <span className="text-accent">AI</span>m?
         </h1>
-        <p className="max-w-sm text-center text-slate-600">
+        <p className="max-w-sm text-center text-muted">
           Tell it any goal. AIm asks a few questions, builds a plan with sources and fits it around your real life.
         </p>
-        <button className="rounded-lg bg-slate-900 px-5 py-2 text-white" onClick={() => loginWithRedirect()}>
+        <button className="min-h-11 rounded-xl bg-accent px-6 font-medium text-white" onClick={() => loginWithRedirect()}>
           Sign in
         </button>
       </div>

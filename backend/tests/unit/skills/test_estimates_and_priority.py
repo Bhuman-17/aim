@@ -1,4 +1,4 @@
-"""Tests for skills/effort_estimator.py, skills/priority_score.py, skills/time_block.py and skills/registry.py."""
+"""Tests for the effort_estimator, priority_score, time_block and registry skills."""
 
 from datetime import date, datetime
 

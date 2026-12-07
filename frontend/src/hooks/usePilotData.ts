@@ -2,10 +2,18 @@
 // Called by: pages.  Calls: api/pilotApi.ts.
 // After a change (new goal, new event) we "invalidate" the related queries so screens refresh.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { calendarApi, eventsApi, goalsApi, meApi } from "../api/pilotApi";
-import type { EventCreate, GoalCreate, Preferences } from "../types/api";
+import { calendarApi, eventsApi, goalsApi, meApi, planChangesApi, sessionsApi, type PlanChangeAction } from "../api/pilotApi";
+import type { EventCreate, EventUpdate, GoalCreate, OccurrenceScope, Preferences, SessionMark } from "../types/api";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: meApi.get });
+
+export function useAcceptTerms() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: meApi.acceptTerms,
+    onSuccess: (me) => client.setQueryData(["me"], me),
+  });
+}
 
 export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: goalsApi.list });
 
@@ -32,13 +40,33 @@ export function useCalendarRange(start: Date, end: Date) {
   return { items, freeSlots };
 }
 
-export function useCreateEvent() {
+/** Anything that changes the calendar refreshes both the items and the free time. */
+function useCalendarMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (event: EventCreate) => eventsApi.create(event),
-    onSuccess: () => {
+    mutationFn: fn,
+    onSettled: () => {
       client.invalidateQueries({ queryKey: ["calendar"] });
       client.invalidateQueries({ queryKey: ["free-slots"] });
     },
   });
 }
+
+export const useCreateEvent = () => useCalendarMutation((event: EventCreate) => eventsApi.create(event));
+
+export const useUpdateEvent = () =>
+  useCalendarMutation(({ id, changes }: { id: string; changes: EventUpdate }) => eventsApi.update(id, changes));
+
+export const useDeleteEvent = () =>
+  useCalendarMutation(({ id, which }: { id: string; which?: OccurrenceScope }) => eventsApi.remove(id, which));
+
+export const useMoveSession = () =>
+  useCalendarMutation(({ id, starts_at, ends_at }: { id: string; starts_at: string; ends_at: string }) =>
+    sessionsApi.move(id, starts_at, ends_at),
+  );
+
+export const useMarkSession = () =>
+  useCalendarMutation(({ id, mark }: { id: string; mark: SessionMark }) => sessionsApi.mark(id, mark));
+
+export const usePlanChangeAction = () =>
+  useCalendarMutation(({ id, action }: { id: string; action: PlanChangeAction }) => planChangesApi.act(id, action));

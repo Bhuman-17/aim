@@ -31,9 +31,18 @@ class GoalType(StrEnum):
     PERSONAL = "personal"
 
 
+class PlanShape(StrEnum):
+    """How AIm schedules a goal (see CLAUDE.md, "Plan ANY goal")."""
+
+    EFFORT = "effort"  # X hours of work before a deadline (exam, project)
+    COUNTDOWN = "countdown"  # tasks with latest-by dates before a fixed date (wedding, move)
+    ROUTINE = "routine"  # repeating sessions over weeks, gradually harder (fitness, language)
+    ITINERARY = "itinerary"  # day-by-day timetable for fixed dates (trip) - Day 6
+
+
 class GoalStatus(StrEnum):
-    DRAFT = "draft"        # still asking questions / plan not approved
-    PLANNED = "planned"    # plan approved, sessions booked
+    DRAFT = "draft"  # still asking questions / plan not approved
+    PLANNED = "planned"  # plan approved, sessions booked
     DONE = "done"
     ARCHIVED = "archived"
 
@@ -41,9 +50,13 @@ class GoalStatus(StrEnum):
 class Goal(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "goals"
 
-    space_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="CASCADE"))
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="CASCADE")
+    )
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
-    goal_type: Mapped[str] = mapped_column(String(16))
+    goal_type: Mapped[str | None] = mapped_column(String(16))  # optional broad tag
+    domain: Mapped[str | None] = mapped_column(String(80))  # free text: "wedding", "fitness"...
+    plan_shape: Mapped[str] = mapped_column(String(16), default=PlanShape.EFFORT)
     title: Mapped[str] = mapped_column(String(300))
     deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     priority: Mapped[str] = mapped_column(String(16), default="medium")

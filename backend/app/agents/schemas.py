@@ -1,0 +1,154 @@
+"""
+schemas.py — What each agent must answer with (Pydantic models used as structured output).
+
+Called by: the agents in this folder, tests/fakes/fake_llm.py
+Calls:     pydantic
+Tested in: tests/unit/agents/test_graph.py
+
+The model fills these; the code reads them. None of them carries a number the app relies on:
+sizes and lead times are LABELS that skills turn into minutes and dates, and a source is chosen
+by its index in the search results we gave the model, so the model can't invent a URL.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.skills.backward_scheduler import LeadTime
+from app.skills.effort_estimator import StepSize
+from app.skills.plan_inputs import Shape
+
+
+class Verdict(StrEnum):
+    ALLOW = "allow"
+    ALLOW_WITH_CARE = "allow_with_care"
+    CLARIFY = "clarify"
+    REFUSE = "refuse"
+    SUPPORT = "support"
+
+
+class CareArea(StrEnum):
+    HEALTH = "health"
+    MONEY = "money"
+    LEGAL = "legal"
+
+
+class SafetyVerdict(BaseModel):
+    verdict: Verdict
+    care_area: CareArea | None = Field(default=None, description="Only for allow_with_care")
+    clarify_question: str | None = Field(
+        default=None, description="Only for clarify: ONE short, kind question"
+    )
+    alternative: str | None = Field(
+        default=None, description="Only for refuse: one sentence offering a legitimate alternative, if any"
+    )
+
+
+class Intent(StrEnum):
+    NEW_GOAL = "new_goal"
+    EDIT_PLAN = "edit_plan"
+    QUICK_EVENT = "quick_event"
+    CHECK_IN = "check_in"
+    PROGRESS_QUESTION = "progress_question"
+    NOTES_QUESTION = "notes_question"
+    CHAT = "chat"
+
+
+class RouterDecision(BaseModel):
+    intent: Intent
+
+
+class ClarifierQuestion(BaseModel):
+    id: str = Field(description="short snake_case id, e.g. 'subjects'")
+    text: str = Field(description="one short question")
+    options: list[str] = Field(min_length=2, max_length=4, description="2-4 short tap options")
+
+
+class ClarifierOutput(BaseModel):
+    goal_title: str = Field(description="short title for the goal, e.g. 'Crack GATE 2027'")
+    domain: str = Field(description="free text area, e.g. 'exam prep', 'wedding', 'fitness'")
+    plan_shape: Shape
+    ready: bool = Field(description="true when you know enough to plan without more questions")
+    questions: list[ClarifierQuestion] = Field(default_factory=list, max_length=5)
+
+
+class CurriculumStep(BaseModel):
+    title: str
+    description: str = Field(description="1-2 sentences: what to do and why")
+    size: StepSize
+    lead_time: LeadTime = Field(
+        default=LeadTime.MIDDLE, description="countdown plans: how early before the date this must be done"
+    )
+    prereq_positions: list[int] = Field(
+        default_factory=list, description="1-based positions of earlier steps"
+    )
+    source_index: int | None = Field(
+        default=None, description="index of the search result this step is based on, or null if none fits"
+    )
+    optional: bool = Field(default=False, description="true if the plan still works without this step")
+
+
+class CurriculumOutput(BaseModel):
+    title: str
+    domain: str
+    plan_shape: Shape
+    steps: list[CurriculumStep] = Field(min_length=1, max_length=12)
+    summary: str = Field(description="2-3 friendly sentences explaining the plan")
+
+
+class CriticOutput(BaseModel):
+    approved: bool
+    unsafe: bool = Field(description="true if any step breaks the safety rules")
+    issues: list[str] = Field(default_factory=list)
+    revision_instructions: str = ""
+
+
+class Reply(BaseModel):
+    text: str
+
+
+class NotesAnswer(BaseModel):
+    """An answer from the user's notes. Citations are passage NUMBERS like [2]; the code turns them
+    into page numbers, so the model never writes a page number itself."""
+
+    text: str = Field(
+        description="the answer, citing passages as [1], [2] ... right after the facts they support"
+    )
+    found: bool = Field(description="false if the passages don't answer the question")
+
+
+InsightQuery = Literal[
+    "time_done",
+    "time_by_goal",
+    "time_by_weekday",
+    "missed_sessions",
+    "steps_status",
+    "upcoming_sessions",
+    "none",
+]
+InsightPeriod = Literal[
+    "today",
+    "yesterday",
+    "this_week",
+    "last_week",
+    "last_7_days",
+    "this_month",
+    "last_month",
+    "last_30_days",
+    "next_7_days",
+    "all_time",
+]
+
+
+class InsightChoice(BaseModel):
+    """Which allow-listed question answers the user, and for which period. Labels only: no SQL, no dates."""
+
+    query: InsightQuery = Field(description="the query that answers the question, or none")
+    period: InsightPeriod = Field(description="the period the user means; this_week if they don't say")
+
+
+class InsightAnswer(BaseModel):
+    text: str = Field(description="1-3 friendly sentences using ONLY the numbers in the facts")

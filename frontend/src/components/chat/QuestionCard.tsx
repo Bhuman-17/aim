@@ -1,0 +1,98 @@
+// QuestionCard.tsx — The Clarifier's questions as tap chips (plus a date picker or "Other" text).
+// Called by: pages/ChatPage.tsx.  Tested in: pages/ChatPage.test.tsx.
+// Dates and numbers come from the user's own taps here, never from the model (CLAUDE.md rule 1).
+import { useState } from "react";
+import type { Question } from "../../types/api";
+
+interface Props {
+  questions: Question[];
+  disabled?: boolean;
+  onSubmit: (answers: Record<string, string>) => void;
+}
+
+const chip = (selected: boolean) =>
+  `min-h-11 rounded-full border px-4 text-sm transition ${
+    selected ? "border-accent bg-accent text-white" : "border-border bg-surface text-ink hover:border-accent"
+  }`;
+
+export function QuestionCard({ questions, disabled, onSubmit }: Props) {
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [otherOpen, setOtherOpen] = useState<Record<string, boolean>>({});
+  const set = (id: string, value: string) => setAnswers((a) => ({ ...a, [id]: value }));
+  const missing = questions.filter((q) => !answers[q.id]?.trim()).length;
+
+  return (
+    <form
+      className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (missing === 0) onSubmit(answers);
+      }}
+    >
+      <p className="text-sm text-muted">A few quick questions so the plan fits you.</p>
+      {questions.map((q) => {
+        const isOption = q.options.some((o) => o.value === answers[q.id]);
+        return (
+          <fieldset key={q.id} className="flex flex-col gap-2">
+            <legend className="mb-2 font-medium">{q.text}</legend>
+            <div className="flex flex-wrap gap-2">
+              {q.options.map((o) => (
+                <button
+                  type="button"
+                  key={o.value}
+                  aria-pressed={answers[q.id] === o.value}
+                  className={chip(answers[q.id] === o.value)}
+                  onClick={() => {
+                    set(q.id, o.value);
+                    setOtherOpen((s) => ({ ...s, [q.id]: false }));
+                  }}
+                >
+                  {o.label}
+                </button>
+              ))}
+              {q.allow_free_text && (
+                <button
+                  type="button"
+                  aria-pressed={!!otherOpen[q.id]}
+                  className={chip(!!otherOpen[q.id])}
+                  onClick={() => {
+                    setOtherOpen((s) => ({ ...s, [q.id]: true }));
+                    if (isOption) set(q.id, "");
+                  }}
+                >
+                  {q.kind === "date" ? "Pick a date" : "Other"}
+                </button>
+              )}
+            </div>
+            {otherOpen[q.id] &&
+              (q.kind === "date" ? (
+                <input
+                  type="date"
+                  aria-label={q.text}
+                  className="min-h-11 rounded-xl border border-border px-3"
+                  value={answers[q.id] ?? ""}
+                  onChange={(e) => set(q.id, e.target.value)}
+                />
+              ) : (
+                <input
+                  aria-label={q.text}
+                  maxLength={300}
+                  placeholder="Type your answer"
+                  className="min-h-11 rounded-xl border border-border px-3"
+                  value={answers[q.id] ?? ""}
+                  onChange={(e) => set(q.id, e.target.value)}
+                />
+              ))}
+          </fieldset>
+        );
+      })}
+      <button
+        type="submit"
+        disabled={disabled || missing > 0}
+        className="min-h-11 rounded-xl bg-accent px-5 font-medium text-white disabled:opacity-50"
+      >
+        {missing > 0 ? `Answer ${missing} more` : "Build my plan"}
+      </button>
+    </form>
+  );
+}

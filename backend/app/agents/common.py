@@ -1,0 +1,111 @@
+"""
+common.py — Shared helpers for the agents: their dependencies, prompts and the conversation text.
+
+Called by: every *_agent.py in this folder and agents/graph.py
+Calls:     agents/llm.py (types only), integrations/web_search.py (types only)
+Tested in: tests/unit/agents/test_graph.py
+
+AgentDeps travels in the LangGraph run config (config["configurable"]["deps"]), not in the saved
+state, so the model client, the search clients and today's date are never written to the database.
+`notes` searches the user's uploaded PDFs (services/document_service.py NotesSearcher); it opens
+its own short database transaction per search.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from functools import cache
+from pathlib import Path
+from typing import Any, Protocol
+
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
+
+from app.agents.llm import LlmGateway
+from app.integrations.web_search import WebSearch
+
+PROMPTS_DIR = Path(__file__).parent / "prompts"
+MAX_CLARIFY_ROUNDS = 2
+MAX_QUESTIONS_PER_ROUND = 5
+CONVERSATION_WINDOW = 20  # the agents see the last 20 messages
+
+
+class NotePassage(Protocol):
+    """One passage of the user's notes (read-only; rag/retriever.py Passage)."""
+
+    @property
+    def document_id(self) -> str: ...
+    @property
+    def document_title(self) -> str: ...
+    @property
+    def page(self) -> int: ...
+    @property
+    def text(self) -> str: ...
+
+
+class NotesSearch(Protocol):
+    def search(self, question: str, document_ids: list[str] | None = None) -> Sequence[NotePassage]: ...
+
+
+class InsightFacts(Protocol):
+    @property
+    def period_label(self) -> str: ...
+    @property
+    def lines(self) -> list[str]: ...  # facts written by code, e.g. "Biology: 3 h 20 min done"
+
+
+class InsightsLookup(Protocol):
+    """Runs ONE allow-listed progress query for the asking user (services/insights_service.py)."""
+
+    def describe(self) -> list[tuple[str, str]]: ...
+    def run(self, query: str, period: str) -> InsightFacts: ...
+
+
+@dataclass(frozen=True)
+class AgentDeps:
+    llm: LlmGateway
+    search: WebSearch
+    today: date  # in the user's time zone
+    preferences_note: str = "no preferences saved yet"
+    notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
+    insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
+
+
+def deps_from(config: RunnableConfig) -> AgentDeps:
+    deps = (config.get("configurable") or {}).get("deps")
+    if not isinstance(deps, AgentDeps):
+        raise RuntimeError("AgentDeps missing from the run config")
+    return deps
+
+
+@cache
+def load_prompt(name: str) -> str:
+    return (PROMPTS_DIR / f"{name}_prompt.md").read_text(encoding="utf-8")
+
+
+def conversation(state: Mapping[str, Any]) -> list[BaseMessage]:
+    """The recent user and assistant messages (what the agents read)."""
+    messages: list[BaseMessage] = [
+        m for m in state.get("messages", []) if isinstance(m, HumanMessage | AIMessage)
+    ]
+    return messages[-CONVERSATION_WINDOW:]
+
+
+def user_text(state: Mapping[str, Any], last: int = 6) -> str:
+    """The user's recent words only (for the moderation check)."""
+    texts = [str(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)]
+    return "\n".join(texts[-last:])
+
+
+def answers_text(questions: list[dict[str, Any]], answers: dict[str, str]) -> str:
+    """'Question - answer' lines, using the option label the user tapped when there is one."""
+    lines = []
+    for question in questions:
+        value = answers.get(question["id"])
+        if value is None:
+            continue
+        labels = {o["value"]: o["label"] for o in question.get("options", [])}
+        lines.append(f"{question['text']} - {labels.get(value, value)}")
+    return "\n".join(lines)

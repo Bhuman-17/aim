@@ -1,0 +1,268 @@
+"""
+plan_service.py — Turns a draft plan into a timetable preview, and books it once approved.
+
+Called by: services/chat_service.py (preview when the graph pauses for approval; booking on approve)
+Calls:     services/calendar_service.py (free time), skills/plan_inputs.py, skills/scheduler.py,
+           skills/backward_scheduler.py, skills/routine_planner.py, skills/priority_score.py,
+           repositories/goal_repository.py, repositories/step_repository.py
+Tested in: tests/unit/services/test_plan_service.py (compute_schedule, no database)
+
+Every number on the preview card (minutes, dates, fits / doesn't fit) comes from the skills,
+using the user's own answers and their real free time:
+  effort    -> scheduler.schedule_steps            (all work before the deadline day)
+  countdown -> backward_scheduler.plan_countdown   (each task before its latest-by date)
+  routine   -> routine_planner.progression + place_routine
+Approval recomputes the schedule against the calendar as it is NOW (it may have changed since the
+preview), then writes the goal, its answers, steps and work sessions in the user's transaction.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from app.core.disclaimers import CARE_NOTES, PLAN_PREVIEW_LINE
+from app.core.user_context import UserContext
+from app.models.goal import Goal, GoalAnswer, GoalStatus
+from app.models.step import Step
+from app.models.work_session import WorkSession
+from app.repositories import goal_repository, step_repository, user_repository
+from app.schemas.chat_schemas import PlanPreviewOut, PreviewSession, PreviewStep
+from app.services import calendar_service
+from app.skills.backward_scheduler import CountdownTask, LeadTime, plan_countdown
+from app.skills.plan_inputs import PlanInputs, Shape, parse_plan_inputs, scheduling_shape
+from app.skills.priority_score import Importance, Priority, calculate_priority_score
+from app.skills.routine_planner import place_routine, progression
+from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps
+from app.skills.time_block import TimeBlock
+
+MIN_SLOT_MINUTES = 15
+
+
+@dataclass
+class ScheduleOutcome:
+    sessions: list[tuple[int, TimeBlock]] = field(default_factory=list)  # (step position, block)
+    needed_minutes: int = 0
+    available_minutes: int = 0
+    leftover_minutes: int = 0
+    latest_by: dict[int, datetime] = field(default_factory=dict)
+    ends_on: datetime | None = None
+
+    @property
+    def fits(self) -> bool:
+        return self.leftover_minutes == 0
+
+
+def plan_window(inputs: PlanInputs, now: datetime, tz: ZoneInfo) -> datetime:
+    """When the plan must be finished: the START of the deadline / fixed day, or the routine's end."""
+    if inputs.shape == Shape.ROUTINE:
+        assert inputs.weeks is not None
+        return now + timedelta(days=7 * inputs.weeks)
+    day = inputs.deadline if inputs.shape == Shape.EFFORT else inputs.fixed_date
+    assert day is not None
+    return datetime.combine(day, time(0, 0), tz)
+
+
+def compute_schedule(
+    draft: dict[str, Any],
+    inputs: PlanInputs,
+    free_slots: list[TimeBlock],
+    focus: FocusLevel,
+    max_sessions_per_day: int,
+    now: datetime,
+    tz: ZoneInfo,
+) -> ScheduleOutcome:
+    """Pure: the timetable for a draft plan in the given free time (no database, no model)."""
+    steps = draft["steps"]
+    ends_on = plan_window(inputs, now, tz)
+    rules = rules_for_focus(focus, max_sessions_per_day)
+    available = sum(slot.minutes for slot in free_slots)
+
+    if inputs.shape == Shape.ROUTINE:
+        assert inputs.weeks is not None and inputs.sessions_per_week is not None
+        routine = place_routine(
+            progression(inputs.level, inputs.weeks, inputs.sessions_per_week), free_slots, now
+        )
+        phases = len(steps)
+        placed = [
+            (steps[min(phases - 1, (p.session.week - 1) * phases // inputs.weeks)]["position"], p.block)
+            for p in routine.placed
+        ]
+        return ScheduleOutcome(
+            sessions=placed,
+            needed_minutes=routine.needed_minutes,
+            available_minutes=available,
+            leftover_minutes=routine.leftover_minutes,
+            ends_on=ends_on,
+        )
+
+    if inputs.shape == Shape.COUNTDOWN:
+        tasks = [
+            CountdownTask(str(s["position"]), s["title"], s["est_minutes"], LeadTime(s["lead_time"]))
+            for s in steps
+        ]
+        result = plan_countdown(tasks, free_slots, rules, now, ends_on)
+        schedule = result.schedule
+        latest = {int(k): v for k, v in result.latest_by.items()}
+    else:
+        schedule = schedule_steps(
+            [StepToSchedule(str(s["position"]), s["title"], s["est_minutes"]) for s in steps],
+            free_slots,
+            rules,
+            ends_on,
+        )
+        latest = {}
+    return ScheduleOutcome(
+        sessions=[(int(s.step_id), s.block) for s in schedule.sessions],
+        needed_minutes=schedule.needed_minutes,
+        available_minutes=schedule.available_minutes,
+        leftover_minutes=schedule.leftover_minutes,
+        latest_by=latest,
+        ends_on=ends_on,
+    )
+
+
+def options_when_short(draft: dict[str, Any], outcome: ScheduleOutcome) -> list[str]:
+    if outcome.fits:
+        return []
+    options = ["more_time", "later_date"]
+    if any(s.get("optional") for s in draft["steps"]):
+        options.append("drop_optional")
+    return options
+
+
+def _inputs(ctx: UserContext, draft: dict[str, Any], answers: dict[str, str]) -> PlanInputs:
+    return parse_plan_inputs(scheduling_shape(Shape(draft["plan_shape"])), answers, ctx.now().date())
+
+
+def _outcome(ctx: UserContext, draft: dict[str, Any], inputs: PlanInputs) -> ScheduleOutcome:
+    now = ctx.now()
+    end = plan_window(inputs, now, ctx.tz)
+    slots = calendar_service.free_blocks(ctx, now, end, MIN_SLOT_MINUTES)
+    preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
+    focus = FocusLevel(preferences.focus_level) if preferences else FocusLevel.MEDIUM
+    per_day = preferences.max_sessions_per_day if preferences else 2
+    return compute_schedule(draft, inputs, slots, focus, per_day, now, ctx.tz)
+
+
+def build_preview(
+    ctx: UserContext,
+    draft: dict[str, Any],
+    answers: dict[str, str],
+    care_area: str | None,
+    flags: list[str],
+) -> PlanPreviewOut:
+    inputs = _inputs(ctx, draft, answers)
+    outcome = _outcome(ctx, draft, inputs)
+    titles = {s["position"]: s["title"] for s in draft["steps"]}
+    assert outcome.ends_on is not None
+    return PlanPreviewOut(
+        title=draft["title"],
+        domain=draft["domain"],
+        plan_shape=draft["plan_shape"],
+        summary=draft["summary"],
+        steps=[
+            PreviewStep(
+                position=s["position"],
+                title=s["title"],
+                description=s["description"],
+                est_minutes=s["est_minutes"],
+                optional=s["optional"],
+                source_ref=s["source_ref"],
+                latest_by=outcome.latest_by.get(s["position"]),
+            )
+            for s in draft["steps"]
+        ],
+        sessions=[
+            PreviewSession(step_position=pos, title=titles[pos], starts_at=block.start, ends_at=block.end)
+            for pos, block in outcome.sessions
+        ],
+        fits=outcome.fits,
+        needed_minutes=outcome.needed_minutes,
+        available_minutes=outcome.available_minutes,
+        leftover_minutes=outcome.leftover_minutes,
+        options=options_when_short(draft, outcome),
+        ends_on=outcome.ends_on,
+        care_area=care_area,
+        care_note=CARE_NOTES.get(care_area or ""),
+        disclaimer=PLAN_PREVIEW_LINE,
+        flags=flags,
+    )
+
+
+def approve_plan(
+    ctx: UserContext,
+    draft: dict[str, Any],
+    answers: dict[str, str],
+    questions_asked: list[dict[str, Any]],
+) -> uuid.UUID:
+    """Book the approved plan: goal + answers + steps + work sessions, in one transaction."""
+    inputs = _inputs(ctx, draft, answers)
+    outcome = _outcome(ctx, draft, inputs)
+    assert outcome.ends_on is not None
+    space = user_repository.get_personal_space(ctx.db, ctx.user_id)
+    if space is None:
+        raise RuntimeError("Personal space missing")
+    goal = goal_repository.add_goal(
+        ctx.db,
+        Goal(
+            space_id=space.id,
+            created_by=ctx.user_id,
+            goal_type=None,
+            domain=draft["domain"][:80],
+            plan_shape=scheduling_shape(Shape(draft["plan_shape"])).value,
+            title=draft["title"][:300],
+            deadline=outcome.ends_on,
+            priority=Priority.MEDIUM,
+            importance=Importance.NORMAL,
+            priority_score=calculate_priority_score(
+                outcome.ends_on.date(), Priority.MEDIUM, Importance.NORMAL, ctx.now().date()
+            ),
+            status=GoalStatus.PLANNED,
+        ),
+    )
+    labels = {
+        q["id"]: (q["text"], {o["value"]: o["label"] for o in q.get("options", [])}) for q in questions_asked
+    }
+    step_repository.add_answers(
+        ctx.db,
+        [
+            GoalAnswer(goal_id=goal.id, question=labels[qid][0], answer=labels[qid][1].get(value, value))
+            for qid, value in answers.items()
+            if qid in labels
+        ],
+    )
+    steps = step_repository.add_steps(
+        ctx.db,
+        [
+            Step(
+                goal_id=goal.id,
+                position=s["position"],
+                title=s["title"][:300],
+                description=s["description"],
+                size=s["size"],
+                est_minutes=s["est_minutes"],
+                prereq_step_ids=[],
+                source_ref=s["source_ref"],
+            )
+            for s in draft["steps"]
+        ],
+    )
+    by_position = {step.position: step for step in steps}
+    for s in draft["steps"]:
+        by_position[s["position"]].prereq_step_ids = [
+            by_position[p].id for p in s["prereq_positions"] if p in by_position
+        ]
+    step_repository.add_sessions(
+        ctx.db,
+        [
+            WorkSession(
+                step_id=by_position[pos].id, user_id=ctx.user_id, starts_at=block.start, ends_at=block.end
+            )
+            for pos, block in outcome.sessions
+        ],
+    )
+    return goal.id

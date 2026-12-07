@@ -1,0 +1,68 @@
+"""
+state.py — PilotState: everything the planning conversation remembers between turns.
+
+Called by: agents/graph.py and every node in it
+Calls:     langgraph (the add_messages reducer)
+Tested in: tests/unit/agents/test_graph.py
+
+Saved after every step by the Postgres checkpointer (tables from migration 0002, private per user),
+so a conversation can pause for the user's answers or approval and continue later.
+Everything stored here is plain JSON-friendly data (dicts, lists, strings).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, TypedDict
+
+from langchain_core.messages import AnyMessage
+from langgraph.graph.message import add_messages
+
+
+class PlanStep(TypedDict):
+    position: int
+    title: str
+    description: str
+    size: str
+    lead_time: str
+    prereq_positions: list[int]
+    optional: bool
+    est_minutes: int  # from skills/effort_estimator.py, never from the model
+    source_ref: dict[str, Any] | None  # {"kind": "url", "url", "title"} | {"kind": "document",
+    #                                    "document_id", "title", "page"} | None
+
+
+class PlanDraft(TypedDict):
+    title: str
+    domain: str
+    plan_shape: str
+    summary: str
+    steps: list[PlanStep]
+
+
+class PilotState(TypedDict, total=False):
+    messages: Annotated[list[AnyMessage], add_messages]
+    document_ids: list[str]  # notes (PDFs) attached to this conversation
+    # Safety Gate
+    verdict: str  # allow | allow_with_care | clarify | refuse | support
+    care_area: str | None
+    safety_clarifications: int  # how many times the gate asked "what do you mean?"
+    # Router
+    intent: str
+    # Clarifier
+    phase: str  # clarify | missing | revise | approval | done
+    goal_title: str
+    domain: str
+    plan_shape: str
+    clarify_rounds: int
+    clarifier_ready: bool
+    pending_questions: list[dict[str, Any]]
+    questions_asked: list[dict[str, Any]]  # every question shown, to save in goal_answers
+    answers: dict[str, str]
+    # Research + Curriculum + Critic
+    sources: list[dict[str, Any]]  # web results ("kind": "url") and note passages ("kind": "document")
+    draft: PlanDraft | None
+    revision_note: str
+    revisions: int
+    critic_flags: list[str]
+    # Approval
+    goal_id: str | None

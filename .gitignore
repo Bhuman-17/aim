@@ -33,3 +33,9 @@ Thumbs.db
 # Playwright
 playwright-report/
 test-results/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Playwright MCP screenshots and logs
+.playwright-mcp/
