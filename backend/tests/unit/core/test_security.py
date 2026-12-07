@@ -1,0 +1,108 @@
+"""
+The production sign-in path (AUTH_MODE=auth0) against a fake Auth0 (tests/fakes/fake_auth0.py): a
+valid token works; expired, wrong audience, wrong issuer, wrong key, unsigned and incomplete tokens
+are refused with 401 (never a 500); only a verified email is trusted. Also through the real app:
+a protected route refuses a request without a valid token before any database work.
+"""
+
+import time
+
+import jwt
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from app.core import security
+from app.core.config import Settings
+from app.core.errors import UnauthorizedError
+from tests.fakes.fake_auth0 import AUDIENCE, DOMAIN, NAMESPACE, FakeAuth0, new_key
+
+AUTH0 = dict(auth_mode="auth0", auth0_domain=DOMAIN, api_audience=AUDIENCE, auth0_role_namespace=NAMESPACE)
+
+
+@pytest.fixture()
+def auth0(monkeypatch):
+    fake = FakeAuth0()
+    settings = Settings(_env_file=None, **AUTH0)  # type: ignore[call-arg]
+    monkeypatch.setattr(security, "get_settings", lambda: settings)
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    with fake.serving() as url:
+        monkeypatch.setattr(security, "_jwks_client", lambda domain: jwt.PyJWKClient(url))
+        yield fake
+
+
+def bearer(token: str) -> str:
+    return f"Bearer {token}"
+
+
+def test_a_valid_token_works_and_only_a_verified_email_is_trusted(auth0):
+    claims = security.claims_from_header(bearer(auth0.token()))
+    assert claims == security.AuthClaims(sub="auth0|test-user", email="asha@example.com", name="Asha")
+
+    unverified = auth0.token(**{f"{NAMESPACE}/email_verified": False})
+    assert security.claims_from_header(bearer(unverified)).email is None
+    standard = auth0.token(**{f"{NAMESPACE}/email": None, "email": "ben@example.com", "email_verified": True})
+    assert security.claims_from_header(bearer(standard)).email == "ben@example.com"
+    no_email = auth0.token(**{f"{NAMESPACE}/email": None, f"{NAMESPACE}/name": None})
+    assert security.claims_from_header(bearer(no_email)) == security.AuthClaims("auth0|test-user", None, None)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "expired",
+        "wrong audience",
+        "wrong issuer",
+        "another key",
+        "unknown key id",
+        "no subject",
+        "empty subject",
+        "no expiry",
+        "unsigned",
+        "garbage",
+    ],
+)
+def test_bad_tokens_are_refused_with_401(auth0, case):
+    now = int(time.time())
+    token = {
+        "expired": lambda: auth0.token(iat=now - 3600, exp=now - 60),
+        "wrong audience": lambda: auth0.token(aud="https://someone-else.example"),
+        "wrong issuer": lambda: auth0.token(iss="https://evil.eu.auth0.com/"),
+        "another key": lambda: auth0.token(key=new_key()),
+        "unknown key id": lambda: auth0.token(kid="nope"),
+        "no subject": lambda: auth0.token(sub=None),
+        "empty subject": lambda: auth0.token(sub="  "),
+        "no expiry": lambda: auth0.token(exp=None),
+        "unsigned": lambda: jwt.encode(
+            {"sub": "x", "aud": AUDIENCE, "iss": f"https://{DOMAIN}/"}, None, "none"
+        ),
+        "garbage": lambda: "not-a-token",
+    }[case]()
+    with pytest.raises(UnauthorizedError) as refused:
+        security.claims_from_header(bearer(token))
+    assert refused.value.status_code == 401
+
+
+def test_no_header_or_not_bearer_asks_to_sign_in(auth0):
+    for header in (None, "", "Basic abc", "Bearer"):
+        with pytest.raises(UnauthorizedError, match="Sign in"):
+            security.claims_from_header(header)
+
+
+def test_the_local_sign_in_is_never_used_in_auth0_mode(auth0):
+    assert not Settings(_env_file=None, **AUTH0).local_auth_allowed  # type: ignore[call-arg]
+    with pytest.raises(UnauthorizedError):
+        security.claims_from_header(None)
+
+
+def test_protected_routes_refuse_bad_tokens_before_any_database_work(auth0):
+    client = TestClient(main.create_app())
+    now = int(time.time())
+    for path in ("/api/v1/me", "/api/v1/goals", "/api/v1/teams", "/api/v1/documents"):
+        assert client.get(path).status_code == 401, path
+        expired = {"Authorization": bearer(auth0.token(iat=now - 3600, exp=now - 60))}
+        answer = client.get(path, headers=expired)
+        assert answer.status_code == 401 and answer.json()["code"] == "unauthorized", path
+    chat = client.post("/api/v1/chat", json={"message": "hi"}, headers={"Authorization": bearer("x.y.z")})
+    assert chat.status_code == 401
+    assert client.get("/api/v1/health").status_code == 200  # the health check needs no token
