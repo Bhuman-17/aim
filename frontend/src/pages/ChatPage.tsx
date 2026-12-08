@@ -3,8 +3,10 @@
 // Notes (PDFs) attached with the picker go with every message until detached. With exactly one
 // attached and its PDF kept, every "[p. N]" in AIm's answers opens that PDF at page N.
 // Phones: one column. Laptops (≥1024 px): the plan preview sits beside the conversation.
+// ?thread=ID opens a recent chat, ?new=... starts a new one; a message handed over from the Home
+// composer (router state) is sent once. "Here's what I picked up" shows what AIm understood.
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { NotesPicker } from "../components/chat/NotesPicker";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
@@ -13,8 +15,32 @@ import { useChat } from "../hooks/useChat";
 
 const EXAMPLES = ["Crack GATE by February", "Plan my sister's wedding on 14 Feb", "Run 5 km in 8 weeks"];
 
+const FACT_LABELS: Record<string, string> = {
+  origin: "From",
+  destination: "To",
+  start_date: "Starts",
+  end_date: "Ends",
+  deadline: "By",
+  budget: "Budget",
+  travellers: "People",
+  hours_per_week: "Hours a week",
+  level: "Level",
+};
+
+const factLabel = (key: string) => FACT_LABELS[key] ?? key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Each ?thread / ?new link mounts a fresh conversation. */
 export function ChatPage() {
-  const chat = useChat();
+  const [params] = useSearchParams();
+  const key = params.get("thread") ?? params.get("new") ?? "current";
+  return <Conversation key={key} thread={params.get("thread")} fresh={params.has("new")} />;
+}
+
+function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean }) {
+  const chat = useChat({ thread, fresh });
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handed = useRef(false);
   const [draft, setDraft] = useState("");
   const [attached, setAttached] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
@@ -24,6 +50,15 @@ export function ChatPage() {
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     endRef.current?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "end" });
   }, [chat.lines.length, chat.questions, chat.plan, chat.status]);
+
+  // A message typed on the Home page: send it once, then drop it so a refresh doesn't resend.
+  const handedMessage = (location.state as { message?: string } | null)?.message;
+  useEffect(() => {
+    if (handed.current || !handedMessage) return;
+    handed.current = true;
+    chat.send(handedMessage);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [handedMessage, chat, navigate, location.pathname, location.search]);
 
   const submit = () => {
     chat.send(draft, attached);
@@ -80,6 +115,36 @@ export function ChatPage() {
           ))}
         </ul>
 
+        {chat.pickedUp.length > 0 && (
+          <div className="rounded-2xl border border-accent-line bg-accent-soft p-3">
+            <p className="text-xs font-semibold text-accent-ink">Here's what I picked up</p>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {chat.pickedUp.map((f) => (
+                <li key={f.key} className="rounded-full border border-accent-line bg-surface px-3 py-1 text-xs text-ink">
+                  <span className="text-muted">{factLabel(f.key)}:</span> {f.value}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {chat.busy && chat.steps.length > 0 && (
+          <ol aria-label="What AIm is doing" className="flex flex-wrap gap-1.5">
+            {chat.steps.map((step, i) => {
+              const current = i === chat.steps.length - 1;
+              return (
+                <li
+                  key={step}
+                  className={`rounded-full border px-3 py-1 text-xs ${
+                    current ? "aim-shim border-accent-line bg-accent-soft text-accent-ink" : "border-success-line bg-success-soft text-success-ink"
+                  }`}
+                >
+                  {current ? step : `✓ ${step}`}
+                </li>
+              );
+            })}
+          </ol>
+        )}
         {chat.status && (
           <p role="status" className="text-sm text-muted">
             {chat.status}…

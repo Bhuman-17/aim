@@ -12,6 +12,13 @@ React 18 + Vite + TypeScript + Tailwind + TanStack Query. Auth0 when `VITE_AUTH_
 | `src/auth/` | Sign-in gate; hands the token to `apiClient`. |
 | `src/utils/` | Small display helpers. Scheduling maths lives in the backend, not here. |
 
+Screens (docs/design/*.dc.html): signed out → `LandingPage`; signed in → `AppLayout` (sidebar with
+"New goal or chat", Home, Chat, Goals, Calendar, Progress, Teams, Notes, Operations for admin/reviewer
+roles, recent chats from `utils/recentChats.ts`, user card with role badge; a drawer + bottom tabs on
+phones). `/` is the daily briefing (`HomePage`, counting done by `utils/briefing.ts`, every number from
+the backend). Fonts: Space Grotesk (headings) + Inter; animations only under
+`prefers-reduced-motion: no-preference` (`styles/index.css`).
+
 Rules: every page is wrapped in `ErrorBoundary` (see `App.tsx`); use `min-h-dvh`, not `100vh`;
 test on a 390 px phone width and in WebKit as well as Chromium.
 

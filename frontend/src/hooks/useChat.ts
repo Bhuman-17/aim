@@ -1,5 +1,8 @@
 // useChat.ts — The chat's state: messages, the questions or plan AIm is waiting on, progress, errors.
-// Called by: pages/ChatPage.tsx.  Calls: api/chatApi.ts.  Tested in: pages/ChatPage.test.tsx.
+// Called by: pages/ChatPage.tsx.  Calls: api/chatApi.ts, utils/recentChats.ts.
+// Tested in: pages/ChatPage.test.tsx.
+// `thread` opens a recent chat (sidebar link ?thread=ID); `fresh` starts a new one (?new=...).
+// `steps` lists the agents' progress chips of the current run; `pickedUp` is what AIm understood.
 // The thread id is kept in sessionStorage; after a page refresh the conversation (messages and the
 // questions or plan AIm is waiting on) is loaded again from the server. After a plan is booked,
 // the calendar and goals caches are refreshed.
@@ -7,7 +10,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/apiClient";
 import { chatApi } from "../api/chatApi";
-import type { ChatEvent, PlanPreview, Question, ResumeBody } from "../types/api";
+import type { ChatEvent, PickedUpFact, PlanPreview, Question, ResumeBody } from "../types/api";
+import { rememberChat } from "../utils/recentChats";
 
 export interface ChatLine {
   id: number;
@@ -17,7 +21,24 @@ export interface ChatLine {
 
 const THREAD_KEY = "aim.chat.thread";
 
-export function useChat() {
+export interface ChatOptions {
+  thread?: string | null;
+  fresh?: boolean;
+}
+
+function firstThread({ thread, fresh }: ChatOptions): string | null {
+  if (thread) {
+    sessionStorage.setItem(THREAD_KEY, thread);
+    return thread;
+  }
+  if (fresh) {
+    sessionStorage.removeItem(THREAD_KEY);
+    return null;
+  }
+  return sessionStorage.getItem(THREAD_KEY);
+}
+
+export function useChat(options: ChatOptions = {}) {
   const client = useQueryClient();
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [questions, setQuestions] = useState<Question[] | null>(null);
@@ -26,7 +47,15 @@ export function useChat() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState(false);
-  const threadId = useRef<string | null>(sessionStorage.getItem(THREAD_KEY));
+  const [steps, setSteps] = useState<string[]>([]);
+  const [pickedUp, setPickedUp] = useState<PickedUpFact[]>([]);
+  const started = useRef(false);
+  const threadId = useRef<string | null>(null);
+  if (!started.current) {
+    started.current = true;
+    threadId.current = firstThread(options);
+  }
+  const firstMessage = useRef<string | null>(null);
   const nextId = useRef(0);
 
   // After a refresh: show the conversation again (only once, and only if nothing was typed yet).
@@ -45,6 +74,9 @@ export function useChat() {
         setQuestions(h.questions);
         setPlan(h.plan);
         setBooked(Boolean(h.goal_id));
+        setPickedUp(h.picked_up ?? []);
+        const first = h.lines.find((l) => l.role === "user");
+        if (first) rememberChat(id, first.text);
       })
       .catch((e) => {
         if (cancelled) return;
@@ -69,6 +101,10 @@ export function useChat() {
       switch (e.event) {
         case "status":
           setStatus(e.data.step);
+          setSteps((s) => (s.at(-1) === e.data.step ? s : [...s, e.data.step]));
+          break;
+        case "picked_up":
+          setPickedUp(e.data.facts);
           break;
         case "message":
           addLine("assistant", e.data.text);
@@ -85,6 +121,7 @@ export function useChat() {
         case "done":
           threadId.current = e.data.thread_id;
           sessionStorage.setItem(THREAD_KEY, e.data.thread_id);
+          if (firstMessage.current) rememberChat(e.data.thread_id, firstMessage.current);
           if (e.data.goal_id) {
             setBooked(true);
             setPlan(null);
@@ -102,6 +139,7 @@ export function useChat() {
     setBusy(true);
     setError(null);
     setStatus(null);
+    setSteps([]);
     try {
       await work();
     } catch {
@@ -117,6 +155,7 @@ export function useChat() {
     const message = text.trim();
     if (!message || busy) return;
     addLine("user", message);
+    if (!threadId.current) firstMessage.current = message;
     setQuestions(null);
     setPlan(null);
     setBooked(false);
@@ -137,6 +176,8 @@ export function useChat() {
     error,
     busy,
     booked,
+    steps,
+    pickedUp,
     send,
     answer: (answers: Record<string, string>) => {
       setQuestions(null);
@@ -151,7 +192,10 @@ export function useChat() {
     startOver: () => {
       sessionStorage.removeItem(THREAD_KEY);
       threadId.current = null;
+      firstMessage.current = null;
       setLines([]);
+      setPickedUp([]);
+      setSteps([]);
       setQuestions(null);
       setPlan(null);
       setBooked(false);

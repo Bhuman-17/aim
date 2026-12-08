@@ -61,6 +61,7 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler): Promise<
       focus_level: "medium",
       max_sessions_per_day: 3,
       approval_mode: "ask",
+      autonomy: "copilot",
     },
   };
 
@@ -131,6 +132,9 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler): Promise<
     if (method === "GET" && path === "/goals") return json(route, []);
     if (method === "GET" && path === "/calendar") return json(route, items());
     if (method === "GET" && path === "/calendar/free-slots") return json(route, []);
+    if (method === "GET" && path === "/me/facts") return json(route, []);
+    if (method === "GET" && path === "/me/notifications") return json(route, { unread: 0, items: [] });
+    if (method === "GET" && path === "/progress") return json(route, { goals: [], weeks: [] });
 
     if (method === "POST" && path === "/chat") {
       return sse(route, [

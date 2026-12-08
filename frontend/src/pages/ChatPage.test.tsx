@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.spyOn(documentsApi, "list").mockResolvedValue([]);
 });
 
-test("questions, then a plan with the disclaimer above Add to my calendar, then booking", async () => {
+test("questions, then a plan with the disclaimer above Approve and add to calendar, then booking", async () => {
   vi.spyOn(chatApi, "send").mockImplementation(
     emit([
       { event: "status", data: { step: "Checking your request" } },
@@ -98,7 +98,7 @@ test("questions, then a plan with the disclaimer above Add to my calendar, then 
   expect(card.getByRole("link", { name: /Source: Official syllabus/ })).toHaveAttribute("href", "https://example.org/syllabus");
   expect(card.getByText(CARE_NOTES.health)).toBeInTheDocument();
   const line = card.getByText(PLAN_PREVIEW_LINE);
-  const add = card.getByRole("button", { name: "Add to my calendar" });
+  const add = card.getByRole("button", { name: "Approve and add to calendar" });
   expect(line.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
   resume.mockImplementationOnce(
@@ -176,4 +176,69 @@ test("attached notes go with the message", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   expect(await screen.findByText("Enzymes lower activation energy [p. 2].")).toBeInTheDocument();
   expect(send).toHaveBeenCalledWith("Explain enzymes from my notes", null, expect.any(Function), ["d1"]);
+});
+
+test("multi-select questions send every picked option; picked-up facts and Book and do links show", async () => {
+  localStorage.clear();
+  vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "status", data: { step: "Reading your message" } },
+      { event: "picked_up", data: { facts: [{ key: "destination", value: "Dubai" }, { key: "budget", value: "₹80,000" }] } },
+      {
+        event: "questions",
+        data: {
+          round: 1,
+          questions: [
+            {
+              id: "likes",
+              text: "What do you enjoy on a trip?",
+              kind: "choice",
+              allow_free_text: true,
+              multi_select: true,
+              options: [
+                { label: "Food", value: "food" },
+                { label: "Beaches", value: "beaches" },
+                { label: "Shopping", value: "shopping" },
+              ],
+            },
+          ],
+        },
+      },
+      { event: "done", data: { thread_id: "u1:t9", goal_id: null } },
+    ]),
+  );
+  const resume = vi.spyOn(chatApi, "resume").mockImplementationOnce(
+    emit([
+      {
+        event: "plan",
+        data: {
+          ...PLAN,
+          title: "Dubai trip",
+          links: [{ kind: "flight", label: "Flights BOM → DXB", url: "https://www.google.com/travel/flights?q=x", source: "template" }],
+          budget: { total_inr: 80000, per_person: false, lines: [{ label: "Flights", percent: 40, amount_inr: 32000 }] },
+        },
+      },
+      { event: "done", data: { thread_id: "u1:t9", goal_id: null } },
+    ]),
+  );
+
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Dubai trip in December" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("Here's what I picked up")).toBeInTheDocument();
+  expect(screen.getByText("Dubai")).toBeInTheDocument();
+  expect(screen.getByText("Pick all that apply")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Food" }));
+  fireEvent.click(screen.getByRole("button", { name: "Shopping" }));
+  expect(screen.getByRole("button", { name: "Food" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Build my plan" }));
+  expect(resume).toHaveBeenCalledWith("u1:t9", { answers: { likes: "food, shopping" } }, expect.any(Function));
+
+  const card = within((await screen.findAllByRole("article", { name: "Plan preview" }))[0]);
+  expect(card.getByRole("link", { name: /Flights BOM → DXB/ })).toHaveAttribute("href", "https://www.google.com/travel/flights?q=x");
+  expect(card.getByText("₹32,000")).toBeInTheDocument();
+
+  // the finished conversation is listed under Recent chats
+  expect(JSON.parse(localStorage.getItem("aim.chat.recent") ?? "[]")[0]).toMatchObject({ id: "u1:t9" });
 });

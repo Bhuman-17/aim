@@ -125,3 +125,4 @@ class ChatHistoryOut(BaseModel):
     round: int = 0
     plan: PlanPreviewOut | None = None
     goal_id: str | None = None  # set once the plan was booked
+    picked_up: list[dict[str, str]] = Field(default_factory=list)  # facts AIm took from the user's words

@@ -68,6 +68,7 @@ class MeOut(BaseModel):
     roles: list[str] = []  # from the sign-in token, e.g. ["admin-aim"]
     is_admin: bool = False  # may open Operations -> Admin and SLOs
     is_reviewer: bool = False  # may open Operations -> Reviewer
+    voice_enabled: bool = False  # show "Talk to AIm" (ELEVENLABS_ENABLED)
 
 
 # "Delete my account": the user types this word to confirm (the screen asks for exactly this).

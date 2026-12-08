@@ -94,6 +94,9 @@ class Settings(BaseSettings):
     exa_mcp_url: str = "https://mcp.exa.ai/mcp"
     open_web_searches_per_minute: int = 10
 
+    # ===== Voice ("Talk to AIm"; the button is hidden unless this is true) =====
+    elevenlabs_enabled: bool = False
+
     # ===== Plan images (Unsplash; without a key, a built-in illustration per goal type) =====
     unsplash_access_key: str = ""
 

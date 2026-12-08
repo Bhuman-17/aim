@@ -1,5 +1,7 @@
 // PlanPreviewCard.tsx — The plan before it is booked: needed vs free time, ordered steps with
-// sources, first sessions, care note, then the AI-generated line directly above "Add to my calendar".
+// sources, "Book and do" links, the budget split, first sessions, care note, then the AI-generated
+// line directly above "Approve and add to calendar". A picture (Unsplash, credited, or an
+// illustration) heads the card when the backend found one.
 // Called by: pages/ChatPage.tsx.  Calls: components/notes/NoteCitation.tsx (a kept PDF opens at the page).
 // Tested in: pages/ChatPage.test.tsx, components/chat/NotesPicker.test.tsx.
 // Every number here comes from the backend skills (plan_service), never from the model.
@@ -31,9 +33,25 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
   const share = plan.available_minutes ? Math.min(1, plan.needed_minutes / plan.available_minutes) : 1;
+  const feas = plan.feasibility && plan.feasibility.label !== "realistic" ? plan.feasibility : null;
+  const links = plan.links ?? [];
 
   return (
-    <article aria-label="Plan preview" className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+    <article aria-label="Plan preview" className="flex flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      {plan.image && (
+        <figure className="-mx-4 -mt-4 sm:-mx-5 sm:-mt-5">
+          <img src={plan.image.url} alt={plan.image.alt} loading="lazy" className="h-36 w-full bg-routine object-cover" />
+          {plan.image.credit_name && plan.image.credit_url && (
+            <figcaption className="px-4 pt-1 text-[11px] text-muted sm:px-5">
+              Photo:{" "}
+              <a href={plan.image.credit_url} target="_blank" rel="noreferrer noopener" className="underline">
+                {plan.image.credit_name}
+              </a>{" "}
+              on Unsplash
+            </figcaption>
+          )}
+        </figure>
+      )}
       <header>
         <p className="text-xs uppercase tracking-wide text-muted">Your plan · until {formatDay(plan.ends_on)}</p>
         <h2 className="text-xl font-semibold">{plan.title}</h2>
@@ -61,6 +79,25 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
           </div>
         )}
       </section>
+
+      {feas && (
+        <section aria-label="Is it realistic?" className="rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning-ink">
+          <p className="font-semibold">{feas.label === "unrealistic" ? "This looks unrealistic" : "This is at risk"}</p>
+          {feas.reasons.length > 0 && (
+            <ul className="ml-5 list-disc">
+              {feas.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          )}
+          {feas.fix && <p className="mt-1">{feas.fix}</p>}
+        </section>
+      )}
+      {plan.feasibility?.wellbeing && (
+        <p role="note" className="rounded-lg bg-care px-3 py-2 text-sm text-care-ink">
+          {plan.feasibility.wellbeing}
+        </p>
+      )}
 
       <ol className="flex flex-col gap-3">
         {plan.steps.map((s) => (
@@ -93,6 +130,47 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
           </li>
         ))}
       </ol>
+
+      {links.length > 0 && (
+        <section aria-label="Book and do">
+          <h3 className="text-sm font-semibold">Book and do</h3>
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {links.map((l) => (
+              <li key={l.url}>
+                <a
+                  href={l.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm text-accent-ink hover:border-accent"
+                >
+                  {l.label} ↗
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-muted">Links open other sites. Nothing is booked or paid for by AIm.</p>
+        </section>
+      )}
+
+      {plan.budget && plan.budget.lines.length > 0 && (
+        <section aria-label="Budget">
+          <h3 className="text-sm font-semibold">
+            Budget · ₹{plan.budget.total_inr.toLocaleString("en-IN")}
+            {plan.budget.per_person ? " per person" : ""}
+          </h3>
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
+            {plan.budget.lines.map((b) => (
+              <li key={b.label} className="flex justify-between gap-3">
+                <span className="text-ink-soft">
+                  {b.label} <span className="text-muted">({b.percent}%)</span>
+                </span>
+                <span className="tabular-nums">₹{b.amount_inr.toLocaleString("en-IN")}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-muted">A rough split of your own number, not a quote.</p>
+        </section>
+      )}
 
       {plan.sessions.length > 0 && (
         <section aria-label="First sessions">
@@ -150,7 +228,7 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
             onClick={onApprove}
             className="min-h-11 flex-1 rounded-xl bg-accent px-5 font-medium text-white disabled:opacity-50"
           >
-            Add to my calendar
+            Approve and add to calendar
           </button>
           <button
             disabled={disabled}

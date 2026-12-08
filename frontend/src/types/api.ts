@@ -74,6 +74,7 @@ export interface Me {
   roles?: string[];
   is_admin?: boolean;
   is_reviewer?: boolean;
+  voice_enabled?: boolean; // show "Talk to AIm" (server flag ELEVENLABS_ENABLED)
 }
 
 export type FactCategory = "home" | "schedule" | "preference" | "people" | "work_study" | "health" | "other";
@@ -211,6 +212,7 @@ export interface Question {
   kind: "choice" | "date";
   options: QuestionOption[];
   allow_free_text: boolean;
+  multi_select?: boolean; // several options can apply: the answer is sent comma-separated
 }
 
 export interface SourceRef {
@@ -275,6 +277,43 @@ export interface PlanPreview {
   care_note: string | null;
   disclaimer: string;
   flags: string[];
+  feasibility?: Feasibility | null;
+  links?: PlanLink[]; // "Book and do" (skills/link_builder.py)
+  budget?: PlanBudget | null; // the user's own budget, split by skills/budget.py
+  image?: PlanImage | null;
+}
+
+export interface Feasibility {
+  label: "realistic" | "at_risk" | "unrealistic";
+  reasons: string[];
+  fix: string | null;
+  wellbeing: string | null;
+}
+
+export interface PlanLink {
+  kind: string; // flight | train | bus | hotel | visa | tickets | resource
+  label: string;
+  url: string;
+  source: string; // "template" or "search: <query>"
+}
+
+export interface PlanBudget {
+  total_inr: number;
+  per_person: boolean;
+  lines: { label: string; percent: number; amount_inr: number }[];
+}
+
+export interface PlanImage {
+  url: string;
+  alt: string;
+  source: string; // unsplash | illustration
+  credit_name: string | null;
+  credit_url: string | null;
+}
+
+export interface PickedUpFact {
+  key: string;
+  value: string;
 }
 
 /** GET /chat/{thread_id}: the conversation so far, for showing it again after a page refresh. */
@@ -285,6 +324,7 @@ export interface ChatHistory {
   round: number;
   plan: PlanPreview | null;
   goal_id: string | null;
+  picked_up?: PickedUpFact[];
 }
 
 export type ChatEvent =
@@ -292,6 +332,7 @@ export type ChatEvent =
   | { event: "message"; data: { text: string } }
   | { event: "questions"; data: { questions: Question[]; round: number } }
   | { event: "plan"; data: PlanPreview }
+  | { event: "picked_up"; data: { facts: PickedUpFact[] } }
   | { event: "done"; data: { thread_id: string; goal_id: string | null } }
   | { event: "error"; data: { message: string } };
 

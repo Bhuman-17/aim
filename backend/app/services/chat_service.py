@@ -28,6 +28,7 @@ Events (each is "event: <name>" + one JSON "data:" line):
   message   {"text": "..."}                       an assistant reply
   questions {"questions": [...], "round": n}      tap-option questions (resume with answers)
   plan      {PlanPreviewOut}                      the preview card (resume with approve/feedback)
+  picked_up {"facts": [{"key", "value"}]}        what AIm understood from the user's words
   done      {"thread_id": "...", "goal_id": ...}  the run finished or paused
   error     {"message": "..."}                    something failed; nothing was booked
 The user must have accepted the consent screen before any of this runs.
@@ -64,6 +65,7 @@ from app.services import document_service, insights_service, memory_service, pla
 
 logger = logging.getLogger(__name__)
 
+MAX_PICKED_UP = 8
 NODE_LABELS = {
     "safety_gate": "Checking your request",
     "safety_recheck": "Checking your answers",
@@ -235,7 +237,12 @@ def get_history(
         for m in values.get("messages", [])
         if isinstance(m, HumanMessage | AIMessage) and str(m.content).strip()
     ]
-    history = ChatHistoryOut(thread_id=thread, lines=lines, goal_id=values.get("goal_id"))
+    history = ChatHistoryOut(
+        thread_id=thread,
+        lines=lines,
+        goal_id=values.get("goal_id"),
+        picked_up=picked_up(values.get("extracted") or {}),
+    )
     if pending and pending.get("type") == "questions":
         history.questions = pending["questions"]
         history.round = pending.get("round", 0)
@@ -298,6 +305,13 @@ def profile_note(ctx: UserContext, memory: dict[str, str] | None = None) -> str:
     return "\n".join(p for p in parts if p)
 
 
+def picked_up(extracted: dict[str, Any]) -> list[dict[str, str]]:
+    """The facts AIm took from the user's words (the "Here's what I picked up" chips)."""
+    return [
+        {"key": str(k), "value": str(v)} for k, v in list(extracted.items())[:MAX_PICKED_UP] if str(v).strip()
+    ]
+
+
 def _allowed(graph: Any, config: dict[str, Any]) -> bool:
     """Only messages the Safety Gate let through are read for facts."""
     verdict = graph.get_state(config).values.get("verdict")
@@ -332,6 +346,8 @@ def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[st
                 continue
             if node in NODE_LABELS:
                 yield sse("status", {"step": NODE_LABELS[node]})
+            if node == "clarifier" and (update or {}).get("extracted"):
+                yield sse("picked_up", {"facts": picked_up(update["extracted"])})
             for msg in (update or {}).get("messages", []):
                 if isinstance(msg, AIMessage):
                     yield sse("message", {"text": str(msg.content)})
