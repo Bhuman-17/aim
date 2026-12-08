@@ -151,8 +151,11 @@ def test_a_new_repeating_event_replans_every_clashing_session(ctx):
     change = created.plan_change
     assert change is not None and change.status == "proposed"
     assert {i.session_id for i in change.items} == {str(s.id) for s in sessions}
-    for item in change.items:  # the new times avoid the class on every day
+    first_class_day = _tomorrow(ctx, 18).date()
+    for item in change.items:  # the new times avoid the class on every day it happens
         for new in item.new:
             local = new.starts_at.astimezone(ctx.tz)
+            if local.date() < first_class_day:
+                continue  # no class today (the series starts tomorrow): any free time today is fine
             class_start = local.replace(hour=18, minute=0, second=0, microsecond=0)
             assert not (new.starts_at < class_start + timedelta(hours=1) and class_start < new.ends_at)
