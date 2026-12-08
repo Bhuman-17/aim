@@ -103,7 +103,8 @@ def assess(
     by_time = time_label(needed, available, leftover)
     if by_time == "unrealistic":
         reasons.append(
-            f"It needs about {_hours(needed)} of work but you have about {_hours(available)} free before the date."
+            f"It needs about {_hours(needed)} of work but you have about {_hours(available)} "
+            "free before the date."
         )
     elif by_time == "at_risk":
         reasons.append("It fits, but with little spare time: a missed week would put it at risk.")

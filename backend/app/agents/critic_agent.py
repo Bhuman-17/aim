@@ -61,7 +61,7 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         "reason": out.feasibility_reason.strip()[:300],
         "fix": out.fix.strip()[:300],
     }
-    draft = {**draft, "feasibility_hint": hint}
+    reviewed: dict[str, Any] = {**draft, "feasibility_hint": hint}
 
     if out.unsafe:
         return {
@@ -75,10 +75,10 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     can_improve = not out.approved or (no_source and state.get("sources"))
     if can_improve and revisions < MAX_REVISIONS:
         note = "\n".join([*out.issues, *no_source, out.revision_instructions]).strip()
-        return {"revisions": revisions + 1, "revision_note": note, "phase": "revise", "draft": draft}
+        return {"revisions": revisions + 1, "revision_note": note, "phase": "revise", "draft": reviewed}
 
     # The user sees only the missing-source flags; the Critic's other notes were used for the revision.
-    return {"critic_flags": no_source, "phase": "approval", "draft": draft}
+    return {"critic_flags": no_source, "phase": "approval", "draft": reviewed}
 
 
 def await_approval(state: PilotState) -> dict[str, Any]:
