@@ -57,9 +57,11 @@ class FakeSearch:
             ]
         )
         self.queries: list[str] = []
+        self.domains: list[tuple[str, ...]] = []
 
-    def search(self, query: str, max_results: int = 6) -> list[SearchResult]:
+    def search(self, query: str, max_results: int = 6, domains: tuple[str, ...] = ()) -> list[SearchResult]:
         self.queries.append(query)
+        self.domains.append(domains)
         return self.results[:max_results]
 
 

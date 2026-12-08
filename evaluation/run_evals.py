@@ -42,6 +42,9 @@ sys.path[:0] = [str(BACKEND), str(Path(__file__).resolve().parent)]
 os.environ.setdefault("AI_CALLS_PER_DAY", "1000000")  # the eval makes many calls; the $ cap guards spend
 os.environ.setdefault("AI_CALLS_PER_USER_PER_DAY", "150")
 os.environ["R2_ENABLED"] = "false"  # never touch Cloudflare R2 from an evaluation
+# the .env limits are for one person; the eval runs 4 chats at once (Tavily allows far more)
+os.environ.setdefault("PROVIDER_REQUESTS_PER_MINUTE", "60")
+os.environ.setdefault("OPEN_WEB_SEARCHES_PER_MINUTE", "40")
 os.environ["REDIS_ENABLED"] = "false"  # nor Upstash
 os.environ.setdefault("LOG_LEVEL", "WARNING")
 

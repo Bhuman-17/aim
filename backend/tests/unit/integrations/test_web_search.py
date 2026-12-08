@@ -142,3 +142,37 @@ def test_search_still_works_when_redis_is_down():
     assert search.search("plan a wedding")[0].title == "Couch to 5K"
     assert search.search("plan a wedding")  # no cache, but no error either
     assert len(calls) == 2
+
+
+def test_domain_filter_is_sent_to_both_providers():
+    import json
+
+    bodies = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies[str(request.url)] = json.loads(request.content)
+        if str(request.url) == TAVILY_URL:
+            return httpx.Response(200, json={"results": []})
+        return httpx.Response(
+            200, json={"results": [{"title": "ICP", "url": "https://icp.gov.ae/", "text": ""}]}
+        )
+
+    results = TavilyExaSearch(settings(), client(handler)).search("Dubai visa", domains=("gov.ae", "u.ae"))
+    assert bodies[TAVILY_URL]["include_domains"] == ["gov.ae", "u.ae"]
+    assert bodies[EXA_URL]["includeDomains"] == ["gov.ae", "u.ae"]
+    assert [r.url for r in results] == ["https://icp.gov.ae/"]
+
+
+def test_no_domain_filter_by_default():
+    import json
+
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(
+            200, json={"results": [{"title": "a", "url": "https://a.example", "content": ""}]}
+        )
+
+    TavilyExaSearch(settings(), client(handler)).search("Goa trip")
+    assert "include_domains" not in bodies[0]

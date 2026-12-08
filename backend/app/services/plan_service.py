@@ -2,7 +2,8 @@
 plan_service.py — Turns a draft plan into a timetable preview, and books it once approved.
 
 Called by: services/chat_service.py (preview when the graph pauses for approval; booking on approve)
-Calls:     services/calendar_service.py (free time), skills/plan_inputs.py, skills/scheduler.py,
+Calls:     services/calendar_service.py (free time), integrations/images.py (plan picture),
+           skills/plan_inputs.py, skills/scheduler.py,
            skills/backward_scheduler.py, skills/routine_planner.py, skills/priority_score.py,
            repositories/goal_repository.py, repositories/step_repository.py
 Tested in: tests/unit/services/test_plan_service.py (compute_schedule, no database)
@@ -26,11 +27,20 @@ from zoneinfo import ZoneInfo
 
 from app.core.disclaimers import CARE_NOTES, PLAN_PREVIEW_LINE
 from app.core.user_context import UserContext
+from app.integrations.images import get_image_finder
 from app.models.goal import Goal, GoalAnswer, GoalStatus
 from app.models.step import Step
 from app.models.work_session import WorkSession
 from app.repositories import goal_repository, step_repository, user_repository
-from app.schemas.chat_schemas import FeasibilityOut, PlanPreviewOut, PreviewSession, PreviewStep
+from app.schemas.chat_schemas import (
+    BudgetOut,
+    FeasibilityOut,
+    ImageOut,
+    LinkOut,
+    PlanPreviewOut,
+    PreviewSession,
+    PreviewStep,
+)
 from app.services import calendar_service
 from app.skills.backward_scheduler import CountdownTask, LeadTime, plan_countdown
 from app.skills.feasibility import Feasibility, assess
@@ -198,7 +208,15 @@ def build_preview(
             fix=feasibility.fix,
             wellbeing=feasibility.wellbeing,
         ),
+        links=[LinkOut(**link) for link in draft.get("links", [])],
+        budget=BudgetOut(**draft["budget"]) if draft.get("budget") else None,
+        image=ImageOut(**_image(draft)),
     )
+
+
+def _image(draft: dict[str, Any]) -> dict[str, Any]:
+    query = draft.get("image_query") or draft["title"]
+    return get_image_finder().for_plan(query, draft.get("playbook")).as_dict()
 
 
 WELLBEING_DAYS = 14  # the wellbeing check looks at the next two weeks

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img" aria-label="Career">
+  <rect width="640" height="280" fill="#EEF0FF"/>
+  <circle cx="540" cy="60" r="90" fill="#E0E4FF"/>
+  <circle cx="90" cy="250" r="120" fill="#E0E4FF"/>
+  <g fill="none" stroke="#4338CA" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="230" y="110" width="180" height="100" rx="14"/><path d="M285 110 v-18 a10 10 0 0 1 10 -10 h50 a10 10 0 0 1 10 10 v18"/><path d="M230 150 h180" stroke="#C7D2FE"/>
+  </g>
+</svg>

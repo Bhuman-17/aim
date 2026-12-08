@@ -4,7 +4,8 @@ curriculum_agent.py — Finds sources, then turns the goal and answers into orde
 Called by: agents/graph.py (nodes "research" and "curriculum")
 Calls:     integrations/web_search.py (through AgentDeps.search), the user's notes (through
            AgentDeps.notes, only when PDFs are attached to the chat), agents/llm.py (SMART,
-           structured CurriculumOutput), skills/effort_estimator.py, skills/plan_inputs.py
+           structured CurriculumOutput), skills/effort_estimator.py, skills/plan_inputs.py,
+           skills/link_builder.py ("Book and do" links), skills/budget.py (budget breakdown)
 Tested in: tests/unit/agents/test_graph.py
 
 The model chooses LABELS: plan shape, step size, lead time, which search result backs a step.
@@ -13,6 +14,9 @@ The code turns them into numbers and links:
   * a source is the search result the model picked by index, so links are always real pages;
     passages from attached notes come first, and a step based on one cites the document and page
     the database stored for that passage ("[p. N]"), never a page the model wrote;
+  * "Book and do" links come from URL templates filled with the user's facts, or from results of
+    the playbook's own searches (visa links only on government domains); each link keeps its
+    source. The budget breakdown is the user's own total split by the playbook's fixed table;
   * the plan shape is checked against the user's answers (skills/plan_inputs.py). If the shape
     needs an answer the user hasn't given (e.g. a countdown needs a fixed date), the graph asks
     that fixed question next instead of guessing.
@@ -32,7 +36,16 @@ from app.agents.llm import Tier
 from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CurriculumOutput
 from app.agents.state import PilotState
+from app.skills.budget import split, stated_budget
 from app.skills.effort_estimator import SkillLevel, estimate_step_minutes
+from app.skills.link_builder import (
+    OFFICIAL_SEARCH_DOMAINS,
+    fill_query,
+    is_domestic,
+    query_kind,
+    search_links,
+    template_links,
+)
 from app.skills.plan_inputs import (
     InvalidAnswerError,
     MissingAnswersError,
@@ -46,6 +59,8 @@ logger = logging.getLogger(__name__)
 
 MAX_SOURCES = 8
 MAX_NOTE_SOURCES = 6
+MAX_PLAYBOOK_QUERIES = 2  # searches are rate-limited (PROVIDER_REQUESTS_PER_MINUTE)
+PLAYBOOK_RESULTS = 4
 CARE_RULES = {
     "health": "This touches health: keep it gentle and gradual, and include a step to check with a doctor.",
     "money": "This touches money: budgeting and admin only, no investment, trading or betting advice.",
@@ -56,17 +71,77 @@ CARE_RULES = {
 
 
 def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
+    """The Researcher: notes first, then a general guide search, then the playbooks' own queries
+    (visa pages, official exam guides...) filled with the facts the user gave. Each web result keeps
+    the query that found it, so the link builder knows what it is for."""
     deps = deps_from(config)
     topic = state.get("goal_title") or "my goal"
-    query = f"{topic} ({state.get('domain', '')}): step-by-step guide"
     sources: list[dict[str, Any]] = note_sources(state, deps, f"{topic} {state.get('domain', '')}")
-    try:
-        results = deps.search.search(query, max_results=MAX_SOURCES)
-    except Exception as error:  # noqa: BLE001 - planning goes on without sources; the Critic flags it
-        logger.warning("Research failed (%s)", type(error).__name__)
-        results = []
-    sources += [{"kind": "url", "title": r.title, "url": r.url, "snippet": r.snippet} for r in results]
+    queries = [(f"{topic} ({state.get('domain', '')}): step-by-step guide", False, MAX_SOURCES)]
+    queries += [(q, True, PLAYBOOK_RESULTS) for q in playbook_queries(state)]
+    by_url: dict[str, dict[str, Any]] = {}
+    for query, from_playbook, count in queries:
+        # visa/entry searches look only at government sites, so the "official" link is official
+        domains = OFFICIAL_SEARCH_DOMAINS if from_playbook and query_kind(query) == "visa" else ()
+        try:
+            results = deps.search.search(query, max_results=count, domains=domains)
+        except Exception as error:  # noqa: BLE001 - planning goes on without sources; the Critic flags it
+            logger.warning("Research failed (%s)", type(error).__name__)
+            continue
+        for r in results:
+            source = by_url.get(r.url)
+            if source is None:
+                source = {"kind": "url", "title": r.title, "url": r.url, "snippet": r.snippet}
+                by_url[r.url] = source
+                sources.append(source)
+            if from_playbook:
+                source.setdefault("query", query)
     return {"sources": sources}
+
+
+def fact_values(state: PilotState) -> dict[str, str]:
+    """Facts the user gave plus their answers, and the goal itself, for queries and link templates."""
+    values = {k: str(v) for k, v in (state.get("answers") or {}).items() if v}
+    values.update({k: str(v) for k, v in (state.get("extracted") or {}).items() if v})
+    topic = state.get("goal_title") or ""
+    values.setdefault("goal", topic)
+    values.setdefault("exam", topic)
+    return values
+
+
+def playbook_queries(state: PilotState) -> list[str]:
+    values = fact_values(state)
+    queries = []
+    for playbook in chosen(state.get("playbooks")):
+        for template in playbook.search_queries:
+            if query_kind(template) == "visa" and is_domestic(values.get("destination")):
+                continue
+            query = fill_query(template, values)
+            if query and query not in queries:
+                queries.append(query)
+    return queries[:MAX_PLAYBOOK_QUERIES]
+
+
+def plan_extras(state: PilotState, sources: list[dict[str, Any]]) -> dict[str, Any]:
+    """'Book and do' links (templates + official search results) and the budget breakdown."""
+    playbooks = chosen(state.get("playbooks"))
+    kinds = [k for p in playbooks for k in p.link_kinds]
+    values = fact_values(state)
+    links = template_links(kinds, values)
+    found = [s for s in sources if s.get("query") and query_kind(s["query"]) in kinds]
+    links += search_links(found)
+    extras: dict[str, Any] = {
+        "links": [link.as_dict() for link in links],
+        "budget": None,
+        "playbook": playbooks[0].name if playbooks else None,
+        "image_query": values.get("destination") or "",
+    }
+    stated = stated_budget(state.get("extracted") or {})
+    shares = next((p.budget_split for p in playbooks if p.budget_split), None)
+    if stated and shares:
+        budget = split(stated[0], shares, per_person=stated[1])
+        extras["budget"] = budget.as_dict() if budget else None
+    return extras
 
 
 def note_sources(state: PilotState, deps: Any, question: str) -> list[dict[str, Any]]:
@@ -151,6 +226,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         "plan_shape": shape.value,
         "summary": out.summary.strip(),
         "steps": steps,
+        **plan_extras(state, sources),
     }
     update: dict[str, Any] = {
         "draft": draft,

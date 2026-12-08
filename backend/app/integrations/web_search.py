@@ -48,13 +48,15 @@ class SearchResult:
 
 
 class WebSearch(Protocol):
-    def search(self, query: str, max_results: int = 6) -> list[SearchResult]: ...
+    def search(
+        self, query: str, max_results: int = 6, domains: tuple[str, ...] = ()
+    ) -> list[SearchResult]: ...
 
 
 class NoWebSearch:
     """Used when no search key is configured."""
 
-    def search(self, query: str, max_results: int = 6) -> list[SearchResult]:
+    def search(self, query: str, max_results: int = 6, domains: tuple[str, ...] = ()) -> list[SearchResult]:
         return []
 
 
@@ -71,19 +73,23 @@ class TavilyExaSearch:
         self._requests = build_rate_limiter(store, "web-provider", settings.provider_requests_per_minute)
         self._cache: SearchCache | None = RedisSearchCache(store) if store is not None else None
 
-    def search(self, query: str, max_results: int = 6) -> list[SearchResult]:
+    def search(self, query: str, max_results: int = 6, domains: tuple[str, ...] = ()) -> list[SearchResult]:
+        """`domains`: only results on these domains (and their subdomains), e.g. government sites."""
+        cache_key = f"{query} |domains: {','.join(domains)}" if domains else query
         if self._cache is not None:
-            cached = self._cache.get(query, max_results)
+            cached = self._cache.get(cache_key, max_results)
             if cached is not None:
                 return [SearchResult(i["title"], i["url"], i["snippet"]) for i in cached][:max_results]
-        results = self._search(query, max_results)
+        results = self._search(query, max_results, domains)
         if self._cache is not None and results:
             self._cache.put(
-                query, max_results, [{"title": r.title, "url": r.url, "snippet": r.snippet} for r in results]
+                cache_key,
+                max_results,
+                [{"title": r.title, "url": r.url, "snippet": r.snippet} for r in results],
             )
         return results
 
-    def _search(self, query: str, max_results: int) -> list[SearchResult]:
+    def _search(self, query: str, max_results: int, domains: tuple[str, ...] = ()) -> list[SearchResult]:
         if not self._searches.try_acquire():
             logger.warning("Web search skipped: per-minute limit reached")
             return []
@@ -97,7 +103,7 @@ class TavilyExaSearch:
                 logger.warning("Web search skipped: provider request limit reached")
                 return []
             try:
-                results = provider(query, max_results)
+                results = provider(query, max_results, domains)
             except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
                 logger.warning("Web search via %s failed: %s", name, type(error).__name__)
                 continue
@@ -105,11 +111,14 @@ class TavilyExaSearch:
                 return results[:max_results]
         return []
 
-    def _tavily(self, query: str, max_results: int) -> list[SearchResult]:
+    def _tavily(self, query: str, max_results: int, domains: tuple[str, ...] = ()) -> list[SearchResult]:
+        body: dict[str, Any] = {"query": query, "max_results": max_results, "search_depth": "basic"}
+        if domains:
+            body["include_domains"] = list(domains)
         response = self._client.post(
             TAVILY_URL,
             headers={"Authorization": f"Bearer {self._settings.tavily_api_key}"},
-            json={"query": query, "max_results": max_results, "search_depth": "basic"},
+            json=body,
         )
         response.raise_for_status()
         return [
@@ -118,16 +127,15 @@ class TavilyExaSearch:
             if item.get("url", "").startswith("https://")
         ]
 
-    def _exa(self, query: str, max_results: int) -> list[SearchResult]:
-        response = self._client.post(
-            EXA_URL,
-            headers={"x-api-key": self._settings.exa_api_key},
-            json={
-                "query": query,
-                "numResults": max_results,
-                "contents": {"text": {"maxCharacters": SNIPPET_CHARS}},
-            },
-        )
+    def _exa(self, query: str, max_results: int, domains: tuple[str, ...] = ()) -> list[SearchResult]:
+        body: dict[str, Any] = {
+            "query": query,
+            "numResults": max_results,
+            "contents": {"text": {"maxCharacters": SNIPPET_CHARS}},
+        }
+        if domains:
+            body["includeDomains"] = list(domains)
+        response = self._client.post(EXA_URL, headers={"x-api-key": self._settings.exa_api_key}, json=body)
         response.raise_for_status()
         return [
             SearchResult(

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img" aria-label="Habit">
+  <rect width="640" height="280" fill="#EEF0FF"/>
+  <circle cx="540" cy="60" r="90" fill="#E0E4FF"/>
+  <circle cx="90" cy="250" r="120" fill="#E0E4FF"/>
+  <g fill="none" stroke="#4338CA" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M250 150 a70 70 0 1 1 20 50"/><path d="M240 196 l30 6 l4 -30"/><path d="M300 150 l18 18 l36 -40" stroke="#C7D2FE"/>
+  </g>
+</svg>

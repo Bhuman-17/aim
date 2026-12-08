@@ -61,6 +61,33 @@ class FeasibilityOut(BaseModel):
     wellbeing: str | None = None  # the "your days are already very full" warning
 
 
+class LinkOut(BaseModel):
+    kind: str  # flight | train | bus | hotel | visa | tickets | resource
+    label: str
+    url: str
+    source: str  # "template" (skills/link_builder.py) or "search: <query>"
+
+
+class BudgetLineOut(BaseModel):
+    label: str
+    percent: int
+    amount_inr: int
+
+
+class BudgetOut(BaseModel):
+    total_inr: int  # the user's own number
+    per_person: bool
+    lines: list[BudgetLineOut]
+
+
+class ImageOut(BaseModel):
+    url: str
+    alt: str
+    source: str  # unsplash | illustration
+    credit_name: str | None = None
+    credit_url: str | None = None
+
+
 class PlanPreviewOut(BaseModel):
     title: str
     domain: str
@@ -79,6 +106,9 @@ class PlanPreviewOut(BaseModel):
     disclaimer: str
     flags: list[str] = Field(default_factory=list)
     feasibility: FeasibilityOut | None = None
+    links: list[LinkOut] = Field(default_factory=list)  # "Book and do"
+    budget: BudgetOut | None = None
+    image: ImageOut | None = None
 
 
 class ChatLineOut(BaseModel):

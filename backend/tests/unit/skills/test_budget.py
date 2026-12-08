@@ -1,0 +1,64 @@
+"""
+test_budget.py — The user's budget is parsed exactly and split so the lines add up to the total.
+
+Called by: pytest
+Calls:     app/skills/budget.py
+Tested in: (this file)
+"""
+
+from __future__ import annotations
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from app.skills.budget import parse_inr, split, stated_budget
+
+
+@pytest.mark.parametrize(
+    ("text", "amount"),
+    [
+        ("₹3 lakh", 300_000),
+        ("around Rs 2.5 lakh", 250_000),
+        ("15k each", 15_000),
+        ("2,50,000", 250_000),
+        ("1 crore", 10_000_000),
+        (300000, 300_000),
+        ("no idea", None),
+        (None, None),
+    ],
+)
+def test_parse_inr(text: object, amount: int | None) -> None:
+    assert parse_inr(text) == amount  # type: ignore[arg-type]
+
+
+def test_stated_budget_detects_per_person() -> None:
+    assert stated_budget({"budget_inr_per_person": "15000"}) == (15_000, True)
+    assert stated_budget({"budget": "15k each"}) == (15_000, True)
+    assert stated_budget({"budget_inr": 300000}) == (300_000, False)
+    assert stated_budget({"destination": "Goa"}) is None
+
+
+def test_split_uses_the_playbook_table() -> None:
+    budget = split(300_000, {"Travel": 35, "Stay": 30, "Food": 15, "Fun": 12, "Buffer": 8})
+    assert budget is not None
+    assert [line.amount_inr for line in budget.lines] == [105_000, 90_000, 45_000, 36_000, 24_000]
+
+
+def test_split_refuses_a_table_that_does_not_add_up() -> None:
+    assert split(1000, {"A": 50, "B": 40}) is None
+    assert split(0, {"A": 100}) is None
+
+
+@given(st.integers(min_value=1, max_value=10**9), st.lists(st.integers(1, 40), min_size=1, max_size=6))
+def test_lines_always_add_up(total: int, raw: list[int]) -> None:
+    shares = {f"L{i}": p for i, p in enumerate(raw)}
+    shares[f"L{len(raw)}"] = 0
+    remainder = 100 - sum(raw)
+    if remainder < 0:
+        return
+    shares[f"L{len(raw)}"] = remainder
+    budget = split(total, shares)
+    assert budget is not None
+    assert sum(line.amount_inr for line in budget.lines) == total
+    assert all(line.amount_inr >= 0 for line in budget.lines)

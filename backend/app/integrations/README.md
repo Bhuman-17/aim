@@ -11,3 +11,5 @@ Outside services that are not the model. `web_search.py`: Tavily first, Exa as f
 `object_storage.py`: the optional private R2 bucket (R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME; all four or none; R2_ENABLED=false turns it off). Uploaded PDFs are kept at `users/<user id>/documents/<document id>.pdf`; `signed_url` makes a 5-minute link; `delete_prefix` removes one user's folder ("delete my account"). Every failure is a `StorageError` with the S3 error code only.
 
 Tests never reach Redis or R2: `tests/conftest.py` forces REDIS_ENABLED and R2_ENABLED to false, and the tests use fakeredis and moto.
+
+`images.py`: one picture per plan card. Unsplash (`UNSPLASH_ACCESS_KEY`, photographer credit + UTM link, cached per query in the process) or, without a key or on any error, the playbook's illustration from `frontend/public/illustrations/<playbook>.svg`.
