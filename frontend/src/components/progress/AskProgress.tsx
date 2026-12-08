@@ -2,7 +2,9 @@
 // Called by: pages/DashboardPage.tsx.  Calls: hooks/useProgress.ts (POST /progress/ask).
 // Tested in: pages/DashboardPage.test.tsx.
 // The answer's numbers come from allow-listed database queries; the model only words them.
+// A used-up daily AI limit is shown as a calm notice, not a red error.
 import { useState } from "react";
+import { isLimitReached } from "../../api/apiClient";
 import { useAskProgress } from "../../hooks/useProgress";
 
 const EXAMPLES = ["How much did I study last week?", "Which goal got most time this month?", "What's coming up?"];
@@ -65,11 +67,16 @@ export function AskProgress() {
         </p>
       )}
       {ask.data && <p className="whitespace-pre-wrap rounded-xl bg-accent-soft px-3 py-2 text-accent-ink">{ask.data.answer}</p>}
-      {ask.error && (
-        <p role="alert" className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">
-          {ask.error.message}
-        </p>
-      )}
+      {ask.error &&
+        (isLimitReached(ask.error) ? (
+          <p role="status" className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent-ink">
+            {ask.error.message}
+          </p>
+        ) : (
+          <p role="alert" className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">
+            {ask.error.message}
+          </p>
+        ))}
     </section>
   );
 }

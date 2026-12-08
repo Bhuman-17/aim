@@ -1,5 +1,5 @@
 """
-Team management on a real database (needs migration 0006): delete a team, unshare a goal, leave.
+Team management on a real database (needs migration 0007): delete a team, unshare a goal, leave.
 
 Proves:
   * non-owners (member, lead) can't delete the team or unshare a goal: neither through the service
@@ -9,7 +9,8 @@ Proves:
     the goal still exists in their PERSONAL space (not a team space) with the same steps and
     sessions as before, and the other members can no longer see it; team events go back to the
     people who added them;
-  * unsharing keeps the goal, its steps and its sessions;
+  * unsharing keeps the goal, its steps and its sessions; the person who shared a goal may unshare
+    it too (0007), but a lead or member who didn't share it still may not;
   * leaving takes your shared goals back with you (same checks as above) and hands your steps on
     the team's other goals back to their creators; the owner can't leave;
   * the three routes (DELETE /teams/{id}, DELETE /teams/{id}/goals/{goal}, DELETE
@@ -334,6 +335,26 @@ def test_unsharing_keeps_the_goal_its_steps_and_sessions(db, people):
     _assert_invisible_to(people, ("alice",), plan.goal)
 
 
+def test_the_sharer_can_unshare_their_goal_but_others_cannot(db, people):
+    team_id = _team(people, {"bob": "member", "carol": "lead"})
+    plan = _goal(people, "bob", "Bob shared")
+    team_service.share_goal(people.as_("bob"), team_id, plan.goal)
+    before = _seen(people, "bob", plan.goal)
+
+    # Carol (a lead) didn't share it: refused by the service and by the database function itself.
+    with pytest.raises(ForbiddenError):
+        team_service.unshare_goal(people.as_("carol"), team_id, plan.goal)
+    people.as_("carol")
+    with pytest.raises(DBAPIError) as refused, db.begin_nested():
+        db.execute(text("SELECT app_unshare_goal(:x)"), {"x": plan.goal})
+    assert getattr(refused.value.orig, "sqlstate", None) == "42501"
+
+    out = team_service.unshare_goal(people.as_("bob"), team_id, plan.goal)  # Bob, a member, shared it
+    assert out.goal_id == plan.goal
+    _assert_back_with_creator(people, "bob", plan.goal, before)
+    _assert_invisible_to(people, ("alice", "carol"), plan.goal)
+
+
 def test_leaving_takes_your_goals_back_and_hands_your_steps_back(db, people):
     team_id = _team(people, {"bob": "member"})
     bobs = _goal(people, "bob", "Bob shared")
@@ -411,13 +432,13 @@ def test_route_delete_team(db, people, api):
 
 
 def test_route_unshare_goal(db, people, api):
-    team_id = _team(people, {"bob": "member"})
+    team_id = _team(people, {"bob": "member", "carol": "lead"})
     plan = _goal(people, "bob", "Bob shared")
     team_service.share_goal(people.as_("bob"), team_id, plan.goal)
     before = _seen(people, "bob", plan.goal)
 
     path = f"/teams/{team_id}/goals/{plan.goal}"
-    assert api.call("bob", "DELETE", path).status_code == 403  # not even the goal's creator
+    assert api.call("carol", "DELETE", path).status_code == 403  # a lead who didn't share it
     answer = api.call("alice", "DELETE", path)
     assert answer.status_code == 200, answer.text
     assert answer.json() == {"goal_id": str(plan.goal), "moved_sessions": 0}

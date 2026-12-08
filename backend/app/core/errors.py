@@ -53,6 +53,13 @@ class ConflictError(PilotError):
     code = "conflict"
 
 
+class UsageLimitError(PilotError):
+    """A daily AI limit is used up (core/usage_limit.py). Friendly: it says what still works."""
+
+    status_code = 429
+    code = "limit_reached"
+
+
 class UnauthorizedError(PilotError):
     status_code = 401
     code = "unauthorized"

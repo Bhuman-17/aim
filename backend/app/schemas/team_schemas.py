@@ -100,6 +100,7 @@ class TeamGoalOut(BaseModel):
     title: str
     deadline: datetime
     status: str
+    shared_by: uuid.UUID  # the goal's creator: they (or the owner) may unshare it
     steps: list[TeamStepOut]
 
 

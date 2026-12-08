@@ -37,7 +37,7 @@ class Settings(BaseSettings):
         env_file=ROOT_ENV_FILE,  # a missing file is fine (e.g. on Render, values come from the dashboard)
         env_file_encoding="utf-8",
         env_ignore_empty=True,  # "NAME=" with no value -> use the default
-        extra="ignore",  # VITE_*, E2E_* and FinDoc leftovers are ignored here
+        extra="ignore",  # VITE_*, E2E_*, FinDoc leftovers and retired names (R2_*, REDIS_*) are ignored
     )
 
     # ===== App =====
@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     chat_reasoning_effort: str = "low"
     chat_agent_planner_effort: str = "medium"
     provider_requests_per_minute: int = 60
+    # Cost guard (core/usage_limit.py): paid model calls per day; 0 = off (refused in production).
+    ai_calls_per_user_per_day: int = Field(default=150, ge=0)
+    ai_calls_per_day: int = Field(default=1500, ge=0)
 
     # ===== Web search (Tavily first, Exa as fallback; through MCP when enabled) =====
     mcp_enabled: bool = True
@@ -95,21 +98,16 @@ class Settings(BaseSettings):
     sentry_dsn: str = ""
 
     # ===== Email =====
+    # smtp (default) or an HTTPS email API: resend | postmark | brevo (for hosts that block SMTP ports,
+    # like Render's free plan). Nothing configured = invites show a copy-link instead.
+    email_provider: Literal["smtp", "resend", "postmark", "brevo"] = "smtp"
+    email_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
     smtp_password: str = ""
     application_email: str = ""
     support_email: str = ""
-
-    # ===== Storage and cache (used from hosting onwards) =====
-    r2_bucket_name: str = ""
-    r2_endpoint_url: str = ""
-    r2_access_key_id: str = ""
-    r2_secret_access_key: str = ""
-    redis_enabled: bool = False
-    redis_url: str = ""
-    redis_key_prefix: str = "aim:"
 
     default_timezone: str = "Asia/Kolkata"
 
@@ -162,6 +160,10 @@ class Settings(BaseSettings):
             problems.append("OPENAI_API_KEY must be set")
         if self.log_level.upper() == "DEBUG":
             problems.append("LOG_LEVEL must not be DEBUG (debug logs may contain personal data)")
+        if not self.ai_calls_per_user_per_day or not self.ai_calls_per_day:
+            problems.append(
+                "AI_CALLS_PER_USER_PER_DAY and AI_CALLS_PER_DAY must be above 0 (the cost guard must be on)"
+            )
         if self.bootstrap_demo_data:
             problems.append("BOOTSTRAP_DEMO_DATA must be false")
         return problems

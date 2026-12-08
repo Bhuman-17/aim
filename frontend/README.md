@@ -15,6 +15,10 @@ React 18 + Vite + TypeScript + Tailwind + TanStack Query. Auth0 when `VITE_AUTH_
 Rules: every page is wrapped in `ErrorBoundary` (see `App.tsx`); use `min-h-dvh`, not `100vh`;
 test on a 390 px phone width and in WebKit as well as Chromium.
 
+Every API call goes through `src/api/wake.ts` (`fetchWithWakeup`): when the free API host is asleep
+it shows "Waking up the server…" (`components/common/WakeBanner.tsx`) and waits up to ~90 s instead
+of failing.
+
 Settings come from the ONE root `.env` (`vite.config.ts` → `envDir: ".."`); only `VITE_*` values reach the browser.
 
 ## Hosting (Vercel)

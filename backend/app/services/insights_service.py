@@ -5,7 +5,7 @@ Called by: services/chat_service.py (InsightsRunner in AgentDeps, for the chat's
            api/routes/insights_routes.py (POST /api/v1/insights/ask, the Progress screen's Ask box)
 Calls:     skills/periods.py (label -> dates), repositories/insights_repository.py (allow-listed
            SQL through guardrails/sql_guard.py), guardrails/input_guard.py,
-           agents/safety_gate_agent.py and agents/insights_agent.py
+           agents/safety_gate_agent.py and agents/insights_agent.py, core/usage_limit.py (cost guard)
 Tested in: tests/unit/services/test_insights_service.py, tests/integration/test_insights.py
 
 Every number the user reads is written here by code ("3 h 20 min"), from database rows; the model
@@ -26,8 +26,9 @@ from langchain_core.messages import HumanMessage
 
 from app.agents import insights_agent, safety_gate_agent
 from app.agents.common import AgentDeps
-from app.agents.llm import LlmGateway
+from app.agents.llm import LlmGateway, MeteredGateway
 from app.core.errors import ForbiddenError, ValidationFailedError
+from app.core.usage_limit import get_budget
 from app.core.user_context import UserContext
 from app.guardrails.input_guard import InputRejectedError, clean_message
 from app.integrations.web_search import WebSearch
@@ -128,7 +129,15 @@ def ask(
         if user is None or user.terms_accepted_at is None:
             raise ForbiddenError("Please read and accept how AIm works first.")
         today = ctx.now().date()
-    deps = AgentDeps(llm=gateway(), search=search(), today=today, insights=InsightsRunner(open_ctx))
+        user_id = ctx.user_id
+    budget = get_budget()
+    budget.check(user_id)  # the cost guard: a friendly 429 before any model call
+    deps = AgentDeps(
+        llm=MeteredGateway(gateway(), budget, user_id),
+        search=search(),
+        today=today,
+        insights=InsightsRunner(open_ctx),
+    )
     config: Any = {"configurable": {"deps": deps}}
     state: Any = {"messages": [HumanMessage(text)]}
     verdict = safety_gate_agent.judge(state, config)

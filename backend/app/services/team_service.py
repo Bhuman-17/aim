@@ -137,6 +137,7 @@ def get_team(ctx: UserContext, space_id: uuid.UUID) -> TeamDetailOut:
                 title=g.title,
                 deadline=g.deadline,
                 status=g.status,
+                shared_by=g.created_by,
                 steps=[
                     TeamStepOut(
                         id=s.id,
@@ -304,13 +305,15 @@ def delete_team(ctx: UserContext, space_id: uuid.UUID) -> TeamDeletedOut:
 
 
 def unshare_goal(ctx: UserContext, space_id: uuid.UUID, goal_id: uuid.UUID) -> GoalUnsharedOut:
-    """Owner only. The goal goes back to its creator's personal space with its steps and sessions."""
+    """The owner, or the person who shared it (its creator). The goal goes back to the creator's
+    personal space with its steps and sessions. Needs migration 0007 (app_unshare_goal allows the
+    creator); the database function checks the same rule again."""
     role = _role(ctx, space_id)
     goal = goal_repository.get_goal(ctx.db, goal_id)
     if goal is None or goal.space_id != space_id:
         raise NotFoundError("Goal")
-    if role != MemberRole.OWNER:
-        raise ForbiddenError("Only the team's owner can unshare a goal.")
+    if role != MemberRole.OWNER and goal.created_by != ctx.user_id:
+        raise ForbiddenError("Only the team's owner or the person who shared it can unshare a goal.")
     moved = _definer(ctx, lambda: team_repository.unshare_goal(ctx.db, goal_id), "Goal")
     return GoalUnsharedOut(goal_id=goal_id, moved_sessions=moved)
 
@@ -345,6 +348,7 @@ def share_goal(ctx: UserContext, space_id: uuid.UUID, goal_id: uuid.UUID) -> Tea
         title=goal.title,
         deadline=goal.deadline,
         status=goal.status,
+        shared_by=goal.created_by,
         steps=[
             TeamStepOut(
                 id=s.id,

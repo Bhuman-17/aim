@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, time
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -61,3 +62,16 @@ class MeOut(BaseModel):
     terms_accepted_at: datetime | None  # None = show the consent screen first
     spaces: list[SpaceOut]
     preferences: PreferencesOut
+
+
+# "Delete my account": the user types this word to confirm (the screen asks for exactly this).
+DELETE_ACCOUNT_CONFIRMATION = "DELETE"
+
+
+class AccountDeleteIn(BaseModel):
+    confirm: Literal["DELETE"]  # anything else is refused with 422 before anything is deleted
+
+
+class AccountDeletedOut(BaseModel):
+    teams_deleted: int  # teams I owned, deleted like "Delete team"
+    teams_left: int  # teams I was in, left like "Leave team"

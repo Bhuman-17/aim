@@ -2,7 +2,7 @@
 team_routes.py — HTTP endpoints for Teams-lite. No business logic here.
 
 Called by: the frontend (src/api/teamsApi.ts)
-Calls:     services/team_service.py, integrations/mailer.py (the SMTP mailer, as a dependency)
+Calls:     services/team_service.py, integrations/mailer.py (SMTP or HTTPS mailer, as a dependency)
 Tested in: tests/integration/test_teams.py, tests/integration/test_team_management.py
 
   POST   /api/v1/teams                                create a team (you are the owner)
@@ -15,7 +15,7 @@ Tested in: tests/integration/test_teams.py, tests/integration/test_team_manageme
   PATCH  /api/v1/teams/{id}/members/{user_id}         change a role
   DELETE /api/v1/teams/{id}/members/{user_id}         remove someone, or leave (your own id)
   POST   /api/v1/teams/{id}/goals                     share one of my goals with the team
-  DELETE /api/v1/teams/{id}/goals/{goal_id}           unshare (owner; the goal goes back to its creator)
+  DELETE /api/v1/teams/{id}/goals/{goal_id}           unshare (owner or the sharer; back to its creator)
   PATCH  /api/v1/teams/{id}/steps/{step_id}           assign a step (or unassign)
   GET    /api/v1/teams/{id}/free-slots?start&end&minutes   times when everyone is free
 """
@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_user_context
 from app.core.config import get_settings
 from app.core.user_context import UserContext
-from app.integrations.mailer import Mailer, SmtpMailer
+from app.integrations.mailer import Mailer, build_mailer
 from app.schemas.team_schemas import (
     CommonSlotOut,
     GoalUnsharedOut,
@@ -53,7 +53,7 @@ router = APIRouter(prefix="/teams", tags=["teams"])
 
 
 def get_mailer() -> Mailer:
-    return SmtpMailer(get_settings())
+    return build_mailer(get_settings())
 
 
 class AcceptIn(BaseModel):

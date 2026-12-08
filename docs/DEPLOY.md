@@ -4,6 +4,9 @@ How to run AIm for real users: the settings it needs, migrations, starting it, c
 rolling back. This is written for the planned setup (API on Render from `backend/Dockerfile`,
 web app on Vercel, Postgres on Neon), but every step is plain Postgres + a container + static files.
 
+**First deploy? Follow `docs/DEPLOY_CHECKLIST.md`** (click-by-click, in order), then run
+`./scripts/smoke.sh <api-url> <frontend-url>`.
+
 > Nothing here has been deployed yet. The production checks run in the unit tests
 > (`tests/unit/api/test_app_security.py`). The Docker image has not been built on the dev machine,
 > because Docker isn't installed there.
@@ -25,7 +28,8 @@ any secret in it has a value. In production, set the values in the host's dashbo
 | `FRONTEND_URL` | `https://<your web app>` | The **only** CORS origin, and the link in invite emails |
 | `AUTH_MODE` | `auth0` | The local sign-in is refused in production |
 | `AUTH0_DOMAIN`, `API_AUDIENCE` | from Auth0 | Token checks |
-| `ALGORITHMS`, `AUTH0_ROLE_NAMESPACE`, `ADMIN_ROLES` | as in Auth0 | Token checks / roles |
+| `ALGORITHMS`, `ADMIN_ROLES` | `["RS256"]`, as in Auth0 | Token checks / roles |
+| `AUTH0_ROLE_NAMESPACE` | e.g. `https://aim.app` | Namespace of the custom claims the Auth0 Action adds (`<namespace>/email`, `/email_verified`, `/name`). Without them users have no email, and **team invites can't be accepted** |
 | `DB_URL` | `postgresql+psycopg://pilot_app:…@<prod host>/…` | **App role** (row-level security applies) |
 | `DB_MIGRATION_URL` | `postgresql+psycopg://<owner>:…@<prod host>/…` | Owner role, for migrations **only** |
 | `OPENAI_API_KEY` | key | All agents and embeddings |
@@ -33,17 +37,33 @@ any secret in it has a value. In production, set the values in the host's dashbo
 
 ### API: optional
 
+**Cost guard** (dev and production share one OpenAI key): `AI_CALLS_PER_USER_PER_DAY` (default
+`150`) and `AI_CALLS_PER_DAY` (default `1500`) cap paid model calls per user and for everyone, per
+day. One call is one chat-model answer or one embeddings request (a PDF is one per ~96 chunks); the
+moderation check is free and not counted. When a limit is used up, the chat answers with a calm
+message, and upload and the Progress "Ask" box show a calm notice (HTTP 429 `limit_reached`).
+Plans, calendar and progress keep working. `0` switches a limit off, which production refuses.
+The counts live in the API's memory: they reset at midnight (`DEFAULT_TIMEZONE`) and on every
+restart, and dev and production count separately. **Also set a monthly budget limit on the OpenAI
+project** (OpenAI dashboard → Settings → Limits); that is the hard cap, the app's guard only stops
+runaways.
+
 `TAVILY_API_KEY` / `EXA_API_KEY` (web sources for plans; without them plans cite fewer URLs),
 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_BASE_URL` (tracing), `SENTRY_DSN`
 (errors; no personal data is sent), `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` /
-`APPLICATION_EMAIL` (team invites; without them the app shows a copy-link instead),
-model names and rate limits (defaults are fine). `R2_*` and `REDIS_*` are not used yet.
+`APPLICATION_EMAIL` (team invites; without them the app shows a copy-link instead). Render's free plan
+blocks outgoing SMTP, so there set `EMAIL_PROVIDER` to `resend`, `postmark` or `brevo` and
+`EMAIL_API_KEY` to that service's API key (Postmark: the *Server API token*), plus `APPLICATION_EMAIL`
+(a sender address the service has verified) and optionally `SUPPORT_EMAIL` (reply-to). No account is
+chosen for you: any one of the three works, the SMTP settings are then ignored, and the copy-link
+fallback stays when sending fails,
+model names and rate limits (defaults are fine).
 
 **The API refuses to start** in production while any of these is wrong. The error lists the setting
 names, never their values (`Settings.production_problems()`):
 local sign-in, missing Auth0 settings, `FRONTEND_URL` not `https://` or pointing at localhost or using
 `*`, `DB_URL` on localhost or using the same role as `DB_MIGRATION_URL`, no OpenAI key, `DEBUG` logs,
-demo data.
+demo data, a cost-guard limit set to `0`.
 
 ### Web app (Vercel): build-time values
 
@@ -116,7 +136,20 @@ Every unknown path must fall back to `index.html`, because routes like `/teams/<
 rewritten to `/index.html`, but a real file (the JS, CSS and images in `dist/`) is always served first.
 Set the Vercel project's root folder to `frontend` (build `npm run build`, output `dist`).
 
+**Cold starts (Render free):** the API sleeps after 15 quiet minutes and takes about a minute to
+wake. The web app handles it (`frontend/src/api/wake.ts`): a request that hangs, fails to connect or
+gets a 502/503/504 from Render's proxy makes it check `GET /api/v1/health`. If that doesn't answer,
+it shows "Waking up the server…", polls with backoff for up to about 90 seconds, then sends the
+request again. A change (POST/PATCH/DELETE) is re-sent only if the server was really down, so
+nothing is sent twice.
+
+**Memory (Render free has 512 MB):** the API uses about 150 MB. The worst upload the app accepts
+(15 MB, 300 pages of dense text, ~17,000 chunks) adds about 180 MB, because embeddings are fetched
+in groups and kept as 4-byte floats (`backend/tests/perf/README.md`).
+
 ### Check it
+
+`./scripts/smoke.sh <api-url> <frontend-url>` runs the checks below that need no sign-in.
 
 | Check | Expect |
 | --- | --- |

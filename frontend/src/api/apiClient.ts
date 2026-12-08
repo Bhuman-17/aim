@@ -1,8 +1,11 @@
 // apiClient.ts — The one place that talks HTTP to the backend.
-// Called by: src/api/*Api.ts.  Calls: fetch, with the Auth0 token when AUTH_MODE=auth0.
-// Errors from the backend ({code, message}) become an ApiError with a readable message.
+// Called by: src/api/*Api.ts.  Calls: api/wake.ts fetchWithWakeup (rides out a sleeping server),
+// with the Auth0 token when AUTH_MODE=auth0.
+// Errors from the backend ({code, message}) become an ApiError with a readable message;
+// isLimitReached() tells a used-up daily AI limit apart from a real error.
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
+import { API_URL } from "./config";
+import { fetchWithWakeup } from "./wake";
 
 type TokenGetter = () => Promise<string | null>;
 let getToken: TokenGetter = async () => null;
@@ -10,6 +13,11 @@ let getToken: TokenGetter = async () => null;
 /** Called once by AuthGate so every request carries the signed-in user's token. */
 export function setTokenGetter(getter: TokenGetter): void {
   getToken = getter;
+}
+
+/** The daily AI limit is used up (backend cost guard, 429 "limit_reached"): show it calmly, not as an error. */
+export function isLimitReached(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "limit_reached";
 }
 
 export class ApiError extends Error {
@@ -31,7 +39,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
 export { API_URL };
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetchWithWakeup(`${API_URL}${path}`, {
     ...options,
     headers: { ...(await authHeaders()), ...options.headers },
   });

@@ -3,18 +3,22 @@ llm.py — The one door to the language model: structured answers and the modera
 
 Called by: every agent in this folder (through AgentDeps.llm), services/chat_service.py (builds it)
 Calls:     langchain-openai (ChatOpenAI, structured output), the OpenAI moderation endpoint
-Tested in: tests/unit/agents/test_graph.py (with tests/fakes/fake_llm.py instead of this class)
+Tested in: tests/unit/agents/test_graph.py (with tests/fakes/fake_llm.py instead of this class),
+           tests/unit/core/test_usage_limit.py (MeteredGateway)
 
 Rules:
   * Agents never import ChatOpenAI themselves; they ask the gateway for a Pydantic object.
     Tests swap in a fake gateway, so the default test run never calls OpenAI.
   * Two tiers: SMART (Safety review, Clarifier, Curriculum, Critic) and FAST (Router, Conversation).
+  * MeteredGateway wraps any gateway for one user: each model answer is counted against the daily
+    cost guard (core/usage_limit.py) BEFORE it is sent; the free moderation check is not counted.
   * `trace=False` keeps a call out of Langfuse. The Safety Gate always uses it: only the verdict
     category is logged, never the user's text (CLAUDE.md, Safety Gate).
 """
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -22,6 +26,8 @@ from typing import Any, Protocol
 
 from langchain_core.messages import BaseMessage, SystemMessage
 from pydantic import BaseModel
+
+from app.core.usage_limit import DailyBudget
 
 
 class Tier(StrEnum):
@@ -87,3 +93,22 @@ class OpenAIGateway:
             name for name, value in result.categories.model_dump(by_alias=True).items() if value is True
         }
         return ModerationResult(flagged=result.flagged, categories=frozenset(flagged_categories))
+
+
+class MeteredGateway:
+    """One user's gateway with the cost guard in front: raises UsageLimitError instead of calling the
+    model once that user (or the whole app) has used today's calls."""
+
+    def __init__(self, inner: LlmGateway, budget: DailyBudget, user_id: uuid.UUID) -> None:
+        self._inner = inner
+        self._budget = budget
+        self._user_id = user_id
+
+    def structured[M: BaseModel](
+        self, tier: Tier, schema: type[M], system: str, messages: Sequence[BaseMessage], trace: bool = True
+    ) -> M:
+        self._budget.charge(self._user_id)
+        return self._inner.structured(tier, schema, system, messages, trace)
+
+    def moderate(self, text: str) -> ModerationResult:
+        return self._inner.moderate(text)  # free at OpenAI: not counted

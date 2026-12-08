@@ -1,5 +1,5 @@
 // SharedGoals.tsx — The team's goals with their steps and who does each one; share one of your goals;
-// the owner can unshare a goal (it goes back to its creator with its steps and sessions).
+// the owner, or the person who shared it, can unshare a goal (it goes back to its creator with its steps and sessions).
 // Called by: pages/TeamPage.tsx.  Calls: hooks/useTeams.ts, hooks/usePilotData.ts (your goals).
 // Tested in: pages/TeamPage.test.tsx.
 // Assigning a step moves its future sessions into that person's calendar; if some now overlap their
@@ -66,7 +66,7 @@ export function SharedGoals({ team }: { team: TeamDetail }) {
                 · due {new Date(goal.deadline).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
               </span>
             </h3>
-            {team.my_role === "owner" &&
+            {(team.my_role === "owner" || goal.shared_by === me?.user_id) &&
               (unsharing === goal.id ? (
                 <span className="flex gap-1">
                   <button

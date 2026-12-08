@@ -1,17 +1,27 @@
 """
-me_service.py — The signed-in user's profile, spaces and preferences.
+me_service.py — The signed-in user's profile, spaces and preferences, and deleting the account.
 
 Called by: api/routes/me_routes.py
 Calls:     repositories/user_repository.py
-Tested in: tests/integration/test_me_routes.py
+Tested in: tests/integration/test_me_routes.py, tests/integration/test_delete_account.py,
+           tests/unit/services/test_me_service.py
 """
 
 from __future__ import annotations
 
-from app.core.errors import NotFoundError
+from sqlalchemy.exc import DBAPIError
+
+from app.core.errors import ForbiddenError, NotFoundError
 from app.core.user_context import UserContext
 from app.repositories import user_repository
-from app.schemas.me_schemas import MeOut, PreferencesOut, PreferencesUpdate, SpaceOut
+from app.schemas.me_schemas import (
+    AccountDeletedOut,
+    AccountDeleteIn,
+    MeOut,
+    PreferencesOut,
+    PreferencesUpdate,
+    SpaceOut,
+)
 
 
 def get_me(ctx: UserContext) -> MeOut:
@@ -46,3 +56,18 @@ def accept_terms(ctx: UserContext) -> MeOut:
     if user.terms_accepted_at is None:
         user_repository.set_terms_accepted(ctx.db, user, ctx.now())
     return get_me(ctx)
+
+
+def delete_account(ctx: UserContext, data: AccountDeleteIn) -> AccountDeletedOut:
+    """Deletes the signed-in user and only their own data (migration 0008's app_delete_my_account,
+    which acts on the current user only). `data.confirm` was already checked by the schema."""
+    del data  # its only job is to prove the user typed the confirmation
+    try:
+        with ctx.db.begin_nested():
+            counts = user_repository.delete_my_account(ctx.db)
+    except DBAPIError as error:
+        if getattr(error.orig, "sqlstate", None) == "42501":
+            raise ForbiddenError("You need to be signed in to delete your account.") from error
+        raise
+    ctx.db.expire_all()  # the function deleted rows behind the ORM's back
+    return AccountDeletedOut(**counts)

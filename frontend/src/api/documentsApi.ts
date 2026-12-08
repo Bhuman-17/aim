@@ -1,9 +1,11 @@
 // documentsApi.ts — Your notes: upload a PDF (multipart), list them, delete one.
-// Called by: hooks/useDocuments.ts.  Calls: fetch with apiClient's auth token; apiClient.apiRequest.
+// Called by: hooks/useDocuments.ts.  Calls: api/wake.ts fetchWithWakeup with apiClient's auth token;
+// apiClient.apiRequest.
 // Tested in: components/chat/NotesPicker.test.tsx (mocked).
 // Upload sends FormData, so the browser sets the multipart Content-Type itself (not JSON).
 import type { NoteDocument } from "../types/api";
 import { API_URL, ApiError, apiRequest, authHeaders } from "./apiClient";
+import { fetchWithWakeup } from "./wake";
 
 export const MAX_UPLOAD_MB = 15;
 
@@ -16,7 +18,7 @@ export const documentsApi = {
     if (goalId) form.append("goal_id", goalId);
     const headers = await authHeaders();
     delete headers["Content-Type"]; // the browser adds multipart/form-data with its boundary
-    const response = await fetch(`${API_URL}/documents`, { method: "POST", headers, body: form });
+    const response = await fetchWithWakeup(`${API_URL}/documents`, { method: "POST", headers, body: form });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new ApiError(response.status, body.code ?? "error", body.message ?? "That file couldn't be uploaded.");

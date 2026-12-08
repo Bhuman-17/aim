@@ -4,6 +4,153 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## 0007 + 0008 applied to aim-dev, and the three night branches combined, 8 Dec 2026 (branch `night/2026-12-07-delete-account`, not merged)
+
+- **aim-dev is at 0008.** Backup first: `C:/Users/Bhuman Wadekar/aim-dev-backup-0006.sql` (pg_dump 18,
+  764 KB, complete, records version 0006). Both 0006→0007 and 0007→0008 applied without errors; no SQL
+  was changed on aim-dev.
+- **One branch for one pull request:** `night/2026-12-07` (tasks 10–14 and the morning summary below)
+  is merged into `night/2026-12-07-delete-account`, which already held the unshare branch. Git
+  reported **no conflicts**. This file was changed on one side only, so both entries are simply
+  kept, newest first.
+- Two fixes after the merge (`d18f36d`, tests only):
+  - **a11y fixture.** `e2e/phone-a11y.spec.ts` gets `shared_by` back on its team goal. It was removed
+    on the night branch, where `TeamGoal` had no such field. `e2e/` isn't type-checked, so tsc didn't
+    flag it.
+  - **act warning.** `src/api/wake.test.ts` waits for the woken request inside `act()`, so React no
+    longer warns "update to WakeBanner … not wrapped in act". This came from task 2, not from the merge.
+- **`./scripts/qa.sh` PASSED** on the combined branch (twice; the second run after the fixes):
+  - backend: 294 unit tests, and **35 database tests passed, 0 skipped**, including the pgvector PDF
+    upload, the delete-account tests and the sharer test;
+  - frontend: 65 vitest and **24 e2e** (laptop Chromium + iPhone WebKit);
+  - gitleaks: clean; the Alembic `path_separator` warning is gone.
+- The test-data report still shows 408 rows and 98 `test|` users, unchanged since last night, so no test
+  left data behind.
+- Applying the migrations earlier this morning took 7 QA runs on the delete-account branch alone,
+  because the Wi-Fi router's DNS (192.168.29.1) kept refusing the Neon host. DNS is now on 1.1.1.1,
+  and both QA runs on the combined branch passed first time.
+
+**Next action:** review and merge `night/2026-12-07-delete-account` into `main` (one pull request; it
+contains all three night branches). Then see the "Needs you" list below: the test-data clean-up, the
+Auth0 Action and the deploy.
+
+---
+
+## ☀ Morning summary — overnight run 7→8 Dec 2026 (branch `night/2026-12-07`, not merged)
+
+**Final QA on `night/2026-12-07`:** `./scripts/qa.sh` **PASSED** at 00:43 on 8 Dec.
+- Backend: 291 unit tests. **Database tests: 31 passed, 0 skipped** (aim-dev at 0006). The
+  leftover check found no new `test|` users.
+- Frontend: 62 vitest. e2e: 24 (laptop Chromium + iPhone WebKit). gitleaks: clean.
+- It took 3 tries: the first 2 stopped on Neon DNS failures, not on test failures.
+- Since last night: backend unit tests 252 → 291, database tests 29 → 31, vitest 41 → 62, e2e 2 → 24.
+
+### Tasks
+| # | Task | Status | Where |
+| --- | --- | --- | --- |
+| 1 | Cost guard (per-user + app-wide daily limits on model calls) | **Done** | `1eae7ca` |
+| 2 | Cold starts: "Waking up the server…", retries ~90 s | **Done** | `e8c2e50` |
+| 3 | 300-page, 15 MB PDF under 512 MB | **Done**: peak 1,181 MB → 323 MB, same stored vectors | `76a0be9` |
+| 4 | Auth0 path against a fake Auth0 | **Done**, 2 bugs fixed | `924f7c5` |
+| 5 | `docs/DEPLOY_CHECKLIST.md` + `scripts/smoke.sh` | **Done** | `01aee8a` |
+| 6 | Goal detail page (read-only) | **Done** | `8138c79` |
+| 7 | Email over HTTPS (resend / postmark / brevo) | **Done** (no account picked) | `c1977fe` |
+| 8 | Unshare by the sharer | **Done on its own branch, migration 0007 NOT applied** | `3399cb7`, `ce9a513` on `night/2026-12-07-unshare-by-sharer` |
+| 9 | Delete my account | **Done on its own branch, migration 0008 NOT applied** | `a87aaed` on `night/2026-12-07-delete-account` |
+| 10 | More e2e: team + share, PDF + `[p. N]`, Progress charts | **Done** (6 runs: 3 flows × 2 browsers) | `da63249` |
+| 11 | 375 px + axe in Playwright | **Done**: 8 pages × 2 browsers, 1 serious issue fixed | `f43c602` |
+| 12 | Test-data clean-up, dry run | **Done**: nothing deleted | `b8e91a1` |
+| 13 | Remove R2, Redis, `VITE_SENTRY_DSN` | **Done** | `bd11e77` |
+| 14 | Alembic `path_separator` warning | **Done** | `b425a58` |
+| extra | Calendar hid anything before 06:00 | **Fixed** (found by the e2e after midnight) | `fe6f3f9` |
+
+### Branches created (all pushed, nothing merged, `main` untouched)
+- `night/2026-12-07`: tasks 1–7 and 10–14. No migration, so it runs on aim-dev as it is (0006).
+- `night/2026-12-07-unshare-by-sharer`: task 8 + **migration 0007**, on top of task 7.
+- `night/2026-12-07-delete-account`: task 9 + **migration 0008**, on top of the unshare branch
+  (0007 → 0008, so merge them in that order).
+
+### Migrations waiting (none applied; aim-dev is still at 0006, its data untouched)
+- **0007** replaces `app_unshare_goal`: the owner OR the person who shared the goal may unshare.
+  No table, policy or data change.
+- **0008** adds `app_delete_my_account()`. It acts only on the signed-in user and has no user id
+  argument. Teams you own are deleted like "Delete team", teams you're in are left like "Leave
+  team", then only your own rows go. Additive (one new function).
+- **Both were run for real on a throwaway Postgres 18** in the scratchpad (not aim-dev; now
+  deleted). It had no pgvector, so 0004's two tables were made with a plain array column instead.
+  - 0001→0008 upgraded cleanly, and 0008→0007 downgraded cleanly.
+  - At 0008: 34 of 35 database tests passed, including the 3 new delete-account tests and the new
+    sharer test. The 1 failure is the pgvector upload test, which can't run there.
+  - At 0007: the team tests passed (8/8). My commit `ce9a513` says "30 integration
+    tests pass"; the true count at 0007 was 31 of 32. Corrected here rather than rewriting pushed history.
+- To apply, after reviewing: check out the branch, then
+  `cd backend && uv run alembic upgrade head`, then `./scripts/qa.sh`. Undo: `uv run alembic downgrade 0006`.
+
+### Decisions I made for you (change any of them)
+- **Cost guard**:
+  - counts in memory per API process, so it resets on restart; a persistent counter needs a table,
+    which would mean a migration;
+  - production refuses a limit of 0;
+  - embeddings count once per request; moderation and notes-search question embeddings aren't counted;
+  - **set an OpenAI project budget as the hard cap** (`docs/DEPLOY.md`).
+- **Auth0**:
+  - only a *verified* email is trusted;
+  - sessions use refresh tokens in localStorage, so iPhone Safari stays signed in. This needs
+    "Refresh Token Rotation" and "Allow Offline Access" switched on in Auth0;
+  - `AUTH0_ROLE_NAMESPACE` doubles as the custom-claims namespace.
+- **Email**: `EMAIL_PROVIDER=smtp` stays the default. resend / postmark / brevo work once you pick one
+  and set `EMAIL_API_KEY`. A failed send keeps the copy-link.
+- **Delete account**:
+  - sessions you did on a teammate's goal are deleted with you (they are your record);
+  - teammates' past sessions on *your* goals go with your goals;
+  - your Auth0 login is not deleted (the app has no Auth0 management key), so signing in again
+    starts a new, empty account;
+  - added a **Sign out** button on the You page (Auth0 mode only); there wasn't one.
+- **e2e**: Playwright now uses 2 workers. With more, dev-mode Vite compiled lazy pages too slowly and
+  the existing main flow timed out as well. Added the `@axe-core/playwright` dev dependency.
+- **Calendar**: the prev/next arrows are text now. FullCalendar's icon font was an unnamed image to
+  screen readers (axe, serious).
+
+### Needs you
+1. Review and merge in order: `night/2026-12-07` → `…-unshare-by-sharer` → `…-delete-account`.
+   Then apply 0007 and 0008 on aim-dev and run `./scripts/qa.sh` (the database tests on those
+   branches skip until the database is at their migration).
+2. Test data: `cd backend && uv run python scripts/test_data_report.py` (dry run, read-only).
+   - On 8 Dec it found 408 rows: 98 `test|` users with their 98 spaces, memberships and preferences,
+     14 "Agentic RAG" goals, "Smoke test goal" and "Smoke class".
+   - Protected and untouched: your 2 real goals (19 steps, 85 sessions) and your user.
+   - Nothing was deleted. The DELETE statements are printed for you to review.
+3. Optional: remove the `R2_*`, `REDIS_*` and `VITE_SENTRY_DSN` lines from your `.env`. They're
+   ignored now; I didn't touch `.env`.
+4. Before the first production sign-in, create the Auth0 post-login Action (`docs/DEPLOY_CHECKLIST.md`
+   step 2.3). A user's email is saved at their first sign-in and never updated afterwards; fixing
+   that needs a migration.
+
+### Known issues
+- Neon DNS lookups fail now and then on this laptop ("getaddrinfo failed"). Retries get through.
+  Tonight it stopped 2 full QA runs before the third went through.
+- One WebKit e2e run once died with "browser has been closed" before its page opened. It didn't
+  repeat in the next 2 full runs (24/24 each).
+- The upload memory test stubs the database insert, so only reading, chunking and embedding are
+  measured.
+- Not done: building the Docker image (Docker isn't installed) and a real Auth0 tenant. The fake
+  Auth0, a production-mode API on another port and `scripts/smoke.sh` were checked locally instead
+  (19/19 checks; the one CORS FAIL was expected, because that API allowed only https://aim.test).
+
+### Servers
+I stopped my servers: the temporary production API (port 8011), vite preview and the throwaway
+Postgres. As you asked, I also stopped your dev servers: the API on 8000 and Vite on 5173. Vite's
+child process outlived its task, so I stopped it by its PID after checking it was this project's
+`vite.js`. Ports 8000, 5173, 5180, 8011, 4173 and 55432 are all free.
+
+Note on 8000: I restarted your dev API once during task 6. `--reload` hadn't noticed a code change
+(OneDrive folder), so it served old code.
+
+**Next action:** merge the three branches (in order), apply 0007 and 0008, run the test-data report
+and decide on the clean-up, then deploy with `docs/DEPLOY_CHECKLIST.md` and `./scripts/smoke.sh`.
+
+---
+
 ## 0006 applied to aim-dev, 7 Dec 2026 (branch `day7/team-management`)
 
 - **aim-dev is at 0006.** Backup taken first: `C:/Users/Bhuman Wadekar/aim-dev-backup-0005.sql`
@@ -448,6 +595,8 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-Delete "QA crew" in the app (0006 is on aim-dev), review and merge `day7/ship` and
-`day7/team-management`. After that, the rest of Day 7: `evaluation/slo_config.yaml`, Langfuse gold sets, a second e2e with two users, the
-README and the demo video. Hosting comes after your review (`docs/DEPLOY.md`).
+Review and merge `night/2026-12-07-delete-account` into `main` with one pull request (it holds
+`night/2026-12-07` and the unshare branch too; aim-dev is already at 0008, and QA passes on it).
+Run `backend/scripts/test_data_report.py` (dry run) and decide on the clean-up. Then deploy with
+`docs/DEPLOY_CHECKLIST.md` and check it with `./scripts/smoke.sh`. The rest of Day 7 is still open:
+`evaluation/slo_config.yaml`, Langfuse gold sets, the README and the demo video.

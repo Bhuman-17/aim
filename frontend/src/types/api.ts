@@ -155,6 +155,7 @@ export interface CalendarItem {
   status: string | null;
   recurring: boolean;
   is_pinned: boolean;
+  goal_id?: string | null; // work sessions only: the goal of the session's step
 }
 
 export interface FreeSlot {
@@ -343,6 +344,7 @@ export interface TeamGoal {
   title: string;
   deadline: string;
   status: string;
+  shared_by: string; // the user who shared it (its creator): they or the owner may unshare it
   steps: TeamStep[];
 }
 
@@ -388,4 +390,10 @@ export interface StepAssigned {
   assignee_id: string | null;
   moved_sessions: number;
   clashing_sessions: number;
+}
+
+// ---- Delete my account (migration 0008) ----
+export interface AccountDeleted {
+  teams_deleted: number; // teams I owned, deleted like "Delete team"
+  teams_left: number; // teams I was in, left like "Leave team"
 }
