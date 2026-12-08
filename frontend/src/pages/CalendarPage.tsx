@@ -14,6 +14,7 @@ import {
   useCreateEvent,
   useDeleteEvent,
   useMarkSession,
+  useMe,
   useMoveSession,
   usePlanChangeAction,
   useUpdateEvent,
@@ -33,6 +34,7 @@ const nextHalfHour = () => {
 export function CalendarPage() {
   const [range, setRange] = useState(() => ({ start: startOfToday(), end: addDays(startOfToday(), 7) }));
   const { items, freeSlots } = useCalendarRange(range.start, range.end);
+  const me = useMe();
   const createEvent = useCreateEvent();
   const updateEvent = useUpdateEvent();
   const deleteEvent = useDeleteEvent();
@@ -187,6 +189,7 @@ export function CalendarPage() {
           <WeekCalendar
             items={items.data ?? []}
             freeSlots={freeSlots.data ?? []}
+            dayStart={me.data?.preferences.day_start}
             onRangeChange={onRangeChange}
             onAdd={(start, end) => setAdding({ start, end })}
             onOpen={setOpen}

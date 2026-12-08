@@ -57,7 +57,7 @@ blocks outgoing SMTP, so there set `EMAIL_PROVIDER` to `resend`, `postmark` or `
 (a sender address the service has verified) and optionally `SUPPORT_EMAIL` (reply-to). No account is
 chosen for you: any one of the three works, the SMTP settings are then ignored, and the copy-link
 fallback stays when sending fails,
-model names and rate limits (defaults are fine). `R2_*` and `REDIS_*` are not used yet.
+model names and rate limits (defaults are fine).
 
 **The API refuses to start** in production while any of these is wrong. The error lists the setting
 names, never their values (`Settings.production_problems()`):

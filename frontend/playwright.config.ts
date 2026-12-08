@@ -10,6 +10,9 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
   fullyParallel: true,
+  // Two at a time: dev-mode Vite compiles each lazy page (Calendar, Progress, Team) on first visit, and
+  // more browsers at once made those first visits slower than the waits on an ordinary laptop.
+  workers: 2,
   retries: 0,
   reporter: [["list"]],
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", reducedMotion: "reduce" },

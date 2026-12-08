@@ -3,6 +3,7 @@
 // It plays one story: a chat question round, a plan preview, booking (two sessions, the first one
 // happening NOW), "Busy now" that clashes with it, a re-plan that moves it to tomorrow, and Undo.
 // Shapes follow src/types/api.ts; nothing here is clever, it only has to be predictable.
+// A spec can add its own routes with `extra` (asked first): see teams-notes-progress.spec.ts.
 import type { Page, Route } from "@playwright/test";
 import type { CalendarItem, ChatEvent, Me, PlanChange, PlanPreview } from "../src/types/api";
 
@@ -16,7 +17,22 @@ export interface FakeApi {
   calls: string[];
 }
 
-export async function installFakeApi(page: Page): Promise<FakeApi> {
+/** One request as a spec's extra handler sees it. Return a Reply to answer, or undefined to fall through. */
+export interface FakeRequest {
+  method: string;
+  path: string;
+  body: any; // eslint-disable-line @typescript-eslint/no-explicit-any -- whatever the app sent
+  raw: Buffer | null; // the raw body (Chromium only: WebKit doesn't expose multipart bodies)
+  contentType: string;
+}
+export interface Reply {
+  status?: number;
+  json?: unknown;
+  sse?: ChatEvent[];
+}
+export type ExtraHandler = (request: FakeRequest) => Reply | undefined;
+
+export async function installFakeApi(page: Page, extra?: ExtraHandler): Promise<FakeApi> {
   const now = new Date();
   now.setSeconds(0, 0);
   const midnight = new Date(now);
@@ -102,7 +118,13 @@ export async function installFakeApi(page: Page): Promise<FakeApi> {
     const method = request.method();
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     api.calls.push(`${method} ${path}`);
-    const body = request.postDataJSON?.() ?? null;
+    const raw = request.postDataBuffer();
+    const contentType = request.headers()["content-type"] ?? "";
+    const isJson = contentType.includes("application/json");
+    const body = isJson ? request.postDataJSON() : null;
+
+    const reply = extra?.({ method, path, body, raw, contentType });
+    if (reply) return reply.sse ? sse(route, reply.sse) : json(route, reply.json ?? null, reply.status ?? 200);
 
     if (method === "GET" && path === "/me") return json(route, me);
     if (method === "GET" && path === "/documents") return json(route, []);
