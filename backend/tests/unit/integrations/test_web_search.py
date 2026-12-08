@@ -81,3 +81,64 @@ def test_per_minute_limit_skips_search():
 
 def test_no_keys_means_no_search():
     assert isinstance(build_web_search(settings(web_search_ready=False)), NoWebSearch)
+
+
+# ---- 24-hour cache in Redis (fakeredis; no real server) ----
+
+import fakeredis  # noqa: E402
+import redis  # noqa: E402
+
+from app.integrations.redis_store import RedisStore  # noqa: E402
+from app.integrations.search_cache import TTL_SECONDS  # noqa: E402
+
+
+def _tavily_counting(calls):
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return httpx.Response(
+            200,
+            json={"results": [{"title": "Couch to 5K", "url": "https://nhs.example/c25k", "content": "run"}]},
+        )
+
+    return handler
+
+
+def test_results_are_cached_for_a_day_and_a_hit_costs_nothing():
+    server = fakeredis.FakeServer()
+    calls: list[str] = []
+    store = RedisStore(fakeredis.FakeRedis(server=server, decode_responses=True))
+    search = TavilyExaSearch(settings(open_web_searches_per_minute=1), client(_tavily_counting(calls)), store)
+    first = search.search("Run 5 km in 8 weeks")
+    again = search.search("  run 5 KM in 8 weeks ")  # same question, other spacing and case
+    assert first == again and first[0].url == "https://nhs.example/c25k"
+    assert len(calls) == 1  # the repeat was not sent, and didn't use the 1-per-minute search slot
+    keys = store.client.keys("aim:search:v1:*")
+    assert len(keys) == 1 and "run" not in keys[0]  # only a hash of the question is in the key
+    assert 0 < store.client.ttl(keys[0]) <= TTL_SECONDS
+    other_process = TavilyExaSearch(
+        settings(), client(_tavily_counting(calls)), RedisStore(fakeredis.FakeRedis(server=server))
+    )
+    assert other_process.search("run 5 km in 8 weeks") == first and len(calls) == 1
+
+
+def test_empty_results_are_not_cached():
+    store = RedisStore(fakeredis.FakeRedis(decode_responses=True))
+    search = TavilyExaSearch(settings(), client(lambda r: httpx.Response(200, json={"results": []})), store)
+    assert search.search("nothing") == []
+    assert store.client.keys("aim:search:*") == []
+
+
+class _DownRedis:
+    def __getattr__(self, name):
+        def fail(*args, **kwargs):
+            raise redis.TimeoutError("timed out")
+
+        return fail
+
+
+def test_search_still_works_when_redis_is_down():
+    calls: list[str] = []
+    search = TavilyExaSearch(settings(), client(_tavily_counting(calls)), RedisStore(_DownRedis()))
+    assert search.search("plan a wedding")[0].title == "Couch to 5K"
+    assert search.search("plan a wedding")  # no cache, but no error either
+    assert len(calls) == 2

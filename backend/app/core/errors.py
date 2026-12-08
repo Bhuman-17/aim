@@ -36,6 +36,13 @@ class NotFoundError(PilotError):
         super().__init__(f"{thing} not found.")
 
 
+class NoStoredFileError(PilotError):
+    """The document exists and is yours, but its original PDF was not kept (or can't be reached)."""
+
+    status_code = 404
+    code = "no_file"
+
+
 class ForbiddenError(PilotError):
     status_code = 403
     code = "forbidden"

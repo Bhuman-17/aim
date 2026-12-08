@@ -3,8 +3,10 @@ document_service.py — Upload, list and delete the user's notes (PDFs), and sea
 
 Called by: api/routes/document_routes.py, services/chat_service.py (NotesSearcher for the agents)
 Calls:     rag/pdf_reader.py, rag/chunker.py, rag/embedder.py, rag/retriever.py,
-           repositories/document_repository.py, repositories/goal_repository.py, services/space_access.py
-Tested in: tests/unit/services/test_document_service.py, tests/integration/test_documents.py
+           repositories/document_repository.py, repositories/goal_repository.py, services/space_access.py,
+           integrations/object_storage.py (R2, optional)
+Tested in: tests/unit/services/test_document_service.py, tests/unit/services/test_document_files.py,
+           tests/integration/test_documents.py, tests/integration/test_document_files.py
 
 Upload, step by step:
   1. A short transaction checks the user may write (consent accepted, the goal is theirs).
@@ -13,12 +15,19 @@ Upload, step by step:
      core/usage_limit.py; the whole upload is refused if today's calls can't cover it).
      Embeddings are fetched in groups and kept as 4-byte floats at once (embed_compact), so even a
      15 MB, 300-page text PDF fits in a 512 MB server.
-  3. A second short transaction stores the document and its chunks.
+  3. When R2 is configured, the original PDF is stored privately (object_storage.document_key). If
+     R2 fails, the upload still succeeds without the file and the answer carries a short `note`.
+  4. A second short transaction stores the document (with file_key when the file was kept) and its
+     chunks. If that fails, the stored file is removed again.
+Opening a PDF (file_url): only the document's owner gets a short-lived signed link; everyone else,
+and any document without a kept file, gets "not found".
+Deleting a document deletes its file (best effort: a leftover file is logged, never shown).
 Search embeds the question first, then opens a short transaction for the two SQL searches.
 """
 
 from __future__ import annotations
 
+import logging
 import math
 import uuid
 from collections.abc import Callable
@@ -30,21 +39,36 @@ from pathlib import PurePath
 from pgvector import Vector as PgVector
 
 from app.core.config import get_settings
-from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
+from app.core.errors import ForbiddenError, NoStoredFileError, NotFoundError, ValidationFailedError
 from app.core.usage_limit import get_budget
 from app.core.user_context import UserContext
+from app.integrations.object_storage import (
+    SIGNED_URL_SECONDS,
+    ObjectStorage,
+    StorageError,
+    document_key,
+    get_object_storage,
+)
 from app.models.document import Chunk, Document
 from app.rag.chunker import chunk_pages
 from app.rag.embedder import BATCH_SIZE, Embedder, OpenAIEmbedder
 from app.rag.pdf_reader import UnreadablePdfError, read_pdf_pages
 from app.rag.retriever import Passage, retrieve
 from app.repositories import document_repository, goal_repository, user_repository
-from app.schemas.document_schemas import DocumentOut
+from app.schemas.document_schemas import DocumentFileOut, DocumentOut
 from app.services.space_access import resolve_writable_space
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 EMBED_GROUP = BATCH_SIZE * 5  # texts per embed() call: 5 requests' worth, so memory stays bounded
 MAX_DOCUMENTS = 50  # per user, keeps storage and embedding costs bounded
+FILE_NOT_KEPT_NOTE = (
+    "Your notes were added, but the PDF itself couldn't be saved, so citations won't open it. "
+    "Upload it again later if you want that."
+)
+NO_FILE_MESSAGE = "This document has no saved PDF to open (it was uploaded before files were kept)."
+
+logger = logging.getLogger(__name__)
+Storage = Callable[[], ObjectStorage | None]
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
 
@@ -66,6 +90,7 @@ def upload(
     data: bytes,
     goal_id: uuid.UUID | None = None,
     embedder: Callable[[], Embedder] = default_embedder,
+    storage: Storage = get_object_storage,
 ) -> DocumentOut:
     if len(data) > MAX_UPLOAD_BYTES:
         raise ValidationFailedError(f"That file is over {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
@@ -82,24 +107,59 @@ def upload(
     budget.charge(user_id, math.ceil(len(pieces) / BATCH_SIZE))  # one call per embeddings request
     vectors = embed_compact(embedder(), [p.text for p in pieces])
     name = PurePath(filename or "notes.pdf").name[:300] or "notes.pdf"
-    with open_ctx() as ctx:  # 3. store it
-        document = document_repository.add_document(
-            ctx.db,
-            Document(
-                space_id=target.space_id,
-                owner_id=ctx.user_id,
-                goal_id=target.goal_id,
-                title=_title(name),
-                filename=name,
-                page_count=len(pages),
-                size_bytes=len(data),
-            ),
-            [
-                Chunk(page=p.page, position=p.position, text=p.text, embedding=v)
-                for p, v in zip(pieces, vectors, strict=True)
-            ],
-        )
-        return _out(document, len(pieces))
+    document_id = uuid.uuid4()
+    file_key, note = _keep_file(storage(), user_id, document_id, data)  # 3. the PDF itself, if R2 is set
+    try:
+        with open_ctx() as ctx:  # 4. store it
+            document = document_repository.add_document(
+                ctx.db,
+                Document(
+                    id=document_id,
+                    space_id=target.space_id,
+                    owner_id=ctx.user_id,
+                    goal_id=target.goal_id,
+                    title=_title(name),
+                    filename=name,
+                    page_count=len(pages),
+                    size_bytes=len(data),
+                    file_key=file_key,
+                ),
+                [
+                    Chunk(page=p.page, position=p.position, text=p.text, embedding=v)
+                    for p, v in zip(pieces, vectors, strict=True)
+                ],
+            )
+            out = _out(document, len(pieces))
+    except Exception:
+        if file_key:
+            _remove_file(storage(), file_key)
+        raise
+    return out.model_copy(update={"note": note})
+
+
+def _keep_file(
+    store: ObjectStorage | None, user_id: uuid.UUID, document_id: uuid.UUID, data: bytes
+) -> tuple[str | None, str | None]:
+    """(file_key, note): the key when the PDF was stored, else a note when R2 is set but failed."""
+    if store is None:
+        return None, None
+    key = document_key(user_id, document_id)
+    try:
+        store.put_pdf(key, data)
+    except StorageError as error:
+        logger.warning("Keeping the uploaded PDF failed (%s); the notes are saved without it", error)
+        return None, FILE_NOT_KEPT_NOTE
+    return key, None
+
+
+def _remove_file(store: ObjectStorage | None, key: str) -> None:
+    if store is None:
+        logger.warning("A stored PDF could not be deleted: file storage is not configured now")
+        return
+    try:
+        store.delete(key)
+    except StorageError as error:
+        logger.warning("Deleting a stored PDF failed (%s); it is left in the bucket", error)
 
 
 def embed_compact(embedder: Embedder, texts: list[str]) -> list[PgVector]:
@@ -122,13 +182,35 @@ def list_documents(ctx: UserContext) -> list[DocumentOut]:
     return [_out(doc, n) for doc, n in document_repository.list_documents(ctx.db)]
 
 
-def delete_document(ctx: UserContext, document_id: uuid.UUID) -> None:
+def delete_document(ctx: UserContext, document_id: uuid.UUID, storage: Storage = get_object_storage) -> None:
     document = document_repository.get_document(ctx.db, document_id)
     if document is None:
         raise NotFoundError("Document")
     if document.owner_id != ctx.user_id:
         raise ForbiddenError("Only the person who uploaded it can delete it.")
+    file_key = document.file_key
     document_repository.delete_document(ctx.db, document)
+    if file_key:
+        _remove_file(storage(), file_key)
+
+
+def file_url(
+    ctx: UserContext, document_id: uuid.UUID, storage: Storage = get_object_storage
+) -> DocumentFileOut:
+    """A short-lived signed link to the user's OWN PDF. Anyone else's document is "not found", even
+    when row-level security lets them see it (a teammate's notes in a team space)."""
+    document = document_repository.get_document(ctx.db, document_id)
+    if document is None or document.owner_id != ctx.user_id:
+        raise NotFoundError("Document")
+    store = storage()
+    if not document.file_key or store is None:
+        raise NoStoredFileError(NO_FILE_MESSAGE)
+    try:
+        url = store.signed_url(document.file_key, document.filename, SIGNED_URL_SECONDS)
+    except StorageError as error:
+        logger.warning("Signing a PDF link failed (%s)", error)
+        raise NoStoredFileError(NO_FILE_MESSAGE) from error
+    return DocumentFileOut(url=url, expires_in=SIGNED_URL_SECONDS)
 
 
 def search_notes(
@@ -185,4 +267,5 @@ def _out(document: Document, chunk_count: int) -> DocumentOut:
         goal_id=document.goal_id,
         chunk_count=chunk_count,
         created_at=document.created_at,
+        has_file=bool(document.file_key),
     )

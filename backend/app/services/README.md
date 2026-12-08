@@ -6,7 +6,7 @@ Business logic (`<subject>_service.py`): what happens, in what order. Services r
 - `plan_service.py`: draft plan -> timetable preview (via the scheduling skill for the plan shape) -> booking (goal, answers, steps, work sessions).
 - `calendar_service.py`: events, clashes, free slots / `free_blocks`; hands clashes to replan_service.
 - `replan_service.py`: re-plans after a clash or a missed/partial session; `plan_changes` with approve / reject / undo.
-- `document_service.py`: upload a PDF (checks, then read/chunk/embed OUTSIDE any transaction, then store), list, delete (owner only), `search_notes` / `NotesSearcher` for the agents.
+- `document_service.py`: upload a PDF (checks, then read/chunk/embed OUTSIDE any transaction, then store), list, delete (owner only), `search_notes` / `NotesSearcher` for the agents. With R2 configured, the original PDF is also kept privately (an R2 failure still saves the notes and returns a short `note`), `file_url` gives the owner only a 5-minute signed link, and deleting a document deletes its file. `me_service.delete_account` deletes all the user's kept files.
 - `progress_service.py`: the Progress screen (SQL + `skills/progress.py`, no model).
 - `insights_service.py`: runs the Insights agent's allow-listed query and writes the facts; `ask` = the Ask box (input guard -> Safety Gate -> agent).
 - `team_service.py`: Teams-lite: create, delete (owner only), invite (email, or a link if sending fails), join, roles, leave / remove, share and unshare (owner only) a goal, assign steps (sessions move to the assignee), common free slots, workload.

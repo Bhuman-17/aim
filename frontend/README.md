@@ -5,7 +5,7 @@ React 18 + Vite + TypeScript + Tailwind + TanStack Query. Auth0 when `VITE_AUTH_
 | Folder | What lives there |
 | --- | --- |
 | `src/pages/` | One file per screen (`<Name>Page.tsx`). Pages arrange components and call hooks. |
-| `src/components/` | Reusable pieces, grouped by area: `common/` (ErrorBoundary, ConsentGate), `layout/`, `brand/`, `chat/` (question and plan cards), `calendar/` (FullCalendar week grid, re-plan card, sheets), later `charts/`, `team/`. |
+| `src/components/` | Reusable pieces, grouped by area: `common/` (ErrorBoundary, ConsentGate), `layout/`, `brand/`, `chat/` (question and plan cards), `calendar/` (FullCalendar week grid, re-plan card, sheets), `notes/` ("Your notes" list; `NoteCitation`: a [p. N] citation that opens your own kept PDF at that page through a 5-minute signed link), later `charts/`, `team/`. |
 | `src/hooks/` | Data hooks (`use<Thing>`): fetch, cache, refresh. Pages never call `fetch` directly. |
 | `src/api/` | `apiClient.ts` (the only place that talks HTTP) and one object per backend resource. |
 | `src/types/` | TypeScript shapes matching `backend/app/schemas/`. Same field names. |

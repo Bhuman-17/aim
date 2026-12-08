@@ -1,10 +1,12 @@
 // PlanPreviewCard.tsx — The plan before it is booked: needed vs free time, ordered steps with
 // sources, first sessions, care note, then the AI-generated line directly above "Add to my calendar".
-// Called by: pages/ChatPage.tsx.  Tested in: pages/ChatPage.test.tsx.
+// Called by: pages/ChatPage.tsx.  Calls: components/notes/NoteCitation.tsx (a kept PDF opens at the page).
+// Tested in: pages/ChatPage.test.tsx, components/chat/NotesPicker.test.tsx.
 // Every number here comes from the backend skills (plan_service), never from the model.
 import { useState } from "react";
 import { PLAN_PREVIEW_LINE } from "../../content/disclaimers";
 import type { PlanPreview } from "../../types/api";
+import { NoteCitation } from "../notes/NoteCitation";
 import { formatDay, formatTime } from "../../utils/time";
 
 interface Props {
@@ -76,9 +78,9 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
                 {plan.plan_shape !== "routine" && <span>{hours(s.est_minutes)}</span>}
                 {s.latest_by && <span>by {formatDay(s.latest_by)}</span>}
                 {s.source_ref?.kind === "document" ? (
-                  <span className="text-accent-ink">
+                  <NoteCitation className="text-accent-ink" documentId={s.source_ref.document_id} page={s.source_ref.page}>
                     Your notes · {s.source_ref.title ? `${s.source_ref.title.slice(0, 40)}, ` : ""}p. {s.source_ref.page}
-                  </span>
+                  </NoteCitation>
                 ) : s.source_ref?.url ? (
                   <a className="text-accent underline" href={s.source_ref.url} target="_blank" rel="noreferrer noopener">
                     Source{s.source_ref.title ? `: ${s.source_ref.title.slice(0, 40)}` : ""}

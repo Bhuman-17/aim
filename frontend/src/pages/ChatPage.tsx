@@ -1,12 +1,14 @@
 // ChatPage.tsx — Chat with AIm: tell it a goal, answer tap-option questions, approve the plan.
 // Called by: App.tsx.  Calls: hooks/useChat.ts, components/chat/*.  Tested in: ChatPage.test.tsx.
-// Notes (PDFs) attached with the picker go with every message until detached.
+// Notes (PDFs) attached with the picker go with every message until detached. With exactly one
+// attached and its PDF kept, every "[p. N]" in AIm's answers opens that PDF at page N.
 // Phones: one column. Laptops (≥1024 px): the plan preview sits beside the conversation.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { NotesPicker } from "../components/chat/NotesPicker";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
+import { CitedText } from "../components/notes/NoteCitation";
 import { useChat } from "../hooks/useChat";
 
 const EXAMPLES = ["Crack GATE by February", "Plan my sister's wedding on 14 Feb", "Run 5 km in 8 weeks"];
@@ -69,7 +71,11 @@ export function ChatPage() {
                 line.role === "user" ? "self-end bg-accent text-white" : "self-start border border-border bg-surface"
               }`}
             >
-              {line.text}
+              {line.role === "user" || attached.length !== 1 ? (
+                line.text
+              ) : (
+                <CitedText text={line.text} documentId={attached[0]} />
+              )}
             </li>
           ))}
         </ul>

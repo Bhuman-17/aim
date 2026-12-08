@@ -197,6 +197,14 @@ export interface NoteDocument {
   goal_id: string | null;
   chunk_count: number;
   created_at: string;
+  has_file?: boolean; // the original PDF is kept (R2), so its citations can open it
+  note?: string | null; // upload only: why the PDF itself couldn't be kept
+}
+
+/** A short-lived signed link to your own kept PDF. */
+export interface NoteFileLink {
+  url: string;
+  expires_in: number;
 }
 
 export interface PreviewStep {

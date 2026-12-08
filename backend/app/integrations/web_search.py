@@ -2,14 +2,18 @@
 web_search.py — Finds real web pages a plan's steps can cite (Tavily first, Exa as fallback).
 
 Called by: agents/graph.py (the "research" step, through AgentDeps.search), services/chat_service.py
-Calls:     Tavily and Exa search APIs over HTTPS (httpx), core/rate_limit.py
+Calls:     Tavily and Exa search APIs over HTTPS (httpx), core/rate_limit.py,
+           integrations/shared_limits.py + integrations/search_cache.py (when Redis is set)
 Tested in: tests/unit/integrations/test_web_search.py (HTTP is mocked; no real calls)
 
 Rules:
   * API keys go in request headers only and are never logged.
   * Respects OPEN_WEB_SEARCHES_PER_MINUTE (searches) and PROVIDER_REQUESTS_PER_MINUTE (HTTP calls).
     When the limit is reached, search returns nothing and the plan is built without sources
-    (the Critic then flags the steps) instead of making the user wait.
+    (the Critic then flags the steps) instead of making the user wait. With Redis, the limits are
+    shared by every server process; without it (or while it's down) they are per process.
+  * With Redis, results are cached for 24 h (search_cache.py): a repeat question costs no search
+    and uses no per-minute slot.
   * Any provider error falls through to the next provider, then to "no results": a search
     problem never breaks planning.
   * MCP transport (MCP_ENABLED) is not wired yet; the direct APIs are used either way
@@ -24,7 +28,9 @@ from typing import Any, Protocol
 
 import httpx
 
-from app.core.rate_limit import RateLimiter
+from app.integrations.redis_store import RedisStore, get_redis_store
+from app.integrations.search_cache import RedisSearchCache, SearchCache
+from app.integrations.shared_limits import build_rate_limiter
 
 logger = logging.getLogger(__name__)
 
@@ -53,13 +59,31 @@ class NoWebSearch:
 
 
 class TavilyExaSearch:
-    def __init__(self, settings: Any, client: httpx.Client | None = None) -> None:
+    def __init__(
+        self,
+        settings: Any,
+        client: httpx.Client | None = None,
+        store: RedisStore | None = None,
+    ) -> None:
         self._settings = settings
         self._client = client or httpx.Client(timeout=TIMEOUT_SECONDS)
-        self._searches = RateLimiter(settings.open_web_searches_per_minute)
-        self._requests = RateLimiter(settings.provider_requests_per_minute)
+        self._searches = build_rate_limiter(store, "web-search", settings.open_web_searches_per_minute)
+        self._requests = build_rate_limiter(store, "web-provider", settings.provider_requests_per_minute)
+        self._cache: SearchCache | None = RedisSearchCache(store) if store is not None else None
 
     def search(self, query: str, max_results: int = 6) -> list[SearchResult]:
+        if self._cache is not None:
+            cached = self._cache.get(query, max_results)
+            if cached is not None:
+                return [SearchResult(i["title"], i["url"], i["snippet"]) for i in cached][:max_results]
+        results = self._search(query, max_results)
+        if self._cache is not None and results:
+            self._cache.put(
+                query, max_results, [{"title": r.title, "url": r.url, "snippet": r.snippet} for r in results]
+            )
+        return results
+
+    def _search(self, query: str, max_results: int) -> list[SearchResult]:
         if not self._searches.try_acquire():
             logger.warning("Web search skipped: per-minute limit reached")
             return []
@@ -116,5 +140,5 @@ class TavilyExaSearch:
 
 def build_web_search(settings: Any) -> WebSearch:
     if settings.web_search_ready:
-        return TavilyExaSearch(settings)
+        return TavilyExaSearch(settings, store=get_redis_store())
     return NoWebSearch()

@@ -41,6 +41,7 @@ export function NotesPicker({ attached, onChange, disabled }: Props) {
     upload.mutate(file, {
       onSuccess: (doc) => {
         if (!full) onChange([...attached, doc.id]);
+        if (doc.note) setNotice(doc.note); // saved, but the PDF itself couldn't be kept
       },
       onError: (e) =>
         isLimitReached(e) ? setNotice(e.message) : setError(e instanceof Error ? e.message : "That file couldn't be uploaded."),

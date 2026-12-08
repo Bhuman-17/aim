@@ -37,7 +37,7 @@ class Settings(BaseSettings):
         env_file=ROOT_ENV_FILE,  # a missing file is fine (e.g. on Render, values come from the dashboard)
         env_file_encoding="utf-8",
         env_ignore_empty=True,  # "NAME=" with no value -> use the default
-        extra="ignore",  # VITE_*, E2E_*, FinDoc leftovers and retired names (R2_*, REDIS_*) are ignored
+        extra="ignore",  # VITE_*, E2E_* and FinDoc leftovers are ignored
     )
 
     # ===== App =====
@@ -109,6 +109,22 @@ class Settings(BaseSettings):
     application_email: str = ""
     support_email: str = ""
 
+    # ===== Redis (optional; Upstash-compatible rediss://) =====
+    # Shares the daily AI limits and per-minute limits across restarts and servers, and caches web
+    # searches for 24 h. Empty REDIS_URL (or REDIS_ENABLED=false) = in-memory, exactly as before.
+    redis_enabled: bool = True
+    redis_url: str = ""
+    redis_key_prefix: str = "aim:"
+
+    # ===== File storage (optional; Cloudflare R2, S3-compatible) =====
+    # Keeps each uploaded PDF privately so citations can open it. All four empty (or
+    # R2_ENABLED=false) = files are not kept, exactly as before.
+    r2_enabled: bool = True
+    r2_endpoint_url: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket_name: str = ""
+
     default_timezone: str = "Asia/Kolkata"
 
     # ALGORITHMS / ADMIN_ROLES are read as raw text (see the aliases above) and parsed here,
@@ -166,7 +182,30 @@ class Settings(BaseSettings):
             )
         if self.bootstrap_demo_data:
             problems.append("BOOTSTRAP_DEMO_DATA must be false")
+        if self.redis_ready and not self.redis_url.startswith("rediss://"):
+            problems.append("REDIS_URL must start with rediss:// (TLS) in production")
+        if self.r2_partly_set:
+            problems.append(
+                "R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME"
+                " must be all set or all empty"
+            )
         return problems
+
+    @property
+    def redis_ready(self) -> bool:
+        return self.redis_enabled and bool(self.redis_url)
+
+    @property
+    def _r2_values(self) -> list[str]:
+        return [self.r2_endpoint_url, self.r2_access_key_id, self.r2_secret_access_key, self.r2_bucket_name]
+
+    @property
+    def r2_ready(self) -> bool:
+        return self.r2_enabled and all(self._r2_values)
+
+    @property
+    def r2_partly_set(self) -> bool:
+        return self.r2_enabled and any(self._r2_values) and not all(self._r2_values)
 
     @property
     def web_search_ready(self) -> bool:

@@ -43,10 +43,32 @@ day. One call is one chat-model answer or one embeddings request (a PDF is one p
 moderation check is free and not counted. When a limit is used up, the chat answers with a calm
 message, and upload and the Progress "Ask" box show a calm notice (HTTP 429 `limit_reached`).
 Plans, calendar and progress keep working. `0` switches a limit off, which production refuses.
-The counts live in the API's memory: they reset at midnight (`DEFAULT_TIMEZONE`) and on every
-restart, and dev and production count separately. **Also set a monthly budget limit on the OpenAI
+With `REDIS_URL` set (below) the counts live in Redis: they survive restarts and deploys and every
+API process shares them. Without it (or while Redis is down) they live in the API's memory and reset
+on every restart. Either way they reset at midnight (`DEFAULT_TIMEZONE`), and dev and production count
+separately as long as they use different Redis databases or `REDIS_KEY_PREFIX`es. **Also set a monthly budget limit on the OpenAI
 project** (OpenAI dashboard → Settings → Limits); that is the hard cap, the app's guard only stops
 runaways.
+
+**Redis (Upstash), optional:** `REDIS_URL` (the `rediss://` URL from Upstash; production refuses a
+plain `redis://` one), `REDIS_KEY_PREFIX` (default `aim:`), `REDIS_ENABLED` (default `true`; `false`
+switches Redis off without deleting the URL). With it: the daily AI limits above and the per-minute
+web-search limits are shared and survive restarts, and Tavily/Exa results are cached for 24 hours (a
+repeated question costs no search). Without it, all of that stays in memory exactly as before. If Redis
+goes down, the API logs one warning, carries on in memory, and tries Redis again 30 s later: users never
+see an error from it. Only counters and search results are stored there, never notes or personal data
+(the cache key is a hash of the question).
+
+**File storage (Cloudflare R2), optional:** `R2_ENDPOINT_URL` (`https://<account id>.r2.cloudflarestorage.com`,
+without the bucket name), `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` (`aim-uploads`);
+all four or none (production refuses a half-set one); `R2_ENABLED` (default `true`) switches it off.
+With it, every uploaded PDF is also kept privately at `users/<user id>/documents/<document id>.pdf`, and
+a `[p. N]` citation opens it at page N through a 5-minute signed link that only the document's owner can
+get (`GET /api/v1/documents/{id}/file`). Deleting a document deletes its file; "Delete my account"
+deletes the user's whole folder. If R2 fails during an upload, the notes are still saved and the user
+sees a short note; documents uploaded before (or without R2) keep working but can't be opened. The
+bucket stays private and needs no CORS rule (links open in a new tab). Migration `0009` adds the
+`documents.file_key` column it uses.
 
 `TAVILY_API_KEY` / `EXA_API_KEY` (web sources for plans; without them plans cite fewer URLs),
 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_BASE_URL` (tracing), `SENTRY_DSN`
@@ -63,7 +85,8 @@ model names and rate limits (defaults are fine).
 names, never their values (`Settings.production_problems()`):
 local sign-in, missing Auth0 settings, `FRONTEND_URL` not `https://` or pointing at localhost or using
 `*`, `DB_URL` on localhost or using the same role as `DB_MIGRATION_URL`, no OpenAI key, `DEBUG` logs,
-demo data, a cost-guard limit set to `0`.
+demo data, a cost-guard limit set to `0`, a `REDIS_URL` that isn't `rediss://`, R2 settings only
+partly filled in.
 
 ### Web app (Vercel): build-time values
 

@@ -68,7 +68,7 @@ else
 fi
 
 # --- API: protected routes refuse requests without a token ----------------------------------------
-for path in /me /goals /teams /documents /progress; do
+for path in /me /goals /teams /documents /documents/00000000-0000-0000-0000-000000000000/file /progress; do
   expect "no token: GET $path refused" 401 GET "$API_V1$path"
 done
 expect "no token: POST /chat refused" 401 POST "$API_V1/chat" \
