@@ -27,7 +27,7 @@ from typing import Any, Protocol
 from langchain_core.messages import BaseMessage, SystemMessage
 from pydantic import BaseModel
 
-from app.core.usage_limit import DailyBudget
+from app.core.usage_limit import Budget
 
 
 class Tier(StrEnum):
@@ -99,7 +99,7 @@ class MeteredGateway:
     """One user's gateway with the cost guard in front: raises UsageLimitError instead of calling the
     model once that user (or the whole app) has used today's calls."""
 
-    def __init__(self, inner: LlmGateway, budget: DailyBudget, user_id: uuid.UUID) -> None:
+    def __init__(self, inner: LlmGateway, budget: Budget, user_id: uuid.UUID) -> None:
         self._inner = inner
         self._budget = budget
         self._user_id = user_id

@@ -2,9 +2,10 @@
 usage_limit.py — The cost guard: how many paid model calls one user, and the whole app, may make per day.
 
 Called by: agents/llm.py (MeteredGateway), services/chat_service.py, services/document_service.py,
-           services/insights_service.py
-Calls:     nothing outside the standard library (no I/O)
-Tested in: tests/unit/core/test_usage_limit.py
+           services/insights_service.py, integrations/shared_limits.py (reuses DailyBudget)
+Calls:     DailyBudget: nothing outside the standard library (no I/O).
+           get_budget: integrations/redis_store.py + integrations/shared_limits.py when Redis is set
+Tested in: tests/unit/core/test_usage_limit.py, tests/unit/integrations/test_shared_limits.py
 
 Why: dev and production share one OpenAI key, so a runaway loop or one very busy user could spend
 the whole budget. Two daily limits, from settings:
@@ -16,9 +17,10 @@ What counts as one call: one chat-model answer (any agent: Safety review, Router
 Curriculum, Critic, Insights...) or one embeddings request (a PDF upload is ceil(chunks / 96)
 requests). The moderation check is free at OpenAI and is not counted.
 
-The day turns over at midnight in DEFAULT_TIMEZONE. The counts live in this process's memory: a
-restart starts them again from zero, and dev and production count separately. That is enough to stop
-a runaway; the hard cap belongs in the OpenAI project's own budget limit (docs/DEPLOY.md).
+The day turns over at midnight in DEFAULT_TIMEZONE. With REDIS_URL set, the counts live in Redis
+(integrations/shared_limits.py): they survive restarts and every server process shares them. Without
+it, or while Redis is down, they live in this process's memory: a restart starts them again from zero.
+Either way the hard cap belongs in the OpenAI project's own budget limit (docs/DEPLOY.md).
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from functools import lru_cache
+from typing import Protocol
 from zoneinfo import ZoneInfo
 
 from app.core.config import get_settings
@@ -57,6 +60,7 @@ class DailyBudget:
             raise ValueError("limits must be 0 (off) or more")
         self.per_user = per_user
         self.overall = overall
+        self.timezone = timezone
         self._tz = ZoneInfo(timezone)
         self._clock = clock
         self._lock = threading.Lock()
@@ -98,10 +102,25 @@ class DailyBudget:
             return self._by_user.get(user_id, 0), self._total
 
 
+class Budget(Protocol):
+    per_user: int
+    overall: int
+
+    def check(self, user_id: uuid.UUID) -> None: ...
+    def charge(self, user_id: uuid.UUID, calls: int = 1) -> None: ...
+    def used(self, user_id: uuid.UUID) -> tuple[int, int]: ...
+
+
 @lru_cache
-def get_budget() -> DailyBudget:
-    """The one budget of this process (built from settings on first use)."""
+def get_budget() -> Budget:
+    """The one budget of this process (built from settings on first use): shared in Redis when
+    REDIS_URL is set, in memory otherwise (and as Redis's fallback)."""
+    from app.integrations.redis_store import get_redis_store
+    from app.integrations.shared_limits import RedisDailyBudget
+
     settings = get_settings()
-    return DailyBudget(
+    local = DailyBudget(
         settings.ai_calls_per_user_per_day, settings.ai_calls_per_day, settings.default_timezone
     )
+    store = get_redis_store()
+    return RedisDailyBudget(store, local) if store is not None else local
