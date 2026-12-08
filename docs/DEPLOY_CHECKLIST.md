@@ -17,6 +17,8 @@ You will collect these as you go (keep them in a password manager):
 | `API_AUDIENCE` | Auth0, step 2.1 (the API identifier you choose) |
 | `CLIENT_ID` | Auth0, step 2.2 |
 | `NAMESPACE` | Auth0, step 2.3 (you choose it, e.g. `https://aim.app`) |
+| `REDIS_URL` | Upstash, step 2a (optional) |
+| `R2_ENDPOINT_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Cloudflare R2, step 2b (optional) |
 | `RENDER_URL` | Render, step 3.2, e.g. `https://aim-api.onrender.com` |
 | `VERCEL_URL` | Vercel, step 4.4, e.g. `https://aim.vercel.app` |
 
@@ -86,6 +88,43 @@ You will collect these as you go (keep them in a password manager):
    Do this BEFORE anyone signs in: a user's email is saved at their first sign-in. AIm trusts only a
    verified email, so leave the database connection's email verification on.
 
+## 2a. Upstash (Redis), optional
+
+Shares the daily AI limits across restarts and caches web searches. Skip it and the app keeps all of
+that in memory, as before.
+
+1. console.upstash.com → sign in → **Redis → Create Database**.
+2. Fill in: **Name** `aim`; **Primary Region** *AWS ap-southeast-1 (Singapore)*, next to Neon and
+   Render; no read regions; plan **Free**. Create it.
+3. On the database page, under **Connect**, copy the URL that starts with **`rediss://`** (two s's:
+   TLS). That is `REDIS_URL`. It contains the password: keep it only in Render and your password
+   manager.
+4. If you also use Redis on your laptop, give dev its own Upstash database or a different
+   `REDIS_KEY_PREFIX` (e.g. `aim-dev:`), so dev doesn't use up production's daily limits.
+
+## 2b. Cloudflare R2 (file storage), optional
+
+Keeps each uploaded PDF so a `[p. N]` citation can open it. Skip it and uploads work as before, without
+the file.
+
+1. dash.cloudflare.com → **R2 Object Storage** (the first time, Cloudflare asks you to enable R2; the
+   free allowance is enough, but a payment method may be required).
+2. **Create bucket** → **Name** `aim-uploads` → **Location** *Automatic* (or *Asia-Pacific* as a hint)
+   → **Default storage class** *Standard* → **Create bucket**.
+3. Keep it **private**: in the bucket's **Settings**, leave **Public access** off (no *r2.dev* URL,
+   no custom domain). AIm only hands out 5-minute signed links. No CORS rule is needed.
+4. Back on the R2 overview → **Manage API tokens** (or *API → Manage API tokens*) → **Create API
+   token**:
+   - **Token name** `aim-api`; **Permissions** *Object Read & Write* (not Admin);
+   - **Specify bucket(s):** *Apply to specific buckets only* → `aim-uploads`;
+   - **TTL** *Forever* (or set a reminder to rotate it) → **Create API Token**.
+5. Copy, now (Cloudflare shows the secret only once): **Access Key ID** = `R2_ACCESS_KEY_ID`, **Secret
+   Access Key** = `R2_SECRET_ACCESS_KEY`, and the **S3 endpoint**
+   `https://<account id>.r2.cloudflarestorage.com` = `R2_ENDPOINT_URL` (without `/aim-uploads` at the
+   end). `R2_BUCKET_NAME` is `aim-uploads`.
+6. Before the first upload in production, run migration `0009` on the production database (step 1's
+   `alembic upgrade head` already does, if you deploy this version).
+
 ## 3. Render (API)
 
 1. dashboard.render.com → **+ New → Web Service** → connect GitHub → pick the `aim` repository.
@@ -113,6 +152,8 @@ You will collect these as you go (keep them in a password manager):
    | `OPENAI_API_KEY` | your key |
    | `BOOTSTRAP_DEMO_DATA` | `false` |
    | `AI_CALLS_PER_USER_PER_DAY` / `AI_CALLS_PER_DAY` | `150` / `1500` (or lower) |
+   | `REDIS_URL` (optional) | the `rediss://` URL from step 2a |
+   | `R2_ENDPOINT_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` (optional, all four) | step 2b; bucket `aim-uploads` |
    | optional | `TAVILY_API_KEY`, `EXA_API_KEY`, `LANGFUSE_*`, `SENTRY_DSN`, email settings (`docs/DEPLOY.md`) |
 
    Do NOT add `DB_MIGRATION_URL`: the owner password stays on your laptop.
