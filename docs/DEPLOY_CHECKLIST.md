@@ -16,7 +16,7 @@ You will collect these as you go (keep them in a password manager):
 | `AUTH0_DOMAIN` | Auth0, step 2.2 |
 | `API_AUDIENCE` | Auth0, step 2.1 (the API identifier you choose) |
 | `CLIENT_ID` | Auth0, step 2.2 |
-| `NAMESPACE` | Auth0, step 2.3 (you choose it, e.g. `https://aim.app`) |
+| `NAMESPACE` | Auth0, step 2.3 (AIm uses its API identifier, `https://api.aim-app`) |
 | `REDIS_URL` | Upstash, step 2a (optional) |
 | `R2_ENDPOINT_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Cloudflare R2, step 2b (optional) |
 | `RENDER_URL` | Render, step 3.2, e.g. `https://aim-api.onrender.com` |
@@ -56,13 +56,16 @@ You will collect these as you go (keep them in a password manager):
    ```
    On Windows PowerShell instead: `$env:DB_MIGRATION_URL='<OWNER_URL>'; uv run alembic upgrade head;
    Remove-Item Env:DB_MIGRATION_URL`.
+   Always migrate BEFORE deploying a new API version. Since `0010` every request signs in through
+   `app_sign_in`, so an API newer than its database fails every request.
 8. Check in the SQL Editor: `SELECT extname FROM pg_extension;` lists `vector`.
 
 ## 2. Auth0 (sign-in)
 
 1. **Applications → APIs → + Create API**
    - **Name:** `AIm API`
-   - **Identifier:** `https://api.aim.app` (any URL-shaped name; it is never called). This is `API_AUDIENCE`.
+   - **Identifier:** `https://api.aim-app` (URL-shaped, never called; it can't be changed later).
+     This is `API_AUDIENCE`, character for character, with no trailing slash.
    - **JWT Profile:** Auth0. **Signing Algorithm:** `RS256`.
    - Then open the API → **Settings** → **Allow Offline Access: ON** (needed for refresh tokens) → **Save**.
 2. **Applications → Applications → + Create Application**
@@ -73,20 +76,45 @@ You will collect these as you go (keep them in a password manager):
      `http://localhost:5173`. The Vercel URL is added in step 5.
    - Same page, section **Refresh Token Rotation**: **Allow Refresh Token Rotation: ON** → **Save**.
      (iPhone Safari blocks Auth0's hidden iframe, so AIm keeps sessions with rotating refresh tokens.)
-3. **Put the email in the access token** (team invites match on it):
-   **Actions → Library → Create Action → Build from scratch**. Name `Add email to access token`,
-   **Trigger:** *Login / Post Login* → **Create**, then replace the code with:
+3. **Put the email and AIm's roles in the access token** (team invites match on the email).
+   The tenant may be shared with other apps (here: FinDoc), so this Action runs for AIm's client only
+   and uses AIm's own namespace, `https://api.aim-app` (= `NAMESPACE` = `AUTH0_ROLE_NAMESPACE`).
+   - **User Management → Roles → + Create Role**, three times: `admin-aim`, `reviewer-aim`,
+     `user-aim`. Give every AIm user `user-aim` (**Users → the user → Roles → Assign Roles**).
+     AIm doesn't read roles yet (`ADMIN_ROLES` is unused); they are in the token for later.
+   - **Actions → Library → Create Action → Build from scratch**. Name `AIm: add email and roles`,
+     **Trigger:** *Login / Post Login* → **Create**, then replace the code with (put your
+     `CLIENT_ID` from step 2.2 on the first line):
    ```js
    exports.onExecutePostLogin = async (event, api) => {
-     const ns = "https://aim.app"; // NAMESPACE: the same value as AUTH0_ROLE_NAMESPACE
-     api.accessToken.setCustomClaim(`${ns}/email`, event.user.email);
-     api.accessToken.setCustomClaim(`${ns}/email_verified`, event.user.email_verified);
-     api.accessToken.setCustomClaim(`${ns}/name`, event.user.name);
+     if (event.client?.client_id !== "<CLIENT_ID>") return; // AIm only; other apps are untouched
+
+     const ns = "https://api.aim-app"; // NAMESPACE: the same value as AUTH0_ROLE_NAMESPACE
+     const AIM_ROLES = ["admin-aim", "reviewer-aim", "user-aim"];
+
+     if (event.user.email) {
+       api.accessToken.setCustomClaim(`${ns}/email`, event.user.email);
+       // AIm keeps an email only when this is exactly true.
+       api.accessToken.setCustomClaim(`${ns}/email_verified`, event.user.email_verified === true);
+     }
+     if (event.user.name) {
+       api.accessToken.setCustomClaim(`${ns}/name`, event.user.name);
+     }
+     const roles = (event.authorization?.roles ?? []).filter((role) => AIM_ROLES.includes(role));
+     api.accessToken.setCustomClaim(`${ns}/roles`, roles);
    };
    ```
-   **Deploy** → **Actions → Triggers → post-login** → drag the action into the flow → **Apply**.
-   Do this BEFORE anyone signs in: a user's email is saved at their first sign-in. AIm trusts only a
-   verified email, so leave the database connection's email verification on.
+   **Deploy** → **Actions → Triggers → post-login** → drag the action into the flow (order next to
+   other apps' Actions doesn't matter) → **Apply**.
+   - AIm saves an email only when the token says `email_verified: true`: leave the database
+     connection's email verification on. A user who signs in before verifying has no email in AIm
+     (team invites to them can't be accepted yet); their next sign-in after verifying fills it in
+     (migration `0010`). If another AIm user already has that address, it is not copied: the API
+     logs a warning with the user id. A user's verified email change in Auth0 reaches AIm the same way.
+   - Do this BEFORE anyone signs in, so the email is there from the start.
+   - Check: after a test sign-in the access token (decode it at jwt.io, never paste a production
+     token anywhere public) carries `https://api.aim-app/email`, `/email_verified: true`, `/name` and
+     `/roles: ["user-aim"]`, with `aud` including `https://api.aim-app`.
 
 ## 2a. Upstash (Redis), optional
 

@@ -47,6 +47,12 @@ def test_a_valid_token_works_and_only_a_verified_email_is_trusted(auth0):
     assert security.claims_from_header(bearer(no_email)) == security.AuthClaims("auth0|test-user", None, None)
 
 
+@pytest.mark.parametrize("verified", ["true", 1, "yes", None])
+def test_an_email_is_trusted_only_when_email_verified_is_exactly_true(auth0, verified):
+    token = auth0.token(**{f"{NAMESPACE}/email_verified": verified})
+    assert security.claims_from_header(bearer(token)).email is None
+
+
 @pytest.mark.parametrize(
     "case",
     [

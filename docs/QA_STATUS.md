@@ -4,6 +4,51 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Auth0 tested locally + verified email kept up to date, 8 Dec 2026 (branch `feature/redis-r2`; pushed, not merged)
+
+**Auth0 sign-in, tested by hand** (servers started in Auth0 mode with the values set on the processes
+only; `.env` unchanged): sign-in at localhost:5173 worked and every request was accepted. The access token
+carried `https://api.aim-app/email`, `/email_verified`, `/name` and `/roles: ["user-aim"]`, with
+`aud` including `https://api.aim-app`. The sign-in used an email that wasn't verified yet, so the new user
+was saved with no email, and before this fix nothing filled it in later.
+
+**Done**
+- **Migration `0010` (additive):** a new function `app_sign_in(sub, email, name)` and an index on
+  `lower(email)`. `app_get_or_create_user` is unchanged. On every sign-in, a verified email fills an
+  empty or different saved one, unless another AIm user already has it. In that case nothing changes and
+  the API logs a warning with the user id only, never the address. An advisory lock per email stops two
+  sign-ins at the same moment from both claiming it.
+- `get_or_create_user_id` (`app/db/session.py`) now calls `app_sign_in`. The email is passed only when
+  the token's `email_verified` is exactly `true` (`core/security.py`, unchanged).
+- **Tests:** `tests/integration/test_email_sync.py` (4) covers:
+  - unverified then verified fills the email, while `false`, `"true"`, `1` or a missing value never
+    change it;
+  - a new verified email replaces an old one;
+  - an invite sent while the email was missing is refused (403), then accepted after verifying;
+  - another user's email is never taken or changed.
+
+  `tests/unit/core/test_security.py` has 4 more cases for "exactly true".
+- **Docs:** `DEPLOY_CHECKLIST.md` step 2.3 shows the real Auth0 setup (API `https://api.aim-app`, the
+  AIm-only Action with the client-ID check, the roles `admin-aim` / `reviewer-aim` / `user-aim` as
+  `https://api.aim-app/roles`). Step 1.7 now says: migrate BEFORE deploying the API (since 0010 every
+  request calls `app_sign_in`).
+- **`./scripts/qa.sh` PASSED:**
+  - backend: 321 unit tests (was 317), and **46 database tests passed, 0 skipped** (was 42);
+  - frontend: 70 vitest and 24 e2e;
+  - gitleaks: clean.
+
+**Migration applied to dev:** `0010`. I first confirmed that both URLs point at host
+`ep-bitter-band-bi4bh3x9`. Downgrading to 0009 and upgrading again both work.
+
+**Waiting for you**
+- Your Auth0 test user on the dev branch still has no email. Verify the email in Auth0, then sign in
+  once more in Auth0 mode and it fills in. AIm doesn't read the roles yet.
+
+**Next action:** review and merge `feature/redis-r2` (migrations 0009 and 0010). Before deploying, run
+`alembic upgrade head` on production.
+
+---
+
 ## Redis + R2, 8 Dec 2026 (branch `feature/redis-r2` from `main`; pushed, not merged)
 
 **Done**
@@ -660,8 +705,8 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-Review and merge `feature/redis-r2` (Redis + R2, migration 0009, already applied on the Neon dev
-branch). For production follow `docs/DEPLOY_CHECKLIST.md` 2a (Upstash) and 2b (R2).
+Review and merge `feature/redis-r2` (Redis + R2, migration 0009; verified-email sync, migration 0010;
+both already applied on the Neon dev branch). Migrate production BEFORE deploying the API. For production follow `docs/DEPLOY_CHECKLIST.md` 2a (Upstash) and 2b (R2).
 Run `backend/scripts/test_data_report.py` (dry run) and decide on the clean-up. Then deploy with
 `docs/DEPLOY_CHECKLIST.md` and check it with `./scripts/smoke.sh`. The rest of Day 7 is still open:
 `evaluation/slo_config.yaml`, Langfuse gold sets, the README and the demo video.
