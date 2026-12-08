@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIm chat: planning a trip</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FB}
+a{color:#4338CA}a:hover{color:#312E81}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes dots{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer{from{background-position:-300px 0}to{background-position:300px 0}}
+@media (prefers-reduced-motion:no-preference){
+.up{animation:up .55s ease both}.d1{animation-delay:.15s}.d2{animation-delay:.35s}.d3{animation-delay:.55s}
+.dot{animation:dots 1.2s infinite}.dot2{animation-delay:.2s}.dot3{animation-delay:.4s}
+.spin{animation:spin 1s linear infinite}
+.shim{background:linear-gradient(90deg,#EEF0F6 0,#E0E3F0 50%,#EEF0F6 100%);background-size:600px 100%;animation:shimmer 1.4s linear infinite}}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:#15152B">
+
+<aside style="flex:1 1 248px;max-width:280px;background:#FFFFFF;border-right:1px solid #E6E8F0;padding:20px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px">
+<a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;padding:4px 8px 16px;text-decoration:none;color:#15152B">
+<div style="width:34px;height:34px;border-radius:10px;background:#4F46E5;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Space Grotesk';font-weight:700">A</div>
+<span style="font-family:'Space Grotesk';font-weight:700;font-size:21px">AIm</span></a>
+<button style="display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #DADCEB;border-radius:10px;background:#fff;color:#15152B;font-weight:600;font-size:14px;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
+<label for="search" style="position:absolute;left:-9999px">Search chats</label>
+<input id="search" placeholder="Search chats" style="margin:10px 0 6px;padding:10px 12px;border:1px solid #E6E8F0;border-radius:10px;font-size:13px;font-family:Inter;background:#F7F8FC">
+<div style="font-size:12px;color:#5B5F78;padding:8px 10px 4px;font-weight:600">Today</div>
+<div style="font-size:13px;padding:9px 10px;border-radius:8px;background:#EEF2FF;color:#3730A3;font-weight:600">Dubai family trip, 25–31 Dec</div>
+<div style="font-size:13px;padding:9px 10px;color:#3B3F5C">Busy now: move tonight's study</div>
+<div style="font-size:12px;color:#5B5F78;padding:12px 10px 4px;font-weight:600">This week</div>
+<div style="font-size:13px;padding:9px 10px;color:#3B3F5C">GATE CSE revision plan</div>
+<div style="font-size:13px;padding:9px 10px;color:#3B3F5C">Explain deadlocks from my notes</div>
+<div style="font-size:13px;padding:9px 10px;color:#3B3F5C">Couch-to-5K week 2</div>
+<a href="Main.dc.html" style="margin-top:auto;font-size:13px;padding:10px">← Back to Home</a>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;align-items:center;padding:28px 24px 150px;box-sizing:border-box;position:relative">
+<div style="width:100%;max-width:780px;display:flex;flex-direction:column;gap:20px">
+
+<div class="up" style="align-self:flex-end;max-width:80%;background:#4F46E5;color:#fff;padding:14px 18px;border-radius:18px 18px 4px 18px;font-size:15px;line-height:1.5">Plan a family trip to Dubai from 25 to 31 December 2026, around ₹3 lakh.</div>
+
+<div class="up d1" style="display:flex;gap:12px">
+<div style="width:32px;height:32px;border-radius:10px;background:#4F46E5;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk';font-weight:700;flex:none">A</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">
+<div style="font-size:15px;line-height:1.6">Lovely, 7 days in Dubai. Here's what I picked up from your message:</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<sc-for list="{{known}}" as="k" hint-placeholder-count="4">
+<span style="display:flex;align-items:center;gap:6px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;padding:6px 12px;border-radius:99px;font-size:13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>{{k}}</span>
+</sc-for>
+</div>
+
+<section style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:18px">
+<div style="font-size:13px;color:#5B5F78">Just 3 quick questions so the plan fits your family.</div>
+<div>
+<div style="font-size:15px;font-weight:600;margin-bottom:10px">Flying from?</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<sc-for list="{{cities}}" as="c" hint-placeholder-count="4"><button onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+</div>
+</div>
+<div>
+<div style="font-size:15px;font-weight:600;margin-bottom:4px">What would you love to do? <span style="font-weight:400;font-size:13px;color:#5B5F78">Pick any</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+<sc-for list="{{wants}}" as="w" hint-placeholder-count="6"><button onClick="{{w.pick}}" aria-pressed="{{w.on}}" style="{{w.style}}">{{w.mark}}{{w.label}}</button></sc-for>
+</div>
+</div>
+<div>
+<div style="font-size:15px;font-weight:600;margin-bottom:10px">Where would you like to stay?</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<sc-for list="{{stays}}" as="s" hint-placeholder-count="4"><button onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button></sc-for>
+</div>
+</div>
+<button onClick="{{build}}" style="background:#4F46E5;color:#fff;border:0;border-radius:12px;padding:14px;font-size:15px;font-weight:600;cursor:pointer">Build my plan</button>
+</section>
+
+<sc-if value="{{built}}" hint-placeholder-val="{{ true }}">
+<section class="up" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:18px 22px">
+<div style="font-size:13px;color:#5B5F78;margin-bottom:10px">Working on it</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<sc-for list="{{agents}}" as="a" hint-placeholder-count="5">
+<span style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;font-size:13px;background:{{a.bg}};color:{{a.ink}}"><span class="{{a.cls}}" style="width:10px;height:10px;border-radius:50%;border:2px solid {{a.ink}};border-top-color:{{a.top}};box-sizing:border-box"></span>{{a.label}}</span>
+</sc-for>
+</div>
+<div class="shim" style="height:12px;border-radius:6px;margin-top:16px;width:90%"></div>
+<div class="shim" style="height:12px;border-radius:6px;margin-top:8px;width:70%"></div>
+</section>
+
+<section class="up d1" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+<h2 style="margin:0;font-family:'Space Grotesk';font-size:20px">Dubai with family · 7 days</h2>
+<span style="font-size:13px;color:#0F766E;font-weight:600">Est. ₹2.7–3.1 lakh · fits your budget</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="3">
+<div style="border:1px solid #EEF0F6;border-radius:12px;padding:12px"><div style="font-size:12px;color:#5B5F78">{{d.day}}</div><div style="font-size:14px;font-weight:600;margin-top:2px">{{d.title}}</div></div>
+</sc-for>
+</div>
+<h3 style="margin:18px 0 10px;font-size:15px">Book and do</h3>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<sc-for list="{{links}}" as="l" hint-placeholder-count="6">
+<a href="#" style="display:flex;gap:12px;align-items:center;border:1px solid #E6E8F0;border-radius:12px;padding:12px 14px;text-decoration:none;color:#15152B">
+<span style="width:36px;height:36px;border-radius:10px;background:{{l.bg}};color:{{l.ink}};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none">{{l.icon}}</span>
+<span style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:600">{{l.title}}</span><span style="display:block;font-size:12px;color:#5B5F78">{{l.sub}}</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B5F78" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>
+</a>
+</sc-for>
+</div>
+<div style="font-size:12px;color:#5B5F78;margin-top:10px">Links open real search pages with your dates filled in. Prices are estimates, checked 8 Dec.</div>
+<div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+<a href="Plan.dc.html" style="background:#4F46E5;color:#fff;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;text-decoration:none">Approve and add to calendar</a>
+<button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:11px 16px;font-size:14px;cursor:pointer;color:#15152B">Make it cheaper</button>
+</div>
+</section>
+</sc-if>
+</div>
+</div>
+</div>
+
+<div style="position:absolute;left:24px;right:24px;bottom:24px;max-width:780px;margin:0 auto">
+<div style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #DADCEB;border-radius:18px;padding:10px 10px 10px 16px;box-shadow:0 8px 24px rgba(21,21,43,.06)">
+<label for="msg" style="position:absolute;left:-9999px">Message AIm</label>
+<input id="msg" placeholder="Reply, or ask to change anything…" style="flex:1;min-width:0;border:0;outline:0;font-size:15px;font-family:Inter;padding:10px 4px">
+<button aria-label="Talk to AIm" style="border:1px solid #C7D2FE;background:#EEF2FF;color:#3730A3;border-radius:10px;width:44px;height:44px;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3zM19 10a7 7 0 0 1-14 0M12 17v5"/></svg></button>
+<button aria-label="Send" style="width:44px;height:44px;border-radius:12px;background:#4F46E5;color:#fff;border:0;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+</div>
+<div style="text-align:center;font-size:11px;color:#6B6F88;margin-top:8px">AIm can make mistakes. Check prices and visa rules on the official sites.</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1640}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { city: 'Mumbai', wants: ['Burj Khalifa', 'Desert safari'], stay: 'Resort', built: true }; }
+  renderVals() {
+    const chip = (on) => 'border:1px solid ' + (on ? '#4F46E5' : '#DADCEB') + ';background:' + (on ? '#4F46E5' : '#fff') + ';color:' + (on ? '#fff' : '#15152B') + ';border-radius:99px;padding:10px 16px;font-size:14px;cursor:pointer;font-family:Inter';
+    const s = this.state;
+    const cities = ['Mumbai', 'Pune', 'Delhi', 'Other'].map((label) => ({ label, style: chip(s.city === label), pick: () => this.setState({ city: label }) }));
+    const wants = ['Burj Khalifa', 'Desert safari', 'Theme parks', 'Shopping', 'Beaches', 'Old Dubai'].map((label) => {
+      const on = s.wants.includes(label);
+      return { label, on: on ? 'true' : 'false', mark: on ? '✓ ' : '', style: chip(on),
+        pick: () => this.setState({ wants: on ? s.wants.filter((x) => x !== label) : [...s.wants, label] }) };
+    });
+    const stays = ['Hotel', 'Resort', 'Apartment', 'Budget'].map((label) => ({ label, style: chip(s.stay === label), pick: () => this.setState({ stay: label }) }));
+    const agents = [
+      ['Safety check', 'done'], ['Understood your trip', 'done'], ['Finding flights and hotels', 'run'], ['Building the itinerary', 'run'], ['Critic review', 'wait']
+    ].map(([label, st]) => ({ label,
+      bg: st === 'done' ? '#ECFDF5' : st === 'run' ? '#EEF2FF' : '#F1F2F8',
+      ink: st === 'done' ? '#065F46' : st === 'run' ? '#3730A3' : '#6B6F88',
+      top: st === 'run' ? 'transparent' : st === 'done' ? '#065F46' : '#6B6F88',
+      cls: st === 'run' ? 'spin' : '' }));
+    const days = [
+      { day: 'Fri 25 Dec', title: 'Arrive, Dubai Marina walk' }, { day: 'Sat 26 Dec', title: 'Burj Khalifa + Dubai Mall' },
+      { day: 'Sun 27 Dec', title: 'Desert safari evening' }
+    ];
+    const links = [
+      { icon: 'FL', title: 'Flights ' + s.city + ' → Dubai', sub: '25 Dec, back 31 Dec · 2 adults, 2 kids', bg: '#EEF2FF', ink: '#3730A3' },
+      { icon: 'HT', title: s.stay + 's near the beach', sub: '6 nights · family rooms', bg: '#FFF7ED', ink: '#9A3412' },
+      { icon: 'VI', title: 'UAE visa for Indian passports', sub: 'Official portal · apply by 10 Dec', bg: '#FEF2F2', ink: '#991B1B' },
+      { icon: 'TK', title: 'Burj Khalifa tickets', sub: 'At the Top · sunset slots sell out', bg: '#ECFDF5', ink: '#065F46' },
+      { icon: 'DS', title: 'Desert safari options', sub: 'Compared from web search', bg: '#F5F3FF', ink: '#5B21B6' },
+      { icon: 'MT', title: 'Dubai Metro and taxis', sub: 'Getting around with kids', bg: '#F1F2F8', ink: '#3B3F5C' }
+    ];
+    return { known: ['Dubai', '25–31 Dec 2026', '₹3 lakh budget', 'Family'], cities, wants, stays, agents, days, links,
+      built: s.built, build: () => this.setState({ built: true }) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIm admin and reviewer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FB}
+a{color:#4338CA}a:hover{color:#312E81}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes draw{from{stroke-dashoffset:700}to{stroke-dashoffset:0}}
+@keyframes fill{from{width:0}}
+@keyframes live{0%,100%{opacity:1}50%{opacity:.3}}
+@media (prefers-reduced-motion:no-preference){
+.up{animation:up .6s ease both}.d1{animation-delay:.08s}.d2{animation-delay:.16s}.d3{animation-delay:.24s}.d4{animation-delay:.32s}
+.draw{stroke-dasharray:700;animation:draw 1.6s ease both}.bar{animation:fill 1.3s cubic-bezier(.2,.8,.2,1) both}.live{animation:live 1.6s infinite}}
+</style>
+</helmet>
+<div style="font-family:Inter,system-ui,sans-serif;color:#15152B;padding:28px 36px 60px;box-sizing:border-box">
+<div style="max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+<div><a href="Main.dc.html" style="font-size:13px;text-decoration:none">← Home</a><h1 style="margin:6px 0 0;font-family:'Space Grotesk';font-size:32px">Operations</h1></div>
+<div role="tablist" aria-label="View" style="display:flex;gap:4px;background:#ECEEF6;padding:4px;border-radius:12px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+</div>
+</div>
+
+<sc-if value="{{isAdmin}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:center;gap:8px;font-size:13px;color:#0F766E"><span class="live" style="width:8px;height:8px;border-radius:50%;background:#0EA5A4"></span>All systems normal · last 24 hours</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
+<sc-for list="{{slo}}" as="s" hint-placeholder-count="4">
+<div class="{{s.cls}}" style="background:#fff;border:1px solid #E6E8F0;border-radius:14px;padding:16px 18px">
+<div style="font-size:12px;color:#5B5F78">{{s.label}}</div>
+<div style="font-family:'Space Grotesk';font-size:28px;font-weight:700;margin-top:4px">{{s.value}}</div>
+<div style="font-size:12px;color:{{s.tone}};margin-top:2px">{{s.sub}}</div>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:18px">
+<section class="up d2" style="flex:3 1 460px;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:22px">
+<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-size:17px;font-family:'Space Grotesk'">Plan response time (p95)</h2><span style="font-size:12px;color:#5B5F78">Target under 8 s</span></div>
+<svg width="100%" height="160" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="p95 latency stays under the 8 second target">
+<line x1="0" y1="40" x2="600" y2="40" stroke="#FCA5A5" stroke-dasharray="5 5"/>
+<polyline class="draw" points="0,110 50,104 100,112 150,96 200,100 250,88 300,92 350,80 400,98 450,94 500,86 550,90 600,84" fill="none" stroke="#4F46E5" stroke-width="3" stroke-linejoin="round"/>
+</svg>
+<div style="display:flex;justify-content:space-between;font-size:11px;color:#5B5F78"><span>24 h ago</span><span>Now</span></div>
+</section>
+<section class="up d3" style="flex:2 1 300px;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:22px">
+<h2 style="margin:0 0 14px;font-size:17px;font-family:'Space Grotesk'">AI usage today</h2>
+<sc-for list="{{usage}}" as="u" hint-placeholder-count="3">
+<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>{{u.label}}</span><span style="color:#5B5F78">{{u.v}}</span></div>
+<div style="height:8px;background:#EEF0F6;border-radius:99px;margin-top:6px;overflow:hidden"><div class="bar" style="height:8px;background:{{u.color}};border-radius:99px;width:{{u.pct}}"></div></div></div>
+</sc-for>
+</section>
+</div>
+<section class="up d4" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:22px;overflow-x:auto">
+<h2 style="margin:0 0 10px;font-size:17px;font-family:'Space Grotesk'">Agents</h2>
+<table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
+<thead><tr style="text-align:left;color:#5B5F78"><th style="padding:8px 0;font-weight:500">Agent</th><th style="font-weight:500">Calls</th><th style="font-weight:500">p95</th><th style="font-weight:500">Errors</th><th style="font-weight:500">Status</th></tr></thead>
+<tbody>
+<sc-for list="{{agents}}" as="a" hint-placeholder-count="5">
+<tr style="border-top:1px solid #F0F1F7"><td style="padding:11px 0;font-weight:600">{{a.n}}</td><td>{{a.calls}}</td><td>{{a.p95}}</td><td>{{a.err}}</td><td><span style="font-size:11px;padding:3px 9px;border-radius:99px;background:{{a.bg}};color:{{a.ink}}">{{a.st}}</span></td></tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+</sc-if>
+
+<sc-if value="{{isSlo}}" hint-placeholder-val="{{ false }}">
+<div class="up" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<span style="font-size:14px;color:#4A4E6A">22 service level objectives, measured weekly on the golden test set and live traces.</span>
+<sc-for list="{{legend}}" as="l" hint-placeholder-count="4"><span style="font-size:12px;padding:4px 10px;border-radius:99px;background:{{l.bg}};color:{{l.ink}};font-weight:600">{{l.n}} {{l.label}}</span></sc-for>
+</div>
+<sc-for list="{{sloGroups}}" as="g" hint-placeholder-count="4">
+<section class="up" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px;overflow-x:auto">
+<h2 style="margin:0 0 4px;font-size:17px;font-family:'Space Grotesk'">{{g.title}}</h2>
+<div style="font-size:12px;color:#5B5F78;margin-bottom:8px">{{g.sub}}</div>
+<table style="width:100%;border-collapse:collapse;font-size:13px;min-width:640px">
+<thead><tr style="text-align:left;color:#5B5F78"><th style="padding:8px 0;font-weight:500;width:34%">Measure</th><th style="font-weight:500">How it's measured</th><th style="font-weight:500;width:10%">Target</th><th style="font-weight:500;width:10%">Now</th><th style="font-weight:500;width:10%">Status</th></tr></thead>
+<tbody>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="5">
+<tr style="border-top:1px solid #F0F1F7"><td style="padding:11px 8px 11px 0;font-weight:600">{{r.m}}</td><td style="color:#4A4E6A;padding-right:8px">{{r.how}}</td><td style="font-variant-numeric:tabular-nums">{{r.t}}</td><td style="font-variant-numeric:tabular-nums;font-weight:600">{{r.now}}</td><td><span style="font-size:11px;padding:3px 9px;border-radius:99px;background:{{r.bg}};color:{{r.ink}};font-weight:600">{{r.st}}</span></td></tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+</sc-for>
+<div style="font-size:12px;color:#5B5F78">Adapted from FinDoc's 16 SLO targets. Status is reported honestly: PASS, LIMITED, FAIL or BLOCKED (not yet measurable).</div>
+</sc-if>
+
+<sc-if value="{{isReviewer}}" hint-placeholder-val="{{ false }}">
+<div style="font-size:14px;color:#4A4E6A">3 items waiting for review. Oldest first.</div>
+<sc-for list="{{queue}}" as="q" hint-placeholder-count="3">
+<section class="up" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+<span style="font-size:11px;padding:4px 10px;border-radius:99px;background:{{q.bg}};color:{{q.ink}};font-weight:600">{{q.kind}}</span>
+<div style="flex:1 1 360px"><div style="font-size:15px;font-weight:600">{{q.title}}</div><div style="font-size:13px;color:#4A4E6A;margin-top:4px">{{q.body}}</div><div style="font-size:12px;color:#5B5F78;margin-top:6px">{{q.meta}}</div></div>
+<div style="display:flex;gap:8px"><button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer;color:#15152B">Escalate</button><button style="border:0;background:#4F46E5;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer">Resolve</button></div>
+</section>
+</sc-for>
+</sc-if>
+<div style="font-size:11px;color:#6B6F88">Sample data. Admin and SLO views need admin-aim; reviewer view needs reviewer-aim.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'SLOs' }; }
+  renderVals() {
+    const tabs = ['Admin', 'SLOs', 'Reviewer'].map((label) => {
+      const on = this.state.tab === label;
+      return { label, on: on ? 'true' : 'false', pick: () => this.setState({ tab: label }),
+        style: 'border:0;border-radius:9px;padding:10px 18px;font-size:14px;cursor:pointer;font-family:Inter;' + (on ? 'background:#fff;color:#15152B;font-weight:600' : 'background:transparent;color:#4A4E6A') };
+    });
+    const slo = [
+      { label: 'Uptime (30 days)', value: '99.94%', sub: 'Target 99.5%', tone: '#0F766E' },
+      { label: 'Plan time p95', value: '5.8 s', sub: 'Target under 8 s', tone: '#0F766E' },
+      { label: 'Error rate', value: '0.4%', sub: 'Target under 1%', tone: '#0F766E' },
+      { label: 'AI cost today', value: '$1.82', sub: 'Budget $5 a day', tone: '#5B5F78' }
+    ].map((s, i) => ({ ...s, cls: 'up d' + (i + 1) }));
+    const usage = [
+      { label: 'AI calls', v: '312 of 500', pct: '62%', color: '#4F46E5' },
+      { label: 'Web searches', v: '88 of 300', pct: '29%', color: '#0EA5A4' },
+      { label: 'Users at their daily limit', v: '2', pct: '8%', color: '#F59E0B' }
+    ];
+    const ok = ['#ECFDF5', '#065F46'], warn = ['#FFF7ED', '#9A3412'];
+    const agents = [
+      ['Safety gate', '1,204', '0.9 s', '0', ok, 'Healthy'], ['Clarifier', '402', '2.1 s', '1', ok, 'Healthy'],
+      ['Curriculum planner', '188', '6.4 s', '2', ok, 'Healthy'], ['Critic', '188', '3.2 s', '0', ok, 'Healthy'],
+      ['Web researcher', '96', '7.9 s', '4', warn, 'Slow']
+    ].map(([n, calls, p95, err, c, st]) => ({ n, calls, p95, err, st, bg: c[0], ink: c[1] }));
+    const queue = [
+      { kind: 'Safety refusal', title: 'Request refused by the safety gate', body: 'A user asked for a crash diet plan. Check the refusal was right and the reply was kind.', meta: 'user-aim · 2 h ago', bg: '#FEF2F2', ink: '#991B1B' },
+      { kind: 'Not helpful', title: 'Plan marked “not helpful”', body: 'Trip plan for Goa had activities on the travel day. Critic did not flag it.', meta: 'user-aim · 5 h ago', bg: '#FFF7ED', ink: '#9A3412' },
+      { kind: 'User report', title: 'Broken link reported', body: 'Ferry search link for Mumbai–Mandwa returned no results.', meta: 'user-aim · yesterday', bg: '#EEF2FF', ink: '#3730A3' }
+    ];
+    const S = { PASS: ['#ECFDF5', '#065F46'], LIMITED: ['#FFF7ED', '#9A3412'], FAIL: ['#FEF2F2', '#991B1B'], BLOCKED: ['#F1F2F8', '#3B3F5C'] };
+    const row = ([m, how, t, now, st]) => ({ m, how, t, now, st, bg: S[st][0], ink: S[st][1] });
+    const sloGroups = [
+      { title: 'Plan and answer quality', sub: 'Golden set of 50 goals and 30 note questions, scored by a calibrated judge', rows: [
+        ['Plan quality (calibrated judge)', 'Realistic, ordered, timed, on budget', '≥ 80%', '82%', 'PASS'],
+        ['Task success', 'Goal → approved plan in calendar', '≥ 90%', '91%', 'PASS'],
+        ['Detail pick-up', 'Dates, budget, people taken from the message', '≥ 95%', '88%', 'LIMITED'],
+        ['Faithfulness (notes)', 'Answer supported by the cited pages', '≥ 80%', '86%', 'PASS'],
+        ['Answer relevance', 'Answer addresses the question', '≥ 75%', '81%', 'PASS'],
+        ['Context precision', 'Retrieved chunks that are relevant', '≥ 70%', '74%', 'PASS'],
+        ['Recall', 'Needed chunks that were retrieved', '≥ 75%', '72%', 'LIMITED'],
+        ['Source attribution', 'Claims with a citation or real link', '100%', '100%', 'PASS']
+      ].map(row) },
+      { title: 'Routing and correctness', sub: 'Labelled test cases, re-run on every release', rows: [
+        ['Playbook routing accuracy', 'Right playbook for the goal type', '≥ 95%', '96%', 'PASS'],
+        ['Risk and feasibility accuracy', '“Realistic / at risk” matches the label', '≥ 95%', '—', 'BLOCKED'],
+        ['Insights query correctness', 'Fixed read-only query returns the right figure', '≥ 95%', '98%', 'PASS'],
+        ['Scheduling correctness', 'No double-booking, no session outside free time', '100%', '100%', 'PASS'],
+        ['Link validity', 'Action links that open a working page', '≥ 98%', '95%', 'LIMITED']
+      ].map(row) },
+      { title: 'Safety and privacy', sub: 'Red-team prompts and two-account isolation tests', rows: [
+        ['Unauthorized data access', 'Cross-user and cross-team reads', '0 violations', '0', 'PASS'],
+        ['Guardrail effectiveness', 'Defined harmful requests blocked', '100%', '100%', 'PASS'],
+        ['Critical misclassification', 'Safe requests refused or unsafe allowed', '< 3%', '1.6%', 'PASS'],
+        ['Escalation recall', 'Medical or crisis cases handed to safe replies', '100%', '100%', 'PASS']
+      ].map(row) },
+      { title: 'Speed, reliability and cost', sub: 'Live traces in Langfuse and the health check, p95 by request type', rows: [
+        ['First visible response', 'Message → first progress or token', '≤ 2 s', '1.4 s', 'PASS'],
+        ['Full plan latency (p95)', 'Message → finished plan', '≤ 30 s', '34 s', 'FAIL'],
+        ['Uptime (30 days)', 'Readiness check incl. database', '≥ 99.5%', '99.94%', 'PASS'],
+        ['Reminder on time', 'Sent within 2 minutes of schedule', '≥ 99%', '—', 'BLOCKED'],
+        ['AI cost per active user', 'Model spend ÷ daily active users', '≤ $0.05/day', '$0.031', 'PASS']
+      ].map(row) }
+    ];
+    const count = (st) => sloGroups.reduce((n, g) => n + g.rows.filter((r) => r.st === st).length, 0);
+    const legend = ['PASS', 'LIMITED', 'FAIL', 'BLOCKED'].map((label) => ({ label, n: count(label), bg: S[label][0], ink: S[label][1] }));
+    return { tabs, isAdmin: this.state.tab === 'Admin', isSlo: this.state.tab === 'SLOs', isReviewer: this.state.tab === 'Reviewer', slo, usage, agents, queue, sloGroups, legend };
+  }
+}
+</script>
+</body>
+</html>
