@@ -14,7 +14,7 @@ its own short database transaction per search.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from functools import cache
 from pathlib import Path
@@ -70,6 +70,7 @@ class AgentDeps:
     today: date  # in the user's time zone
     preferences_note: str = "no preferences saved yet"
     profile_note: str = ""  # what AIm knows about the user: saved facts and active goals (no health data)
+    memory: dict[str, str] = field(default_factory=dict)  # saved facts (key -> value), e.g. home_city
     notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
     insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
 

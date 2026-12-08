@@ -16,3 +16,4 @@ Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `i
 - `schemas.py`: the Pydantic outputs each agent must return.
 - `interrupt()` is only called in nodes that do nothing else (`ask_questions`, `await_approval`), so resuming never repeats a model call.
 - Agents choose labels (shape, step size, lead time, source index) and write text. Every number comes from `skills/`. No SQL here: booking happens in `services/plan_service.py`.
+- `memory_agent.py` (FAST, outside the graph): proposes lasting facts from the user's latest message; `services/memory_service.py` applies `skills/memory_rules.py` and saves them. A saved home city answers the departure-city question (`memory_rules.remembered_facts`).

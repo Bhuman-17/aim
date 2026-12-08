@@ -30,6 +30,7 @@ def env(monkeypatch):
     monkeypatch.setattr(chat_service.user_repository, "get_user", lambda db, uid: user)
     monkeypatch.setattr(chat_service.user_repository, "get_preferences", lambda db, uid: None)
     monkeypatch.setattr(chat_service.goal_repository, "list_goals", lambda db: [])
+    monkeypatch.setattr(chat_service.memory_service.fact_repository, "list_facts", lambda db: [])
     monkeypatch.setattr(
         chat_service.plan_service,
         "build_preview",

@@ -1,10 +1,11 @@
 // SettingsPage.tsx — Working hours, workdays, focus level, sessions per day and approval mode (stored in
-// `preferences`), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
+// `preferences`), "What AIm remembers" (facts, each editable / deletable), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
 // At the bottom: Sign out (Auth0 mode) and "Delete my account" (components/account/DeleteAccountSection.tsx).
 // Called by: App.tsx (route /settings).  Calls: hooks/usePilotData.ts, auth/session.ts.
 // Tested in: components/account/DeleteAccountSection.test.tsx, by hand at 390 / 1280 px.
 import { useEffect, useState, type ReactNode } from "react";
 import { DeleteAccountSection } from "../components/account/DeleteAccountSection";
+import { MemorySection } from "../components/memory/MemorySection";
 import { NotesList } from "../components/notes/NotesList";
 import { canSignOut, signOut } from "../auth/session";
 import { useMe, useUpdatePreferences } from "../hooks/usePilotData";
@@ -118,6 +119,8 @@ export function SettingsPage() {
         {save.isSuccess ? "Saved" : "Save"}
       </button>
       {save.error && <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">{save.error.message}</p>}
+
+      <MemorySection />
 
       <NotesList />
 

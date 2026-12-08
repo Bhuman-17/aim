@@ -39,6 +39,7 @@ from app.agents.llm import Tier
 from app.agents.playbook_library import chosen, focus_text, skipped_fixed
 from app.agents.schemas import ClarifierOutput
 from app.agents.state import PilotState
+from app.skills.memory_rules import already_known, remembered_facts
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.stated_answers import prefill
 
@@ -70,6 +71,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             **state.get("extracted", {}),
             **{f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()},
         }
+        extracted = {**remembered_facts(deps.memory, extracted), **extracted}  # what the user just said wins
         filled = prefill(shape, out.stated.model_dump(), deps.today, skipped_fixed(playbooks))
         for key, value in filled.answers.items():  # never overwrite what the user answered
             answers.setdefault(key, value)
@@ -87,7 +89,9 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         )
         if not out.ready:
             model_questions = [
-                _model_question(q, rounds) for q in out.questions if q.options and len(q.options) >= 2
+                _model_question(q, rounds)
+                for q in out.questions
+                if q.options and len(q.options) >= 2 and not already_known(q.text, extracted)
             ]
 
     first_ids = {q["id"] for q in first}
@@ -132,4 +136,6 @@ def ask_questions(state: PilotState) -> dict[str, Any]:
 def question_dict(question: Any) -> dict[str, Any]:
     data = asdict(question)
     data["kind"] = question.kind.value
+    # plain strings only: checkpoints must not hold enums (e.g. SkillLevel) the serializer can't name
+    data["options"] = [{**o, "value": str(o["value"])} for o in data.get("options") or []]
     return data

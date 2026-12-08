@@ -7,12 +7,16 @@ Calls:     agents/graph.py, agents/llm.py, core/usage_limit.py (cost guard), int
            db/checkpointer.py, repositories/user_repository.py, services/document_service.py
            (NotesSearcher: the agents read the user's notes through it, one short transaction each),
            services/insights_service.py (InsightsRunner: allow-listed progress queries),
-           guardrails/input_guard.py (every message, answer and change request is cleaned first)
+           guardrails/input_guard.py (every message, answer and change request is cleaned first),
+           services/memory_service.py (saved facts for the agents; learning after each reply)
 Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpointer)
 
 One request = one run of the graph until it ends or pauses:
   * a new message starts at the Safety Gate;
   * a resume answers the questions, approves the plan or asks for a change.
+The first "status" event is sent before any work starts, so the user sees progress at once.
+After a new message has been answered (and only when the Safety Gate allowed it), the Memory
+Keeper reads that message for lasting facts (services/memory_service.py), after "done".
 No database transaction stays open while a model runs: the checks use a short transaction, the
 graph writes checkpoints over its own autocommit connection, and the plan preview opens another
 short transaction. On approval the plan is booked here (plan_service.approve_plan) in its OWN
@@ -56,7 +60,7 @@ from app.guardrails.input_guard import InputRejectedError, clean_message
 from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import goal_repository, user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
-from app.services import document_service, insights_service, plan_service
+from app.services import document_service, insights_service, memory_service, plan_service
 
 logger = logging.getLogger(__name__)
 
@@ -165,22 +169,29 @@ def _run(
             user_id = ctx.user_id
             budget = get_budget()
             budget.check(user_id)  # used up already? say so before any work starts
+            memory = memory_service.known_facts(ctx)
             deps = AgentDeps(
                 llm=MeteredGateway(gateway(), budget, user_id),
                 search=search(),
                 today=ctx.now().date(),
                 preferences_note=_prefs(ctx),
-                profile_note=profile_note(ctx),
+                profile_note=profile_note(ctx, memory),
+                memory=memory,
                 notes=notes(open_ctx),
                 insights=insights_service.InsightsRunner(open_ctx),
             )
         # The checkpointer has its own autocommit connection: each checkpoint is written at once.
+        text = clean_message(message or "") if resume is None else ""  # a refused message stops here
+        # the checks passed: show progress at once, before the first model call
+        yield sse(
+            "status", {"step": "Reading your message" if resume is None else "Picking up where we left off"}
+        )
         with checkpointer(user_id) as saver:
             graph = build_graph(saver)
             config: dict[str, Any] = {"configurable": {"thread_id": thread, "deps": deps}}
             if resume is None:
                 graph_input: Any = {
-                    "messages": [HumanMessage(clean_message(message or ""))],
+                    "messages": [HumanMessage(text)],
                     "document_ids": document_ids or [],
                 }
             elif goal_id is not None:
@@ -189,6 +200,8 @@ def _run(
                 graph_input = _resume_command(graph, config, resume)
             yield from _stream(open_ctx, graph, graph_input, config)
             yield sse("done", {"thread_id": thread, "goal_id": goal_id})
+            if resume is None and _allowed(graph, config):
+                memory_service.remember(open_ctx, deps.llm, text)
     except (ForbiddenError, NotFoundError, ValidationFailedError) as error:
         yield sse("error", {"message": error.message})
     except InputRejectedError as error:
@@ -276,12 +289,19 @@ def _prefs(ctx: UserContext) -> str:
     )
 
 
-def profile_note(ctx: UserContext) -> str:
-    """What the agents may know about the user: their active goals (titles and dates only)."""
+def profile_note(ctx: UserContext, memory: dict[str, str] | None = None) -> str:
+    """What the agents may know about the user: saved facts and active goals (titles and dates only)."""
+    parts = [memory_service.facts_note(memory or {})]
     goals = [g for g in goal_repository.list_goals(ctx.db) if g.status in ("planned", "active", "draft")][:8]
-    if not goals:
-        return ""
-    return "Active goals: " + "; ".join(f"{g.title} (by {g.deadline:%Y-%m-%d})" for g in goals)
+    if goals:
+        parts.append("Active goals: " + "; ".join(f"{g.title} (by {g.deadline:%Y-%m-%d})" for g in goals))
+    return "\n".join(p for p in parts if p)
+
+
+def _allowed(graph: Any, config: dict[str, Any]) -> bool:
+    """Only messages the Safety Gate let through are read for facts."""
+    verdict = graph.get_state(config).values.get("verdict")
+    return verdict in ("allow", "allow_with_care")
 
 
 def _pending_interrupt(graph: Any, config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

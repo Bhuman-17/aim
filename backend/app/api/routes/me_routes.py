@@ -9,20 +9,28 @@ Tested in: tests/integration/test_me_routes.py
   PUT  /api/v1/me/preferences   change working hours, focus level, approval mode...
   POST /api/v1/me/accept-terms  the consent screen
   POST /api/v1/me/delete-account  {"confirm": "DELETE"}: deletes me and only my data (migration 0008)
+  GET  /api/v1/me/facts         what AIm remembers about me (the "You" page)
+  POST /api/v1/me/facts         add a fact myself
+  PATCH /api/v1/me/facts/{id}   change one; DELETE /api/v1/me/facts/{id} forgets it
 """
 
-from fastapi import APIRouter, Depends
+import uuid
+
+from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import get_user_context
 from app.core.user_context import UserContext
 from app.schemas.me_schemas import (
     AccountDeletedOut,
     AccountDeleteIn,
+    FactIn,
+    FactOut,
+    FactUpdate,
     MeOut,
     PreferencesOut,
     PreferencesUpdate,
 )
-from app.services import me_service
+from app.services import me_service, memory_service
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -47,3 +55,26 @@ def accept_terms(ctx: UserContext = Depends(get_user_context)) -> MeOut:
 @router.post("/delete-account", response_model=AccountDeletedOut)
 def delete_account(data: AccountDeleteIn, ctx: UserContext = Depends(get_user_context)) -> AccountDeletedOut:
     return me_service.delete_account(ctx, data)
+
+
+@router.get("/facts", response_model=list[FactOut])
+def list_facts(ctx: UserContext = Depends(get_user_context)) -> list[FactOut]:
+    return memory_service.list_facts(ctx)
+
+
+@router.post("/facts", response_model=FactOut, status_code=201)
+def add_fact(data: FactIn, ctx: UserContext = Depends(get_user_context)) -> FactOut:
+    return memory_service.add_fact(ctx, data)
+
+
+@router.patch("/facts/{fact_id}", response_model=FactOut)
+def update_fact(
+    fact_id: uuid.UUID, data: FactUpdate, ctx: UserContext = Depends(get_user_context)
+) -> FactOut:
+    return memory_service.update_fact(ctx, fact_id, data)
+
+
+@router.delete("/facts/{fact_id}", status_code=204)
+def delete_fact(fact_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) -> Response:
+    memory_service.delete_fact(ctx, fact_id)
+    return Response(status_code=204)

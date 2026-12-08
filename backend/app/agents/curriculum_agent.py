@@ -99,11 +99,14 @@ def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     return {"sources": sources}
 
 
-def fact_values(state: PilotState) -> dict[str, str]:
-    """Facts the user gave plus their answers, and the goal itself, for queries and link templates."""
+def fact_values(state: PilotState, memory: dict[str, str] | None = None) -> dict[str, str]:
+    """Facts the user gave plus their answers, and the goal itself, for queries and link templates.
+    A saved home city is the trip's origin unless the user named another one."""
     values = {k: str(v) for k, v in (state.get("answers") or {}).items() if v}
     values.update({k: str(v) for k, v in (state.get("extracted") or {}).items() if v})
     topic = state.get("goal_title") or ""
+    if memory and memory.get("home_city"):
+        values.setdefault("origin", memory["home_city"])
     values.setdefault("goal", topic)
     values.setdefault("exam", topic)
     return values
@@ -122,11 +125,13 @@ def playbook_queries(state: PilotState) -> list[str]:
     return queries[:MAX_PLAYBOOK_QUERIES]
 
 
-def plan_extras(state: PilotState, sources: list[dict[str, Any]]) -> dict[str, Any]:
+def plan_extras(
+    state: PilotState, sources: list[dict[str, Any]], memory: dict[str, str] | None = None
+) -> dict[str, Any]:
     """'Book and do' links (templates + official search results) and the budget breakdown."""
     playbooks = chosen(state.get("playbooks"))
     kinds = [k for p in playbooks for k in p.link_kinds]
-    values = fact_values(state)
+    values = fact_values(state, memory)
     links = template_links(kinds, values)
     found = [s for s in sources if s.get("query") and query_kind(s["query"]) in kinds]
     links += search_links(found)
@@ -226,7 +231,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         "plan_shape": shape.value,
         "summary": out.summary.strip(),
         "steps": steps,
-        **plan_extras(state, sources),
+        **plan_extras(state, sources, deps.memory),
     }
     update: dict[str, Any] = {
         "draft": draft,

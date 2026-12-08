@@ -182,3 +182,16 @@ class InsightChoice(BaseModel):
 
 class InsightAnswer(BaseModel):
     text: str = Field(description="1-3 friendly sentences using ONLY the numbers in the facts")
+
+
+class RememberedFact(BaseModel):
+    key: str = Field(description="snake_case, e.g. home_city, wake_time, diet, family")
+    value: str = Field(description="what the user said, short, e.g. 'Pune', '06:00', 'vegetarian'")
+    category: Literal["home", "schedule", "preference", "people", "work_study", "health", "other"]
+
+
+class MemoryOutput(BaseModel):
+    """Lasting facts the user stated about themselves in the latest message (usually none)."""
+
+    facts: list[RememberedFact] = Field(default_factory=list, max_length=6)
+    forget: list[str] = Field(default_factory=list, description="keys the user asked AIm to forget")

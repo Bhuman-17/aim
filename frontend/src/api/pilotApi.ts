@@ -16,6 +16,8 @@ import type {
   Preferences,
   SessionMark,
   SessionUpdated,
+  FactCategory,
+  UserFact,
 } from "../types/api";
 import { apiRequest } from "./apiClient";
 
@@ -27,6 +29,12 @@ export const meApi = {
   /** Deletes the signed-in user and only their own data. `confirm` must be exactly "DELETE". */
   deleteAccount: (confirm: string) =>
     apiRequest<AccountDeleted>("/me/delete-account", { method: "POST", body: JSON.stringify({ confirm }) }),
+  facts: () => apiRequest<UserFact[]>("/me/facts"),
+  addFact: (fact: { key: string; value: string; category: FactCategory }) =>
+    apiRequest<UserFact>("/me/facts", { method: "POST", body: JSON.stringify(fact) }),
+  updateFact: (id: string, value: string) =>
+    apiRequest<UserFact>(`/me/facts/${id}`, { method: "PATCH", body: JSON.stringify({ value }) }),
+  deleteFact: (id: string) => apiRequest<void>(`/me/facts/${id}`, { method: "DELETE" }),
 };
 
 export const goalsApi = {

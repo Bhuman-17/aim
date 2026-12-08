@@ -52,6 +52,21 @@ export interface Me {
   terms_accepted_at: string | null; // null = show the consent screen first
   spaces: Space[];
   preferences: Preferences;
+  roles?: string[];
+  is_admin?: boolean;
+  is_reviewer?: boolean;
+}
+
+export type FactCategory = "home" | "schedule" | "preference" | "people" | "work_study" | "health" | "other";
+
+/** One thing AIm remembers about the user (GET /me/facts). */
+export interface UserFact {
+  id: string;
+  key: string;
+  value: string;
+  category: FactCategory;
+  source: "chat" | "user";
+  updated_at: string;
 }
 
 export interface EventCreate {

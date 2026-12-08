@@ -78,3 +78,29 @@ class AccountDeleteIn(BaseModel):
 class AccountDeletedOut(BaseModel):
     teams_deleted: int  # teams I owned, deleted like "Delete team"
     teams_left: int  # teams I was in, left like "Leave team"
+
+
+FactCategory = Literal["home", "schedule", "preference", "people", "work_study", "health", "other"]
+
+
+class FactOut(BaseModel):
+    """One thing AIm remembers about you (the "You" page)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    key: str
+    value: str
+    category: str
+    source: str  # chat (AIm picked it up) | user (you typed or edited it)
+    updated_at: datetime
+
+
+class FactIn(BaseModel):
+    key: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=300)
+    category: FactCategory = "other"
+
+
+class FactUpdate(BaseModel):
+    value: str = Field(min_length=1, max_length=300)
