@@ -59,6 +59,7 @@ class PilotState(TypedDict, total=False):
     pending_questions: list[dict[str, Any]]
     questions_asked: list[dict[str, Any]]  # every question shown, to save in goal_answers
     answers: dict[str, str]
+    extracted: dict[str, str]  # facts the user already gave (destination, start_date, budget_inr, ...)
     # Research + Curriculum + Critic
     sources: list[dict[str, Any]]  # web results ("kind": "url") and note passages ("kind": "document")
     draft: PlanDraft | None

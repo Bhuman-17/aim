@@ -30,6 +30,7 @@ FRESH_GOAL: dict[str, Any] = {
     "pending_questions": [],
     "questions_asked": [],
     "answers": {},
+    "extracted": {},
     "sources": [],
     "draft": None,
     "revision_note": "",

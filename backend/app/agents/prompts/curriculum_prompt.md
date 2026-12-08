@@ -17,6 +17,10 @@ Return:
 - For routine plans, steps are the phases of the routine (e.g. "Weeks 1-2: build the base"), in order.
 - summary: 2-3 friendly sentences, no numbers that are not in the user's own answers.
 
+Facts the user already gave (use them; never contradict them): {facts}
+About the user: {profile}
+Today is {today}.
+
 Follow the expert rules of this goal's playbook(s); they come from AIm's own guides:
 {playbook_rules}
 

@@ -116,6 +116,9 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     system = load_prompt("curriculum").format(
         shape_hint=state.get("plan_shape", "effort"),
         playbook_rules=rules_text(chosen(state.get("playbooks"))),
+        facts=", ".join(f"{k}: {v}" for k, v in state.get("extracted", {}).items()) or "(none)",
+        profile=deps.profile_note or "(nothing saved)",
+        today=deps.today.isoformat(),
         care_rule=CARE_RULES.get(state.get("care_area") or "", ""),
         sources=listing or "(no search results: set source_index to null)",
         revision=f"\nFix these problems from the review:\n{revision}" if revision else "",

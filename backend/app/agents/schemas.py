@@ -69,6 +69,22 @@ class ClarifierQuestion(BaseModel):
     id: str = Field(description="short snake_case id, e.g. 'subjects'")
     text: str = Field(description="one short question")
     options: list[str] = Field(min_length=2, max_length=4, description="2-4 short tap options")
+    multi_select: bool = Field(default=False, description="true when several options can apply at once")
+
+
+class Fact(BaseModel):
+    key: str = Field(description="snake_case, e.g. destination, start_date, budget_inr, party")
+    value: str = Field(description="exactly what the user said; dates as YYYY-MM-DD")
+
+
+class StatedAnswers(BaseModel):
+    """Values for AIm's fixed questions, ONLY when the user already said them (the code checks them)."""
+
+    date: str | None = Field(default=None, description="deadline / exam / event / trip start, YYYY-MM-DD")
+    end_date: str | None = Field(default=None, description="last day of a trip, YYYY-MM-DD")
+    level: Literal["beginner", "intermediate", "advanced"] | None = None
+    sessions_per_week: int | None = None
+    weeks: int | None = None
 
 
 class ClarifierOutput(BaseModel):
@@ -76,6 +92,11 @@ class ClarifierOutput(BaseModel):
     domain: str = Field(description="free text area, e.g. 'exam prep', 'wedding', 'fitness'")
     plan_shape: Shape
     ready: bool = Field(description="true when you know enough to plan without more questions")
+    extracted: list[Fact] = Field(default_factory=list, max_length=24)
+    stated: StatedAnswers = Field(default_factory=StatedAnswers)
+    conflict: ClarifierQuestion | None = Field(
+        default=None, description="ONE question when what the user said contradicts itself"
+    )
     questions: list[ClarifierQuestion] = Field(default_factory=list, max_length=5)
 
 

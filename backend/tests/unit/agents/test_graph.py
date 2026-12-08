@@ -366,3 +366,39 @@ def test_planning_without_attachments_does_not_search_notes():
     say(graph, config, "Crack GATE")
     resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner", "q1_branch": "CSE"}})
     assert notes.calls == []
+
+
+def test_what_the_user_said_is_never_asked_again():
+    from app.agents.schemas import Fact, StatedAnswers
+
+    told = GATE_QUESTIONS.model_copy(
+        update={
+            "extracted": [Fact(key="exam", value="GATE CSE"), Fact(key="exam_date", value="2027-02-01")],
+            "stated": StatedAnswers(date="2027-02-01", level="beginner"),
+            "questions": [ClarifierQuestion(id="covered", text="Covered?", options=["DSA", "OS"], multi_select=True)],
+        }
+    )
+    graph, config, _ = run(planner_script(ClarifierOutput=[told, READY]))
+    questions = interrupt_of(say(graph, config, "GATE CSE on 1 Feb 2027, complete beginner"))["questions"]
+    assert [q["id"] for q in questions] == ["q1_covered"]  # no deadline, no level question
+    assert questions[0]["multi_select"] is True
+    state = graph.get_state(config).values
+    assert state["answers"]["deadline"] == "2027-02-01" and state["answers"]["level"] == "beginner"
+    assert state["extracted"]["exam"] == "GATE CSE"
+
+
+def test_a_past_date_and_a_contradiction_are_asked_first_and_at_most_three():
+    from app.agents.schemas import StatedAnswers
+
+    muddled = GATE_QUESTIONS.model_copy(
+        update={
+            "plan_shape": "itinerary",
+            "stated": StatedAnswers(date="2026-11-05"),
+            "conflict": ClarifierQuestion(id="days", text="3 days or 11?", options=["3 days", "11 days"]),
+            "questions": [ClarifierQuestion(id=f"x{i}", text="?", options=["a", "b"]) for i in range(4)],
+        }
+    )
+    graph, config, _ = run(planner_script(ClarifierOutput=[muddled, READY]))
+    questions = interrupt_of(say(graph, config, "Manali trip on 5 Nov 2026, 3 days from 10 to 20 Jan"))["questions"]
+    assert [q["id"] for q in questions][:2] == ["q1_conflict", "fixed_date"]
+    assert "has already passed" in questions[1]["text"] and len(questions) == 3

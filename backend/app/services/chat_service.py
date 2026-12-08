@@ -54,7 +54,7 @@ from app.core.user_context import UserContext
 from app.db.checkpointer import user_checkpointer
 from app.guardrails.input_guard import InputRejectedError, clean_message
 from app.integrations.web_search import WebSearch, build_web_search
-from app.repositories import user_repository
+from app.repositories import goal_repository, user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
 from app.services import document_service, insights_service, plan_service
 
@@ -170,6 +170,7 @@ def _run(
                 search=search(),
                 today=ctx.now().date(),
                 preferences_note=_prefs(ctx),
+                profile_note=profile_note(ctx),
                 notes=notes(open_ctx),
                 insights=insights_service.InsightsRunner(open_ctx),
             )
@@ -273,6 +274,14 @@ def _prefs(ctx: UserContext) -> str:
         f"focus level {p.focus_level}; "
         f"up to {p.max_sessions_per_day} sessions a day"
     )
+
+
+def profile_note(ctx: UserContext) -> str:
+    """What the agents may know about the user: their active goals (titles and dates only)."""
+    goals = [g for g in goal_repository.list_goals(ctx.db) if g.status in ("planned", "active", "draft")][:8]
+    if not goals:
+        return ""
+    return "Active goals: " + "; ".join(f"{g.title} (by {g.deadline:%Y-%m-%d})" for g in goals)
 
 
 def _pending_interrupt(graph: Any, config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

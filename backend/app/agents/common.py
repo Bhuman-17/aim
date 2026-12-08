@@ -28,7 +28,7 @@ from app.integrations.web_search import WebSearch
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 MAX_CLARIFY_ROUNDS = 2
-MAX_QUESTIONS_PER_ROUND = 5
+MAX_QUESTIONS_PER_ROUND = 3
 CONVERSATION_WINDOW = 20  # the agents see the last 20 messages
 
 
@@ -69,6 +69,7 @@ class AgentDeps:
     search: WebSearch
     today: date  # in the user's time zone
     preferences_note: str = "no preferences saved yet"
+    profile_note: str = ""  # what AIm knows about the user: saved facts and active goals (no health data)
     notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
     insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
 

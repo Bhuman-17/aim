@@ -5,10 +5,14 @@ Called by: agents/graph.py (node "clarifier"; node "ask_questions" pauses for th
 Calls:     agents/llm.py (SMART, structured ClarifierOutput), skills/plan_inputs.py (fixed questions)
 Tested in: tests/unit/agents/test_graph.py
 
-Each round has at most 5 questions, each with 2-4 tap options:
-  * the FIXED questions the plan shape needs (deadline, level, sessions per week...), from
+First the model EXTRACTS what the user already said (dates, places, budget, people, hours; Hinglish
+too) into PilotState.extracted, and copies the values the fixed questions need; skills/stated_answers.py
+checks them (a past date becomes a question, an impossible value is ignored) and fills the answers,
+so nothing already said is asked again. Each round then has at most 3 questions:
+  * a contradiction in what the user said, and a date that has passed, first;
+  * the FIXED questions still missing (deadline, level, sessions per week...), from
     skills/plan_inputs.py, because dates and numbers must never come from the model;
-  * plus the model's own context questions, in the space that is left.
+  * plus the model's own context questions (multi_select where several answers apply), in the space left.
 After MAX_CLARIFY_ROUNDS, or when the model says it is ready, only missing fixed questions are asked.
 The questions are shown by pausing the graph (LangGraph interrupt) in ask_questions(), a separate
 node, so resuming never calls the model a second time.
@@ -34,50 +38,71 @@ from app.agents.common import (
 from app.agents.llm import Tier
 from app.agents.schemas import ClarifierOutput
 from app.agents.state import PilotState
+from app.agents.playbook_library import chosen, focus_text, skipped_fixed
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
+from app.skills.stated_answers import prefill
 
 
 def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     deps = deps_from(config)
     rounds = state.get("clarify_rounds", 0)
-    answers = state.get("answers", {})
+    answers = dict(state.get("answers", {}))
+    playbooks = chosen(state.get("playbooks"))
     update: dict[str, Any] = {}
+    first: list[dict[str, Any]] = []  # contradictions and past dates: always asked first
     model_questions: list[dict[str, Any]] = []
-    shape = Shape(state.get("plan_shape") or Shape.EFFORT)
+    shape = Shape(state.get("plan_shape") or (playbooks[0].default_shape if playbooks else Shape.EFFORT))
 
     if rounds < MAX_CLARIFY_ROUNDS and not state.get("clarifier_ready"):
         system = load_prompt("clarifier").format(
             max_questions=MAX_QUESTIONS_PER_ROUND,
             preferences=deps.preferences_note,
+            profile=deps.profile_note or "nothing saved yet",
+            focus=focus_text(playbooks),
+            today=deps.today.isoformat(),
+            weekday=f"{deps.today:%A}",
             round=rounds + 1,
             max_rounds=MAX_CLARIFY_ROUNDS,
         )
         out = deps.llm.structured(Tier.SMART, ClarifierOutput, system, conversation(state))
-        shape = out.plan_shape
+        shape = Shape(out.plan_shape)
+        extracted = {**state.get("extracted", {}), **{f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()}}
+        filled = prefill(shape, out.stated.model_dump(), deps.today, skipped_fixed(playbooks))
+        for key, value in filled.answers.items():  # never overwrite what the user answered
+            answers.setdefault(key, value)
+        first = [question_dict(q) for q in filled.questions]
+        if out.conflict is not None and len(out.conflict.options) >= 2:
+            first.insert(0, _model_question(out.conflict, rounds, "conflict"))
         update.update(
             goal_title=out.goal_title.strip(),
             domain=out.domain.strip(),
             plan_shape=shape.value,
-            clarifier_ready=out.ready,
+            clarifier_ready=out.ready and not first,
             clarify_rounds=rounds + 1,
+            extracted=extracted,
+            answers=answers,
         )
         if not out.ready:
-            model_questions = [
-                {
-                    "id": f"q{rounds + 1}_{q.id}"[:40],
-                    "text": q.text.strip(),
-                    "kind": QuestionKind.CHOICE.value,
-                    "options": [{"label": o.strip(), "value": o.strip()} for o in q.options[:4]],
-                    "allow_free_text": True,
-                }
-                for q in out.questions
-                if q.options and len(q.options) >= 2
-            ]
+            model_questions = [_model_question(q, rounds) for q in out.questions if q.options and len(q.options) >= 2]
 
-    fixed = [question_dict(q) for q in required_questions(shape, deps.today, set(answers))]
-    room = max(0, MAX_QUESTIONS_PER_ROUND - len(fixed))
-    update["pending_questions"] = fixed + model_questions[:room]
+    first_ids = {q["id"] for q in first}
+    fixed = [question_dict(q) for q in required_questions(shape, deps.today, set(answers)) if q.id not in first_ids]
+    asked = [*first, *fixed]
+    room = max(0, MAX_QUESTIONS_PER_ROUND - len(asked))
+    update["pending_questions"] = (asked + model_questions[:room])[:MAX_QUESTIONS_PER_ROUND]
     return update
+
+
+def _model_question(q: Any, rounds: int, prefix: str = "") -> dict[str, Any]:
+    qid = f"q{rounds + 1}_{prefix or q.id}"[:40]
+    return {
+        "id": qid,
+        "text": q.text.strip(),
+        "kind": QuestionKind.CHOICE.value,
+        "options": [{"label": o.strip(), "value": o.strip()} for o in q.options[:4]],
+        "allow_free_text": True,
+        "multi_select": bool(getattr(q, "multi_select", False)),
+    }
 
 
 def ask_questions(state: PilotState) -> dict[str, Any]:
