@@ -37,6 +37,7 @@ class AuthClaims:
     sub: str
     email: str | None
     name: str | None
+    roles: tuple[str, ...] = ()  # e.g. ("admin-aim",): the <AUTH0_ROLE_NAMESPACE>/roles claim
 
 
 @lru_cache
@@ -64,7 +65,9 @@ def verify_token(token: str) -> AuthClaims:
     sub = payload.get("sub")
     if not isinstance(sub, str) or not sub.strip():
         raise UnauthorizedError("Your session is invalid or has expired. Sign in again.")
-    return AuthClaims(sub=sub, email=_verified_email(payload), name=_claim(payload, "name"))
+    return AuthClaims(
+        sub=sub, email=_verified_email(payload), name=_claim(payload, "name"), roles=_roles(payload)
+    )
 
 
 def _claim(payload: dict[str, Any], name: str) -> Any:
@@ -73,6 +76,14 @@ def _claim(payload: dict[str, Any], name: str) -> Any:
         return payload[name]
     namespace = get_settings().auth0_role_namespace.rstrip("/")
     return payload.get(f"{namespace}/{name}") if namespace else None
+
+
+def _roles(payload: dict[str, Any]) -> tuple[str, ...]:
+    """The AIm roles an Auth0 Action put in the token (only strings; anything else is ignored)."""
+    roles = _claim(payload, "roles")
+    if not isinstance(roles, list):
+        return ()
+    return tuple(sorted({r.strip() for r in roles if isinstance(r, str) and r.strip()}))
 
 
 def _verified_email(payload: dict[str, Any]) -> str | None:
@@ -85,7 +96,12 @@ def _verified_email(payload: dict[str, Any]) -> str | None:
 def local_claims() -> AuthClaims:
     """The development login (AUTH_MODE=local). Refused in production by api/deps.py."""
     settings = get_settings()
-    return AuthClaims(sub="local|developer", email=settings.local_user_email, name=settings.local_user_name)
+    return AuthClaims(
+        sub="local|developer",
+        email=settings.local_user_email,
+        name=settings.local_user_name,
+        roles=tuple(sorted(set(settings.local_user_roles))),
+    )
 
 
 def claims_from_header(authorization: str | None) -> AuthClaims:

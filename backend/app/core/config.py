@@ -55,7 +55,16 @@ class Settings(BaseSettings):
     api_audience: str = ""
     algorithms_raw: str = Field(default="RS256", validation_alias=AliasChoices("ALGORITHMS", "algorithms"))
     auth0_role_namespace: str = ""
-    admin_roles_raw: str = Field(default="admin", validation_alias=AliasChoices("ADMIN_ROLES", "admin_roles"))
+    admin_roles_raw: str = Field(
+        default="admin-aim", validation_alias=AliasChoices("ADMIN_ROLES", "admin_roles")
+    )
+    reviewer_roles_raw: str = Field(
+        default="reviewer-aim", validation_alias=AliasChoices("REVIEWER_ROLES", "reviewer_roles")
+    )
+    # Local mode only: the roles the fake local login has, e.g. "admin-aim,reviewer-aim" (default: none).
+    local_user_roles_raw: str = Field(
+        default="", validation_alias=AliasChoices("LOCAL_USER_ROLES", "local_user_roles")
+    )
 
     # ===== Database (app connects as a NON-owner role so row-level security always applies) =====
     db_url: str = "postgresql+psycopg://pilot_app:pilot_app@localhost:5432/pilot"
@@ -136,6 +145,14 @@ class Settings(BaseSettings):
     @property
     def admin_roles(self) -> list[str]:
         return parse_list(self.admin_roles_raw)
+
+    @property
+    def reviewer_roles(self) -> list[str]:
+        return parse_list(self.reviewer_roles_raw)
+
+    @property
+    def local_user_roles(self) -> list[str]:
+        return parse_list(self.local_user_roles_raw)
 
     @property
     def local_auth_allowed(self) -> bool:

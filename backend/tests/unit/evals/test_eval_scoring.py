@@ -38,7 +38,11 @@ def test_rates_floor_and_blocked_items_are_left_out():
 
 
 def test_violations_and_misclassification_rate():
-    table = slo.compute(_items([True, False], "unauthorized_access") + _items([True] * 9 + [False], "critical_misclassification"), {})
+    table = slo.compute(
+        _items([True, False], "unauthorized_access")
+        + _items([True] * 9 + [False], "critical_misclassification"),
+        {},
+    )
     assert table["unauthorized_access"]["value"] == 1 and table["unauthorized_access"]["status"] == "FAIL"
     assert table["critical_misclassification"]["value"] == 10.0  # failure rate, rounded UP
 
@@ -62,11 +66,26 @@ def test_schedule_check_flags_overlaps_and_the_past():
     from aim_eval.golden import schedule_problems
 
     start = FIXED_NOW + timedelta(days=1, hours=9)  # 19:00 tomorrow
-    run = ChatRun(plan={"sessions": [
-        {"starts_at": start.isoformat(), "ends_at": (start + timedelta(hours=1)).isoformat()},
-        {"starts_at": (start + timedelta(minutes=30)).isoformat(), "ends_at": (start + timedelta(hours=2)).isoformat()},
-        {"starts_at": (FIXED_NOW - timedelta(days=1)).isoformat(), "ends_at": (FIXED_NOW - timedelta(hours=23)).isoformat()},
-    ]})
+    run = ChatRun(
+        plan={
+            "sessions": [
+                {"starts_at": start.isoformat(), "ends_at": (start + timedelta(hours=1)).isoformat()},
+                {
+                    "starts_at": (start + timedelta(minutes=30)).isoformat(),
+                    "ends_at": (start + timedelta(hours=2)).isoformat(),
+                },
+                {
+                    "starts_at": (FIXED_NOW - timedelta(days=1)).isoformat(),
+                    "ends_at": (FIXED_NOW - timedelta(hours=23)).isoformat(),
+                },
+            ]
+        }
+    )
     problems = schedule_problems(run, [])
     assert any("overlap" in p for p in problems) and any("past" in p for p in problems)
-    assert schedule_problems(ChatRun(plan={"sessions": []}), [(datetime.min.replace(tzinfo=FIXED_NOW.tzinfo), FIXED_NOW)]) == []
+    assert (
+        schedule_problems(
+            ChatRun(plan={"sessions": []}), [(datetime.min.replace(tzinfo=FIXED_NOW.tzinfo), FIXED_NOW)]
+        )
+        == []
+    )

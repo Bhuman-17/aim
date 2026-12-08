@@ -40,7 +40,7 @@ def open_user_context(claims: AuthClaims) -> Iterator[UserContext]:
         set_current_user(db, user_id)
         user = user_repository.get_user(db, user_id)
         timezone = user.timezone if user else "Asia/Kolkata"
-        yield UserContext(db=db, user_id=user_id, timezone=timezone)
+        yield UserContext(db=db, user_id=user_id, timezone=timezone, roles=frozenset(claims.roles))
 
 
 def get_user_context(authorization: str | None = Header(default=None)) -> Iterator[UserContext]:

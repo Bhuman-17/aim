@@ -24,6 +24,7 @@ class UserContext:
     db: Session
     user_id: uuid.UUID
     timezone: str = "Asia/Kolkata"
+    roles: frozenset[str] = frozenset()  # from the sign-in token (core/roles.py decides what they allow)
 
     @property
     def tz(self) -> ZoneInfo:

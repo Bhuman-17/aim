@@ -16,6 +16,7 @@ from collections.abc import Callable
 
 from sqlalchemy.exc import DBAPIError
 
+from app.core import roles
 from app.core.errors import ForbiddenError, NotFoundError
 from app.core.user_context import UserContext
 from app.integrations.object_storage import ObjectStorage, StorageError, get_object_storage, user_prefix
@@ -45,6 +46,9 @@ def get_me(ctx: UserContext) -> MeOut:
         terms_accepted_at=user.terms_accepted_at,
         spaces=[SpaceOut.model_validate(space) for space in user_repository.list_spaces(ctx.db)],
         preferences=PreferencesOut.model_validate(preferences),
+        roles=sorted(ctx.roles),
+        is_admin=roles.is_admin(ctx),
+        is_reviewer=roles.is_reviewer(ctx),
     )
 
 

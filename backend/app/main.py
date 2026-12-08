@@ -22,6 +22,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    admin_routes,
     calendar_routes,
     chat_routes,
     document_routes,
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
         document_routes.router,
         progress_routes.router,
         team_routes.router,
+        admin_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 
