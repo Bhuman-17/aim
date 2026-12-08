@@ -96,3 +96,10 @@ def test_ask_box_refusal_stops_before_any_query(env):
 def test_ask_box_rejects_empty_text(env):
     with pytest.raises(ValidationFailedError):
         insights_service.ask(env.open_ctx, "​ ", lambda: FakeLlm({}), FakeSearch)
+
+
+def test_ask_box_refuses_sql_before_any_model_call(env):
+    llm = FakeLlm({})  # any model call would fail: none is scripted
+    with pytest.raises(ValidationFailedError):
+        insights_service.ask(env.open_ctx, "SELECT * FROM goals; DROP TABLE users;", lambda: llm, FakeSearch)
+    assert llm.calls == []

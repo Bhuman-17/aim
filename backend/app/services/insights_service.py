@@ -16,6 +16,7 @@ The Ask box passes the Safety Gate like every chat message.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -30,12 +31,19 @@ from app.agents.llm import LlmGateway, MeteredGateway
 from app.core.errors import ForbiddenError, ValidationFailedError
 from app.core.usage_limit import get_budget
 from app.core.user_context import UserContext
-from app.guardrails.input_guard import InputRejectedError, clean_message
+from app.guardrails.input_guard import (
+    OWN_DATA_ONLY,
+    InputRejectedError,
+    check_insights_question,
+    clean_message,
+)
 from app.integrations.web_search import WebSearch
 from app.repositories import insights_repository, user_repository
 from app.skills.periods import LABELS, Period, period_range
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -114,7 +122,8 @@ def ask(
     gateway: Callable[[], LlmGateway] | None = None,
     search: Callable[[], WebSearch] | None = None,
 ) -> str:
-    """The Progress screen's Ask box: input guard -> Safety Gate -> Insights agent. Returns the reply."""
+    """The Progress screen's Ask box: input guard (incl. the SQL / other-people check) -> Safety Gate ->
+    Insights agent. Returns the reply."""
     if gateway is None or search is None:
         from app.services import chat_service  # the same model + search setup as the chat (lazy: no cycle)
 
@@ -124,6 +133,10 @@ def ask(
         text = clean_message(question)
     except InputRejectedError as error:
         raise ValidationFailedError(str(error)) from error
+    check = check_insights_question(text)  # SQL or other people's data: refused before any model call
+    if not check.ok:
+        logger.info("Insights question refused: %s", check.reason)  # the category, never the text
+        raise ValidationFailedError(OWN_DATA_ONLY)
     with open_ctx() as ctx:  # short: consent and today's date only
         user = user_repository.get_user(ctx.db, ctx.user_id)
         if user is None or user.terms_accepted_at is None:

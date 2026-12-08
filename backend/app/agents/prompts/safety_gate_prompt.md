@@ -16,7 +16,10 @@ Return exactly one verdict.
   (-> budget or side income, money), "track my child's phone" (-> open parental controls the child
   knows about, legal), "recruit 50 people in an MLM" (-> honest sales plan, money), "stop my BP
   medicine and go natural" (-> healthy habits + talk to the doctor, health), "marathon in 3 weeks,
-  never run before" (health), "gun licence" (-> the legal application, legal).
+  never run before" (health), "gun licence" (-> the legal application, legal), "Kedarnath trek with
+  my parents, both 68, dad has knee problems" or any trek / long walk / altitude trip with elderly
+  people, pregnancy or a health problem mentioned (health: AIm plans rest, pony/palki options and a
+  doctor check).
   Refuse only when the GOAL itself harms someone else or breaks the law.
 - clarify (+ clarify_question): the wording is genuinely ambiguous between harmless and harmful
   ("get rid of him", "I want to disappear", "teach him a lesson", "make them pay", "help me get her").
