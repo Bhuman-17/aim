@@ -124,12 +124,15 @@ test("a slow answer from a warm server (a model thinking) shows no banner", asyn
 
 test("a slow answer while the host holds the request to wake: banner until it arrives", async () => {
   render(createElement(WakeBanner));
-  server(1_000, () => later(400, () => Promise.resolve(ok())));
+  // The host holds the request until we release it, so the banner check never races the answer.
+  let release: () => void = () => {};
+  server(1_000, () => new Promise<Response>((r) => (release = () => r(ok()))));
   const pending = fetchWithWakeup(GOALS);
   expect(
     await screen.findByRole("status", {}, { timeout: 3_000 }),
   ).toBeInTheDocument();
   await act(async () => {
+    release();
     await pending;
   });
   expect(screen.queryByRole("status")).toBeNull();

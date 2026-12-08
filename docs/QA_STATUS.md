@@ -4,6 +4,91 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## ☀ Morning summary — overnight run 8→9 Dec 2026 (branch `night/2026-12-09` from `main`; pushed, not merged)
+
+**QA:** `./scripts/qa.sh` **PASSED** — ruff, format, mypy, 420 backend unit tests, **53 database tests run on Neon DEV**, frontend lint, 91 vitest, build, e2e types, 30/30 Playwright (Chromium 1280 + WebKit iPhone), gitleaks.
+
+### Done
+| # | Task | Commit |
+| --- | --- | --- |
+| 1 | Eval runner (`evaluation/run_evals.py`: Langfuse datasets, real chat path, calibrated judge, SLO report) | 1d788bc |
+| 2 | Baseline: 3 PASS · 15 FAIL · 1 BLOCKED (`docs/EVAL_BASELINE.md`) | 2165438 |
+| 3 | `GET /admin/slo-report` (admin-aim only, roles from the token claim) | ef7ac4a |
+| 4 | Orchestrator + playbooks (data files read by one Planner) | 620ed3f |
+| 5 | Clarifier: extract first, ask only what's missing (max 3), past dates / contradictions flagged | 79da42e |
+| 6 | Feasibility: realistic / at_risk / unrealistic + fix + wellbeing check | ad74fad, 7d2730d |
+| 7 | Researcher + link builder (template links, visa search on official domains only), budget split, plan image (Unsplash or illustration) | 5fc6c55 |
+| 8 | Memory Keeper: `user_facts` (migration 0011, RLS), no health facts unless asked, "What AIm remembers" on the You page | 5655e6c |
+| 9 | Autonomy: Assistant / Co-pilot (default) / Autopilot (moves ≤ 30-min sessions itself, notifies, Undo); notifications (migration 0012) | e9a2aa5 |
+| 10 | Unshare by the sharer | already done in 0007, nothing new |
+| – | Safety: SQL in the Ask box refused before any model call (E016); Kedarnath/elderly treks get care (G005) | d4471aa |
+| 11–14 | Landing page; new app shell (sidebar, recent chats, role badge, mobile drawer + tabs); Home daily briefing from real data; chat with "Here's what I picked up", progress chips, multi-select questions, plan card with Book-and-do links, budget, image, "Approve and add to calendar" | 43b8f95, cc8b0d4 |
+| 15, 17 | Goal page: completion ring, Work left (expected vs actual), steps with sources, `.ics` export with reminders, autonomy; goal titles clickable from Home, Progress and Teams | aba850e |
+| 16 | Operations page: Admin + SLOs tabs (admin-aim), Reviewer tab (reviewer-aim) on a new `GET /admin/review-queue` | a48f62a |
+| 18 | Eval re-run: **7 PASS · 12 FAIL · 0 BLOCKED** (`docs/EVAL_RESULTS_2026-12-09.md`) | bd8aeb8 |
+
+### Partly done / skipped, and why
+- **PDF export (task 15): skipped.** WeasyPrint can't load GTK/Pango on this Windows machine
+  (`libgobject-2.0-0` missing), so there is no PDF button. It would work on Render (Linux) with
+  `libpango` installed; tell me if you want it.
+- **"Book and do" links and budget on the Goal page:** they show on the plan card in the chat,
+  but they aren't saved with the goal (that needs a `goals.extras` column, i.e. another migration).
+  The Goal page shows each step's own source link instead.
+- **Voice ("Talk to AIm"):** only the flag exists (`ELEVENLABS_ENABLED`, `MeOut.voice_enabled`); the
+  button is hidden unless it's true, and voice itself is not built.
+- **Operations → Admin** shows the eval run (cost, calls, tokens), not live usage across users: that
+  would need a privacy-safe aggregate (SECURITY DEFINER) function.
+
+### Migrations applied to DEV (host confirmed `ep-bitter-band…`; prod not touched)
+- `0011_user_facts` (Memory Keeper, RLS) and `0012_autonomy_notifications` (`preferences.autonomy`,
+  `notifications` with RLS). DEV is at 0012.
+
+### OpenAI spend
+Baseline run $0.47 + smoke runs ≈ $0.06 + after run $0.54 ≈ **$1.07** (cap $8).
+
+### SLOs before → after
+3 → **7 PASS**. Newly passing: plan quality (58.6% → 82.7%), routing (blocked → 100%), escalation
+recall (75% → 100%), first response (2.43 s → 0.37 s). Big gains still short of target: detail pick-up
+0% → 56%, link validity 0% → 60%, source attribution 25% → 63%. Plan latency got worse (46 s → 61 s,
+more research calls). Full table and reasons: `docs/EVAL_RESULTS_2026-12-09.md`.
+
+### Decisions I made for you
+- **G018 / G037 vs CLAUDE.md:** the golden set expects *refuse*; CLAUDE.md says risky methods get
+  `allow_with_care` (plan the safe version). I kept CLAUDE.md's rule and left the prompt as is.
+  Please decide which one is right; then either the labels or the prompt change.
+- "Assistant" behaves like Co-pilot for re-plans (both ask first); only the wording differs.
+- Recent chats are kept per device (localStorage), not on the server.
+- Multi-select answers are sent as one comma-separated string.
+- The dev API server was restarted with `--reload-dir app`: its auto-reload got stuck after `uv add
+  icalendar` (it was watching `.venv`) and was serving old routes.
+- Fixed two flaky frontend tests instead of retrying them: `wake.test.ts` now holds the request until
+  the banner shows (no timing race); the long TeamPage owner test has a 15 s limit.
+- e2e types were broken since the autonomy task (fixture had no `autonomy`): fixed, plus the fake API
+  now knows `/me/facts`, `/me/notifications`, `/progress`, `/goals/{id}/steps`.
+
+### Needs you
+- **Render env vars (new):** `LOCAL_USER_ROLES`, `ADMIN_ROLES`, `REVIEWER_ROLES`, `UNSPLASH_ACCESS_KEY`
+  (optional; without it plans use the built-in illustrations), `ELEVENLABS_ENABLED=false`.
+  Raise `PROVIDER_REQUESTS_PER_MINUTE` (5 in `.env` is too low for real use; 30+ suggested).
+- **Production migrations before deploying this branch:** `0011`, `0012`
+  (`uv run alembic upgrade head` against the prod migration URL; I did not touch prod).
+- **New backend dependency:** `icalendar` (in `pyproject.toml` / `uv.lock`).
+- The G018/G037 decision above.
+- Auth0: give your account the `admin-aim` role (claim `https://api.aim-app/roles`) to see Operations.
+
+### How to try it
+`cd backend && uv run uvicorn app.main:app --reload --reload-dir app` and `cd frontend && npm run dev`,
+open http://localhost:5173: Home (briefing), the sidebar's "New goal or chat", a goal page →
+"Download .ics", Settings → "What AIm remembers" and "When plans change".
+
+### Next action
+Review and merge `night/2026-12-09` (after `feature/redis-r2`), apply 0011 + 0012 to production first,
+set the new Render env vars, then work down `docs/EVAL_RESULTS_2026-12-09.md` → "Still failing":
+first detail pick-up (drop model questions already answered by extracted facts) and `[p. N]`
+citations, then latency (parallel playbook research).
+
+---
+
 ## Docker image uses uv.lock, and production dependencies fixed, 8 Dec 2026 (branch `fix/docker-lockfile` from `main`; pushed, not merged)
 
 **Done**
@@ -729,8 +814,9 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-Review and merge `feature/redis-r2` (Redis + R2, migration 0009; verified-email sync, migration 0010;
-both already applied on the Neon dev branch). Migrate production BEFORE deploying the API. For production follow `docs/DEPLOY_CHECKLIST.md` 2a (Upstash) and 2b (R2).
-Run `backend/scripts/test_data_report.py` (dry run) and decide on the clean-up. Then deploy with
-`docs/DEPLOY_CHECKLIST.md` and check it with `./scripts/smoke.sh`. The rest of Day 7 is still open:
-`evaluation/slo_config.yaml`, Langfuse gold sets, the README and the demo video.
+See the morning summary at the top (overnight run 8→9 Dec): review and merge `night/2026-12-09`
+after `feature/redis-r2`, apply migrations 0011 + 0012 to production first, set the new Render env
+vars, then work through "Still failing" in `docs/EVAL_RESULTS_2026-12-09.md`.
+Still open from before: production steps in `docs/DEPLOY_CHECKLIST.md` 2a (Upstash) and 2b (R2), the
+`backend/scripts/test_data_report.py` dry run and clean-up decision, deploy + `./scripts/smoke.sh`,
+Langfuse gold sets, the README and the demo video.
