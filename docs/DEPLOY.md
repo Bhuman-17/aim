@@ -29,7 +29,7 @@ any secret in it has a value. In production, set the values in the host's dashbo
 | `AUTH_MODE` | `auth0` | The local sign-in is refused in production |
 | `AUTH0_DOMAIN`, `API_AUDIENCE` | from Auth0 | Token checks |
 | `ALGORITHMS`, `ADMIN_ROLES` | `["RS256"]`, as in Auth0 | Token checks / roles |
-| `AUTH0_ROLE_NAMESPACE` | e.g. `https://aim.app` | Namespace of the custom claims the Auth0 Action adds (`<namespace>/email`, `/email_verified`, `/name`). Without them users have no email, and **team invites can't be accepted** |
+| `AUTH0_ROLE_NAMESPACE` | `https://api.aim-app` (AIm's own, not another app's) | Namespace of the custom claims the Auth0 Action adds (`<namespace>/email`, `/email_verified`, `/name`). Without them users have no email, and **team invites can't be accepted** |
 | `DB_URL` | `postgresql+psycopg://pilot_app:…@<prod host>/…` | **App role** (row-level security applies) |
 | `DB_MIGRATION_URL` | `postgresql+psycopg://<owner>:…@<prod host>/…` | Owner role, for migrations **only** |
 | `OPENAI_API_KEY` | key | All agents and embeddings |
