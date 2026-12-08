@@ -139,8 +139,9 @@ First setup of an empty database: create the `pilot_app` role (`docs/SETUP.md`),
 
 ## 3. Start the app
 
-**API (container):** `backend/Dockerfile` runs
-`uvicorn app.main:app --host 0.0.0.0 --port 8000` (no `--reload`).
+**API (container):** `backend/Dockerfile` installs exactly the versions in `backend/uv.lock`
+(`uv sync --frozen --no-dev`; after changing `pyproject.toml`, run `uv lock` and commit `uv.lock`, or
+the build stops) and runs `uvicorn app.main:app --host 0.0.0.0 --port 8000` (no `--reload`).
 - On Render, set the health check path to `/api/v1/health/ready`.
 - If the host assigns a port through `$PORT`, change the command to use it. Render can also be set
   to forward to port 8000.
@@ -205,8 +206,10 @@ migrations are additive, the previous version runs fine on the newer schema.
 
 ## 5. Not done yet (before the first real deploy)
 
-- Build and run `backend/Dockerfile` once (Docker wasn't available on the dev machine). Also consider
-  running the container as a non-root user.
+- Build and run `backend/Dockerfile` once (Docker wasn't available on the dev machine). Its install
+  step (`uv sync --frozen --no-dev` from `uv.lock`, Python 3.12) was checked without Docker, and the
+  app starts on those packages alone; `tests/unit/test_production_dependencies.py` keeps it that way.
+  Also consider running the container as a non-root user.
 - Set the Vercel project's root folder to `frontend` (the rewrite is in `frontend/vercel.json`), and
   set the Render health check path.
 - `scripts/qa.sh` runs the database tests whenever `DB_URL` is set. In CI, point
