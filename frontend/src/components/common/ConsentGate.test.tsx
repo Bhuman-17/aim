@@ -21,6 +21,7 @@ const me = (accepted: string | null): Me => ({
     focus_level: "medium",
     max_sessions_per_day: 2,
     approval_mode: "ask",
+    autonomy: "copilot",
   },
 });
 

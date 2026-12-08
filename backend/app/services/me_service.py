@@ -29,6 +29,7 @@ from app.schemas.me_schemas import (
     PreferencesUpdate,
     SpaceOut,
 )
+from app.skills.autonomy import Autonomy, approval_mode_for
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,12 @@ def update_preferences(ctx: UserContext, changes: PreferencesUpdate) -> Preferen
     preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
     if preferences is None:
         raise NotFoundError("Preferences")
-    updated = user_repository.update_preferences(ctx.db, preferences, changes.model_dump(exclude_none=True))
+    values = changes.model_dump(exclude_none=True)
+    if "autonomy" in values:  # keep the old setting in step for the previous app version
+        values["approval_mode"] = approval_mode_for(values["autonomy"])
+    elif "approval_mode" in values:
+        values["autonomy"] = Autonomy.AUTOPILOT if values["approval_mode"] == "auto" else Autonomy.COPILOT
+    updated = user_repository.update_preferences(ctx.db, preferences, values)
     return PreferencesOut.model_validate(updated)
 
 

@@ -8,3 +8,4 @@ All SQL lives here (`<subject>_repository.py`). Functions take a database sessio
 - `team_repository.py`: teams, members, invitations, shared goals and steps, `team_busy` (busy times only, through `app_team_busy`), `workload`, and (0006) `unshare_goal`, `release_member`, `delete_team` through SECURITY DEFINER functions that never delete a goal or session.
 - `health_repository.py`: `ping` (SELECT 1) for the readiness probe; reads no table.
 - `fact_repository.py`: `user_facts` list / upsert (one value per key) / delete / trim the oldest chat-learned facts.
+- `notification_repository.py`: add, latest, unread count, mark read (one or all).

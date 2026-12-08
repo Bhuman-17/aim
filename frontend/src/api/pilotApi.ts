@@ -17,6 +17,7 @@ import type {
   SessionMark,
   SessionUpdated,
   FactCategory,
+  Notifications,
   UserFact,
 } from "../types/api";
 import { apiRequest } from "./apiClient";
@@ -35,6 +36,10 @@ export const meApi = {
   updateFact: (id: string, value: string) =>
     apiRequest<UserFact>(`/me/facts/${id}`, { method: "PATCH", body: JSON.stringify({ value }) }),
   deleteFact: (id: string) => apiRequest<void>(`/me/facts/${id}`, { method: "DELETE" }),
+  notifications: () => apiRequest<Notifications>("/me/notifications"),
+  /** One notification by id, or all of them when no id is given. */
+  markRead: (id?: string) =>
+    apiRequest<Notifications>(`/me/notifications/read${id ? `?id=${encodeURIComponent(id)}` : ""}`, { method: "POST" }),
 };
 
 export const goalsApi = {

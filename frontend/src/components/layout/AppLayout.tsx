@@ -3,6 +3,7 @@
 // Teams is in the side navigation only; on phones it is reached from the Goals page (five tabs fit).
 import { NavLink, Outlet } from "react-router-dom";
 import { AimMark, AimWordmark } from "../brand/AimLogo";
+import { NotificationsBell } from "../notifications/NotificationsBell";
 
 const tabs = [
   { to: "/chat", label: "Chat" },
@@ -24,6 +25,7 @@ export function AppLayout() {
         <span className="mb-4 flex items-center gap-2">
           <AimMark size={28} />
           <AimWordmark className="text-xl" />
+          <NotificationsBell className="ml-auto" />
         </span>
         {[...tabs.slice(0, 4), { to: "/teams", label: "Teams" }, tabs[4]].map((tab) => (
           <NavLink key={tab.to} to={tab.to} className={linkClass}>
@@ -31,6 +33,12 @@ export function AppLayout() {
           </NavLink>
         ))}
       </nav>
+
+      <header className="flex items-center gap-2 border-b border-border bg-surface px-4 py-2 lg:hidden">
+        <AimMark size={24} />
+        <AimWordmark className="text-lg" />
+        <NotificationsBell className="ml-auto" />
+      </header>
 
       <main className="flex-1 mx-auto w-full max-w-[1200px] p-4 pb-24 lg:p-8 lg:pb-8">
         <Outlet />

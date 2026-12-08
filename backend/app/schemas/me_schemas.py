@@ -15,6 +15,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.preference import ApprovalMode
+from app.skills.autonomy import Autonomy
 from app.skills.scheduler import FocusLevel
 
 
@@ -35,6 +36,7 @@ class PreferencesOut(BaseModel):
     focus_level: str
     max_sessions_per_day: int
     approval_mode: str
+    autonomy: str = "copilot"  # assistant | copilot | autopilot
 
 
 class PreferencesUpdate(BaseModel):
@@ -44,6 +46,7 @@ class PreferencesUpdate(BaseModel):
     focus_level: FocusLevel | None = None
     max_sessions_per_day: int | None = Field(default=None, ge=1, le=8)
     approval_mode: ApprovalMode | None = None
+    autonomy: Autonomy | None = None
 
     @model_validator(mode="after")
     def valid_values(self) -> PreferencesUpdate:
@@ -104,3 +107,20 @@ class FactIn(BaseModel):
 
 class FactUpdate(BaseModel):
     value: str = Field(min_length=1, max_length=300)
+
+
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    kind: str  # autopilot_moved | plan_change | info
+    title: str
+    body: str
+    plan_change_id: uuid.UUID | None  # Undo works on this change
+    read_at: datetime | None
+    created_at: datetime
+
+
+class NotificationsOut(BaseModel):
+    unread: int
+    items: list[NotificationOut]

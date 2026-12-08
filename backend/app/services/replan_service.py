@@ -5,15 +5,17 @@ Called by: services/calendar_service.py (after an event is added or moved),
            api/routes/plan_change_routes.py, api/routes/session_routes.py
 Calls:     skills/replanner.py, services/calendar_service.py (free time),
            repositories/work_session_repository.py, repositories/plan_change_repository.py,
-           repositories/user_repository.py
+           repositories/user_repository.py, repositories/notification_repository.py,
+           skills/autonomy.py
 Tested in: tests/unit/services/test_replan_service.py (pure helpers), tests/integration (database)
 
 Flow:
   1. Something changes: an event clashes with planned sessions, or a session is marked missed/partial.
   2. The replanner skill works out the new times (only the affected sessions move).
   3. A `plan_changes` row stores `before` (the sessions as they were) and `after` (the proposal).
-  4. approval_mode "ask" -> status "proposed", the user approves or rejects it.
-     approval_mode "auto" -> applied at once; the user can still undo it.
+  4. The user's autonomy (skills/autonomy.py) decides: assistant / co-pilot -> status "proposed",
+     the user approves or rejects it; autopilot -> applied at once when every moved session is
+     30 minutes or less (bigger moves are proposed), with a notification and Undo.
   5. Undo puts every session back exactly as `before` says and deletes the sessions the change created.
 Approving checks the proposal isn't stale (sessions changed, or the new times are now busy).
 """
@@ -26,10 +28,15 @@ from typing import Any
 
 from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
+from app.models.notification import Notification
 from app.models.plan_change import PlanChange, PlanChangeStatus
-from app.models.preference import ApprovalMode
 from app.models.work_session import WorkSession, WorkSessionStatus
-from app.repositories import plan_change_repository, user_repository, work_session_repository
+from app.repositories import (
+    notification_repository,
+    plan_change_repository,
+    user_repository,
+    work_session_repository,
+)
 from app.repositories.work_session_repository import SessionInPlan
 from app.schemas.replan_schemas import (
     PlanChangeItem,
@@ -41,6 +48,7 @@ from app.schemas.replan_schemas import (
     WorkSessionOut,
 )
 from app.services import calendar_service
+from app.skills.autonomy import Autonomy, Decision, decide
 from app.skills.replanner import GoalSession, ReplanResult, rebook_missed, replan_for_event
 from app.skills.time_block import TimeBlock
 
@@ -196,10 +204,35 @@ def _record(ctx: UserContext, rows: list[SessionInPlan], result: ReplanResult, r
             status=PlanChangeStatus.PROPOSED,
         ),
     )
-    # Nothing to decide (only pinned sessions clash) or the user lets AIm move things: apply now.
-    if result.moved_count == 0 or _approval_mode(ctx) == ApprovalMode.AUTO:
+    # Nothing to decide (only pinned sessions clash), or Autopilot and every move is small: apply now.
+    moved = [c.before.minutes for c in changed if c.action != "keep"]
+    if decide(_autonomy(ctx), moved) == Decision.APPLY:
         _apply(ctx, change)
+        if moved:
+            _notify_autopilot(ctx, change, reason)
     return _out(change)
+
+
+def _notify_autopilot(ctx: UserContext, change: PlanChange, reason: str) -> None:
+    titles = [item["title"] for item in change.after if item.get("action") != "keep"]
+    first = change.after[0]
+    new = first.get("new") or []
+    when = f" to {_dt(new[0]['starts_at']).astimezone(ctx.tz):%a %H:%M}" if new else ""
+    title = (
+        f"Autopilot moved {titles[0]}{when}"
+        if len(titles) == 1
+        else f"Autopilot moved {len(titles)} sessions"
+    )
+    notification_repository.add(
+        ctx.db,
+        Notification(
+            user_id=ctx.user_id,
+            kind="autopilot_moved",
+            title=title[:200],
+            body=f"Because: {reason}. Tap Undo to put it back."[:1000],
+            plan_change_id=change.id,
+        ),
+    )
 
 
 def _apply(ctx: UserContext, change: PlanChange) -> None:
@@ -285,9 +318,9 @@ def _max_per_day(ctx: UserContext) -> int:
     return prefs.max_sessions_per_day if prefs else 2
 
 
-def _approval_mode(ctx: UserContext) -> str:
+def _autonomy(ctx: UserContext) -> str:
     prefs = user_repository.get_preferences(ctx.db, ctx.user_id)
-    return prefs.approval_mode if prefs else ApprovalMode.ASK
+    return prefs.autonomy if prefs else Autonomy.COPILOT
 
 
 def _load(ctx: UserContext, change_id: uuid.UUID) -> PlanChange:

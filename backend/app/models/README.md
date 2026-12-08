@@ -5,3 +5,4 @@ One file per table (or two closely related tables). Must match the migrations in
 - `document.py`: `documents` (uploaded PDFs) and `chunks` (page-tagged text, `embedding vector(1536)`, generated `tsv`). Day 4, migration 0004.
 - `invitation.py`: `invitations` (team invites: email, role, sha256 of the token, expiry, accepted). Day 6, migration 0005.
 - `user_fact.py`: `user_facts` (what AIm remembers about a user: one value per key, category, source chat/user). Memory Keeper, migration 0011.
+- `notification.py`: `notifications` (what AIm did on its own, linked to the plan change Undo reverses). Migration 0012, which also adds `preferences.autonomy`.

@@ -12,6 +12,8 @@ Tested in: tests/integration/test_me_routes.py
   GET  /api/v1/me/facts         what AIm remembers about me (the "You" page)
   POST /api/v1/me/facts         add a fact myself
   PATCH /api/v1/me/facts/{id}   change one; DELETE /api/v1/me/facts/{id} forgets it
+  GET  /api/v1/me/notifications what AIm did on its own (Autopilot moves, with Undo)
+  POST /api/v1/me/notifications/read  ?id=... one, or all when no id is given
 """
 
 import uuid
@@ -27,10 +29,11 @@ from app.schemas.me_schemas import (
     FactOut,
     FactUpdate,
     MeOut,
+    NotificationsOut,
     PreferencesOut,
     PreferencesUpdate,
 )
-from app.services import me_service, memory_service
+from app.services import me_service, memory_service, notification_service
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -78,3 +81,15 @@ def update_fact(
 def delete_fact(fact_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) -> Response:
     memory_service.delete_fact(ctx, fact_id)
     return Response(status_code=204)
+
+
+@router.get("/notifications", response_model=NotificationsOut)
+def list_notifications(ctx: UserContext = Depends(get_user_context)) -> NotificationsOut:
+    return notification_service.list_notifications(ctx)
+
+
+@router.post("/notifications/read", response_model=NotificationsOut)
+def mark_notifications_read(
+    id: uuid.UUID | None = None, ctx: UserContext = Depends(get_user_context)
+) -> NotificationsOut:
+    return notification_service.mark_read(ctx, id)

@@ -42,6 +42,25 @@ export interface Preferences {
   focus_level: "low" | "medium" | "high";
   max_sessions_per_day: number;
   approval_mode: "ask" | "auto";
+  autonomy: Autonomy;
+}
+
+/** How much AIm may do on its own (skills/autonomy.py). */
+export type Autonomy = "assistant" | "copilot" | "autopilot";
+
+export interface AppNotification {
+  id: string;
+  kind: "autopilot_moved" | "plan_change" | "info";
+  title: string;
+  body: string;
+  plan_change_id: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface Notifications {
+  unread: number;
+  items: AppNotification[];
 }
 
 export interface Me {

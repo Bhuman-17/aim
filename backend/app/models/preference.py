@@ -40,4 +40,6 @@ class Preference(Base):
     focus_level: Mapped[str] = mapped_column(String(16), default="medium")
     max_sessions_per_day: Mapped[int] = mapped_column(Integer, default=2)
     approval_mode: Mapped[str] = mapped_column(String(16), default=ApprovalMode.ASK)
+    # assistant | copilot | autopilot (migration 0012, skills/autonomy.py); approval_mode follows it
+    autonomy: Mapped[str] = mapped_column(String(16), default="copilot")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -10,3 +10,4 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `link_builder.py`: "Book and do" links. URL templates (Google Flights with IATA codes and dates, Booking.com with check-in/out, IRCTC, Google Maps transit) filled only with facts the user gave, source `template`; links from search results (`search: <query>`), visa links only on government domains. The model never writes a URL.
 - `budget.py`: parses the user's stated budget ("₹3 lakh", "15k each") and splits it with the playbook's fixed percentages; the lines always add up to the total.
 - `memory_rules.py`: what the Memory Keeper may save (clean keys, no health details unless the user asked to remember them) and which questions saved facts already answer.
+- `autonomy.py`: assistant / co-pilot (default) / autopilot. Autopilot applies a re-plan only when every moved session is 30 min or less; otherwise it waits for the user.

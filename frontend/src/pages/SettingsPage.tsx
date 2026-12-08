@@ -1,5 +1,5 @@
-// SettingsPage.tsx — Working hours, workdays, focus level, sessions per day and approval mode (stored in
-// `preferences`), "What AIm remembers" (facts, each editable / deletable), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
+// SettingsPage.tsx — The "You" page: working hours, workdays, focus level, sessions per day (stored in
+// `preferences`), how much AIm does on its own (Assistant / Co-pilot / Autopilot), "What AIm remembers" (facts, each editable / deletable), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
 // At the bottom: Sign out (Auth0 mode) and "Delete my account" (components/account/DeleteAccountSection.tsx).
 // Called by: App.tsx (route /settings).  Calls: hooks/usePilotData.ts, auth/session.ts.
 // Tested in: components/account/DeleteAccountSection.test.tsx, by hand at 390 / 1280 px.
@@ -9,9 +9,18 @@ import { MemorySection } from "../components/memory/MemorySection";
 import { NotesList } from "../components/notes/NotesList";
 import { canSignOut, signOut } from "../auth/session";
 import { useMe, useUpdatePreferences } from "../hooks/usePilotData";
-import type { Preferences } from "../types/api";
+import type { Autonomy, Preferences } from "../types/api";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const AUTONOMY: { value: Autonomy; label: string; hint: string }[] = [
+  { value: "assistant", label: "Assistant", hint: "AIm suggests. Nothing changes until you tap." },
+  { value: "copilot", label: "Co-pilot (default)", hint: "AIm prepares each change; one tap to approve." },
+  {
+    value: "autopilot",
+    label: "Autopilot",
+    hint: "AIm moves sessions of 30 min or less by itself and tells you, with Undo. Bigger changes still ask.",
+  },
+];
 const field = "min-h-11 rounded-xl border border-border bg-surface px-3";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -103,12 +112,30 @@ export function SettingsPage() {
           </select>
         </Row>
 
-        <Row label="When plans change">
-          <select value={draft.approval_mode} onChange={(e) => set({ approval_mode: e.target.value as Preferences["approval_mode"] })} className={field}>
-            <option value="ask">Ask me first</option>
-            <option value="auto">Move sessions and tell me</option>
-          </select>
-        </Row>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 font-medium">How much AIm does on its own</legend>
+          {AUTONOMY.map((option) => (
+            <label
+              key={option.value}
+              className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${
+                draft.autonomy === option.value ? "border-accent bg-accent-soft" : "border-border"
+              }`}
+            >
+              <input
+                type="radio"
+                name="autonomy"
+                value={option.value}
+                checked={draft.autonomy === option.value}
+                onChange={() => set({ autonomy: option.value })}
+                className="mt-1"
+              />
+              <span>
+                <span className="font-medium">{option.label}</span>
+                <span className="block text-sm text-muted">{option.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       </section>
 
       <button
