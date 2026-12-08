@@ -27,6 +27,9 @@ const DashboardPage = lazy(() =>
 const GoalDetailPage = lazy(() =>
   import("./pages/GoalDetailPage").then((m) => ({ default: m.GoalDetailPage })),
 );
+const OperationsPage = lazy(() =>
+  import("./pages/OperationsPage").then((m) => ({ default: m.OperationsPage })),
+);
 const TeamPage = lazy(() =>
   import("./pages/TeamPage").then((m) => ({ default: m.TeamPage })),
 );
@@ -43,6 +46,7 @@ const pages = [
   { path: "/teams", element: <TeamsPage /> },
   { path: "/teams/:teamId", element: <TeamPage /> },
   { path: "/join/:token", element: <JoinTeamPage /> },
+  { path: "/operations", element: <OperationsPage /> },
 ];
 
 const loading = (

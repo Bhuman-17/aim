@@ -57,6 +57,7 @@ const PAGES: { path: string; ready: (page: Page) => Promise<void> }[] = [
   { path: "/teams", ready: (p) => expect(p.getByRole("heading", { name: "Teams" })).toBeVisible() },
   { path: "/teams/t1", ready: (p) => expect(p.getByRole("heading", { name: "Running club" })).toBeVisible({ timeout: 30_000 }) },
   { path: "/settings", ready: (p) => expect(p.getByRole("button", { name: "Save" })).toBeVisible() },
+  { path: "/operations", ready: (p) => expect(p.getByRole("heading", { name: "Operations" })).toBeVisible({ timeout: 30_000 }) },
 ];
 
 interface Box { what: string; x: number; right: number; width: number; height: number }

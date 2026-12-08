@@ -491,3 +491,42 @@ export interface AccountDeleted {
   teams_deleted: number; // teams I owned, deleted like "Delete team"
   teams_left: number; // teams I was in, left like "Leave team"
 }
+
+// ---- Operations (admin-aim / reviewer-aim) ----
+export type SloStatus = "PASS" | "LIMITED" | "FAIL" | "BLOCKED";
+
+export interface SloEntry {
+  label: string;
+  group: string;
+  kind: "rate" | "zero" | "max_rate" | "seconds" | string;
+  target: number;
+  measured: number;
+  value: number | null;
+  display: string | null;
+  status: SloStatus;
+  failing: string[];
+}
+
+/** GET /admin/slo-report: the latest evaluation run (evaluation/run_evals.py). */
+export interface SloReport {
+  run: string;
+  finished: string;
+  commit: string;
+  models: Record<string, string>;
+  cost: {
+    spent_usd: number;
+    cap_usd: number;
+    calls: number;
+    tokens: Record<string, { input: number; cached: number; output: number; calls: number }>;
+  };
+  slo: Record<string, SloEntry>;
+  counts: Record<SloStatus, number>;
+  judge_agreement: number | null;
+}
+
+/** GET /admin/review-queue: failed eval items for a reviewer. */
+export interface ReviewQueue {
+  run: string | null;
+  finished: string | null;
+  items: { id: string; error: string | null; checks: { check: string; reason: string }[] }[];
+}

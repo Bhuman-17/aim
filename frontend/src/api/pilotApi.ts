@@ -2,6 +2,8 @@
 // Called by: src/hooks/*.  Calls: apiClient.ts.
 
 import type {
+  ReviewQueue,
+  SloReport,
   GoalStep,
   AccountDeleted,
   CalendarItem,
@@ -87,4 +89,9 @@ export type PlanChangeAction = "approve" | "reject" | "undo";
 export const planChangesApi = {
   act: (changeId: string, action: PlanChangeAction) =>
     apiRequest<PlanChange>(`/plan-changes/${changeId}/${action}`, { method: "POST" }),
+};
+
+export const adminApi = {
+  sloReport: () => apiRequest<SloReport>("/admin/slo-report"),
+  reviewQueue: () => apiRequest<ReviewQueue>("/admin/review-queue"),
 };

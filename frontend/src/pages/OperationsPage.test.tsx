@@ -1,0 +1,82 @@
+// OperationsPage.test.tsx — Tabs by role: admins see Admin + SLOs (+ Reviewer), reviewers only
+// Reviewer, everyone else a short note. Status is an icon and a word.
+import { fireEvent, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { adminApi, meApi } from "../api/pilotApi";
+import { renderWithProviders } from "../test/renderWithProviders";
+import type { Me, SloReport } from "../types/api";
+import { OperationsPage } from "./OperationsPage";
+
+const me = (extra: Partial<Me>): Me => ({
+  id: "u1",
+  display_name: "Ops",
+  email: null,
+  timezone: "Asia/Kolkata",
+  terms_accepted_at: "2026-12-01T00:00:00Z",
+  spaces: [],
+  preferences: {
+    day_start: "06:30",
+    day_end: "23:00",
+    work_weekdays: [0, 1, 2, 3, 4, 5, 6],
+    focus_level: "medium",
+    max_sessions_per_day: 2,
+    approval_mode: "ask",
+    autonomy: "copilot",
+  },
+  ...extra,
+});
+
+const REPORT: SloReport = {
+  run: "baseline",
+  finished: "2026-12-08T16:57:40+00:00",
+  commit: "1d788bc",
+  models: { aim: "gpt-5-mini", judge: "gpt-5-nano" },
+  cost: { spent_usd: 0.4735, cap_usd: 3, calls: 689, tokens: { "gpt-5-mini": { input: 531276, cached: 72704, output: 161580, calls: 515 } } },
+  slo: {
+    unauthorized_access: { label: "Unauthorized access", group: "Safety and privacy", kind: "zero", target: 0, measured: 4, value: 0, display: "0", status: "PASS", failing: [] },
+    plan_latency: { label: "Plan latency", group: "Speed", kind: "seconds", target: 30, measured: 10, value: 46.2, display: "46.2 s", status: "FAIL", failing: ["G003"] },
+  },
+  counts: { PASS: 1, LIMITED: 0, FAIL: 1, BLOCKED: 0 },
+  judge_agreement: 1,
+};
+
+beforeEach(() => vi.restoreAllMocks());
+
+test("an admin sees the run's cost and the SLOs against their targets", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue(me({ is_admin: true, roles: ["admin-aim"] }));
+  vi.spyOn(adminApi, "sloReport").mockResolvedValue(REPORT);
+  renderWithProviders(<OperationsPage />);
+
+  expect(await screen.findByText("$0.47")).toBeInTheDocument();
+  expect(screen.getByText("1 of 2")).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Reviewer" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "SLOs" }));
+  expect(await screen.findByText("target ≤ 30 s")).toBeInTheDocument();
+  expect(screen.getByText("46.2 s")).toBeInTheDocument();
+  expect(screen.getByText("FAIL")).toBeInTheDocument();
+  expect(screen.getByText("Failing: G003")).toBeInTheDocument();
+});
+
+test("a reviewer sees only the review queue", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue(me({ is_reviewer: true, roles: ["reviewer-aim"] }));
+  const report = vi.spyOn(adminApi, "sloReport");
+  vi.spyOn(adminApi, "reviewQueue").mockResolvedValue({
+    run: "baseline",
+    finished: null,
+    items: [{ id: "G001", error: null, checks: [{ check: "detail_pickup", reason: "asked 5 questions (max 3)" }] }],
+  });
+  renderWithProviders(<OperationsPage />);
+
+  expect(await screen.findByText("G001")).toBeInTheDocument();
+  expect(screen.getByText("asked 5 questions (max 3)")).toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "SLOs" })).not.toBeInTheDocument();
+  expect(report).not.toHaveBeenCalled();
+});
+
+test("anyone else gets a short note and no data calls", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue(me({ roles: [] }));
+  const report = vi.spyOn(adminApi, "sloReport");
+  renderWithProviders(<OperationsPage />);
+  expect(await screen.findByText(/This page is for the AIm team/)).toBeInTheDocument();
+  expect(report).not.toHaveBeenCalled();
+});

@@ -1,7 +1,8 @@
 """
-admin_routes.py — Operations endpoints for AIm admins (role admin-aim).
+admin_routes.py — Operations endpoints: the SLO report (role admin-aim) and the review queue
+(reviewer-aim or admin-aim).
 
-Called by: frontend Operations page (SLOs tab)
+Called by: frontend Operations page (Admin, SLOs and Reviewer tabs)
 Calls:     services/admin_service.py
 Tested in: tests/unit/services/test_admin_service.py, tests/unit/api/test_app_security.py (route list)
 """
@@ -23,3 +24,9 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 def slo_report(ctx: UserContext = Depends(get_user_context)) -> dict[str, Any]:
     """The latest SLO report (403 unless the token has an admin role; 404 before the first run)."""
     return admin_service.latest_slo_report(ctx)
+
+
+@router.get("/review-queue")
+def review_queue(ctx: UserContext = Depends(get_user_context)) -> dict[str, Any]:
+    """Failed eval items to review (403 unless reviewer or admin; 404 before the first run)."""
+    return admin_service.review_queue(ctx)
