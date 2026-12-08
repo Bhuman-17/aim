@@ -23,6 +23,9 @@ dependencies = [
     "langfuse>=2.50",
     "sentry-sdk[fastapi]>=2.0",
     "python-multipart>=0.0.9",
+    # Optional services (imported at startup even when switched off): Redis (Upstash) and R2 (S3 API)
+    "redis>=8.2",
+    "boto3>=1.44",
 ]
 
 [dependency-groups]

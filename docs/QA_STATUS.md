@@ -4,6 +4,30 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Docker image uses uv.lock, and production dependencies fixed, 8 Dec 2026 (branch `fix/docker-lockfile` from `main`; pushed, not merged)
+
+**Done**
+- `backend/Dockerfile` copies `uv.lock` and runs `uv sync --frozen --no-dev` (and `uv run --frozen`),
+  so Render installs exactly the versions the tests ran with and never picks newer ones at build time.
+- **Startup bug found and fixed:** `redis` and `boto3` were never in `[project].dependencies`.
+  They only came in through the dev tools `fakeredis` and `moto`, so with `--no-dev` (as in the image)
+  the app crashed at startup with `ModuleNotFoundError: redis`. That was true with the old Dockerfile
+  too. Both are now regular dependencies. `uv lock` added only those two names; no version changed.
+- New `tests/unit/test_production_dependencies.py`: every library `app/` imports must be reachable
+  from the main dependencies in `uv.lock`, without the dev group. Against the old lock it fails on
+  boto3, botocore and redis.
+- **Docker is not installed on this machine, so the image itself was not built.** Instead I checked
+  the build step: a clean folder with only `pyproject.toml` and `uv.lock`, then
+  `uv sync --frozen --no-dev --no-install-project` on Python 3.12. It installs the locked versions with
+  no dev tools, and the app imports and answers `/api/v1/health` with 200.
+- **`./scripts/qa.sh` PASSED:** backend 323 unit tests (was 321), **46 database tests passed, 0 skipped**;
+  frontend 70 vitest and 24 e2e; gitleaks clean.
+
+**Next action:** review and merge `fix/docker-lockfile` BEFORE creating the Render service (main as it
+is would crash on Render). The first Render build is then the real Docker check.
+
+---
+
 ## Auth0 tested locally + verified email kept up to date, 8 Dec 2026 (branch `feature/redis-r2`; pushed, not merged)
 
 **Auth0 sign-in, tested by hand** (servers started in Auth0 mode with the values set on the processes
