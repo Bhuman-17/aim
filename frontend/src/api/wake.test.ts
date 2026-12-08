@@ -66,7 +66,10 @@ test("a sleeping server: the banner shows, /health is polled, then the request g
   expect(
     await screen.findByRole("status", {}, { timeout: 3_000 }),
   ).toHaveTextContent("Waking up the server…");
-  const response = await pending;
+  let response!: Response;
+  await act(async () => {
+    response = await pending; // the banner hides inside act
+  });
   expect(await response.json()).toEqual({ woke: true });
   expect(goalCalls).toBe(2);
   expect(isWaking()).toBe(false);

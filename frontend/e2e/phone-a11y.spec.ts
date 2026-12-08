@@ -41,7 +41,7 @@ const TEAM: TeamDetail = {
     { user_id: "u2", name: "Bob", email: "bob@example.com", role: "member", is_me: false },
   ],
   goals: [{
-    id: "g2", title: "Club relay", deadline: DEADLINE, status: "planned",
+    id: "g2", title: "Club relay", deadline: DEADLINE, status: "planned", shared_by: "u2",
     steps: [{ id: "s1", position: 1, title: "Book the track", est_minutes: 120, assignee_id: "u2" }],
   }],
 };
