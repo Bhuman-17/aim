@@ -4,6 +4,38 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## 0007 + 0008 applied to aim-dev, and the three night branches combined, 8 Dec 2026 (branch `night/2026-12-07-delete-account`, not merged)
+
+- **aim-dev is at 0008.** Backup first: `C:/Users/Bhuman Wadekar/aim-dev-backup-0006.sql` (pg_dump 18,
+  764 KB, complete, records version 0006). Both 0006→0007 and 0007→0008 applied without errors; no SQL
+  was changed on aim-dev.
+- **One branch for one pull request:** `night/2026-12-07` (tasks 10–14 and the morning summary below)
+  is merged into `night/2026-12-07-delete-account`, which already held the unshare branch. Git
+  reported **no conflicts**. This file was changed on one side only, so both entries are simply
+  kept, newest first.
+- Two fixes after the merge (`d18f36d`, tests only):
+  - **a11y fixture.** `e2e/phone-a11y.spec.ts` gets `shared_by` back on its team goal. It was removed
+    on the night branch, where `TeamGoal` had no such field. `e2e/` isn't type-checked, so tsc didn't
+    flag it.
+  - **act warning.** `src/api/wake.test.ts` waits for the woken request inside `act()`, so React no
+    longer warns "update to WakeBanner … not wrapped in act". This came from task 2, not from the merge.
+- **`./scripts/qa.sh` PASSED** on the combined branch (twice; the second run after the fixes):
+  - backend: 294 unit tests, and **35 database tests passed, 0 skipped**, including the pgvector PDF
+    upload, the delete-account tests and the sharer test;
+  - frontend: 65 vitest and **24 e2e** (laptop Chromium + iPhone WebKit);
+  - gitleaks: clean; the Alembic `path_separator` warning is gone.
+- The test-data report still shows 408 rows and 98 `test|` users, unchanged since last night, so no test
+  left data behind.
+- Applying the migrations earlier this morning took 7 QA runs on the delete-account branch alone,
+  because the Wi-Fi router's DNS (192.168.29.1) kept refusing the Neon host. DNS is now on 1.1.1.1,
+  and both QA runs on the combined branch passed first time.
+
+**Next action:** review and merge `night/2026-12-07-delete-account` into `main` (one pull request; it
+contains all three night branches). Then see the "Needs you" list below: the test-data clean-up, the
+Auth0 Action and the deploy.
+
+---
+
 ## ☀ Morning summary — overnight run 7→8 Dec 2026 (branch `night/2026-12-07`, not merged)
 
 **Final QA on `night/2026-12-07`:** `./scripts/qa.sh` **PASSED** at 00:43 on 8 Dec.
@@ -563,8 +595,8 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-Review and merge, in order: `night/2026-12-07`, then `night/2026-12-07-unshare-by-sharer`, then
-`night/2026-12-07-delete-account`. Apply 0007 and 0008 on aim-dev and run `./scripts/qa.sh`.
+Review and merge `night/2026-12-07-delete-account` into `main` with one pull request (it holds
+`night/2026-12-07` and the unshare branch too; aim-dev is already at 0008, and QA passes on it).
 Run `backend/scripts/test_data_report.py` (dry run) and decide on the clean-up. Then deploy with
 `docs/DEPLOY_CHECKLIST.md` and check it with `./scripts/smoke.sh`. The rest of Day 7 is still open:
 `evaluation/slo_config.yaml`, Langfuse gold sets, the README and the demo video.
