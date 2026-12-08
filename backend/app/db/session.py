@@ -3,7 +3,7 @@ session.py — Database connections, and the one line that makes row-level secur
 
 Called by: api/deps.py (one database session per request)
 Calls:     SQLAlchemy, Postgres
-Tested in: tests/integration/test_row_level_security.py
+Tested in: tests/integration/test_row_level_security.py, tests/integration/test_email_sync.py
 
 How row-level security (RLS) works in AIm:
   1. The app connects as `pilot_app`, a role that does NOT own the tables, so Postgres
@@ -17,6 +17,7 @@ How row-level security (RLS) works in AIm:
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -29,6 +30,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 from app.db.connect_retry import connect_with_retry
+
+log = logging.getLogger(__name__)
 
 
 @lru_cache
@@ -65,15 +68,24 @@ def set_current_user(db: Session, user_id: uuid.UUID) -> None:
 
 def get_or_create_user_id(db: Session, sub: str, email: str | None, name: str | None) -> uuid.UUID:
     """
-    Find (or create, on first sign-in) the AIm user for an Auth0 id. This calls a
-    SECURITY DEFINER function, the one safe way to look up a user before we know who they are;
-    it also creates their personal space and default preferences.
+    Find (or create, on first sign-in) the AIm user for an Auth0 id, and keep their email current.
+    This calls a SECURITY DEFINER function (app_sign_in, migration 0010), the one safe way to look
+    up a user before we know who they are; it also creates their personal space and preferences.
+
+    `email` must be None unless the token said email_verified is exactly true (core/security.py
+    guarantees that). A verified email fills an empty or outdated one, unless another AIm user
+    already has it: then nothing changes and we log it (the user id only, never the address).
     """
     row = db.execute(
-        text("SELECT app_get_or_create_user(:sub, :email, :name)"),
+        text("SELECT user_id, email_status FROM app_sign_in(:sub, :email, :name)"),
         {"sub": sub, "email": email, "name": name},
-    ).scalar_one()
-    return row if isinstance(row, uuid.UUID) else uuid.UUID(str(row))
+    ).one()
+    user_id = row.user_id if isinstance(row.user_id, uuid.UUID) else uuid.UUID(str(row.user_id))
+    if row.email_status == "taken":
+        log.warning("Verified email not saved for user %s: another AIm user already has it.", user_id)
+    elif row.email_status == "updated":
+        log.info("Saved the verified email for user %s.", user_id)
+    return user_id
 
 
 @contextmanager

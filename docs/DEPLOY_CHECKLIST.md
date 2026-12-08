@@ -56,6 +56,8 @@ You will collect these as you go (keep them in a password manager):
    ```
    On Windows PowerShell instead: `$env:DB_MIGRATION_URL='<OWNER_URL>'; uv run alembic upgrade head;
    Remove-Item Env:DB_MIGRATION_URL`.
+   Always migrate BEFORE deploying a new API version. Since `0010` every request signs in through
+   `app_sign_in`, so an API newer than its database fails every request.
 8. Check in the SQL Editor: `SELECT extname FROM pg_extension;` lists `vector`.
 
 ## 2. Auth0 (sign-in)
@@ -104,11 +106,12 @@ You will collect these as you go (keep them in a password manager):
    ```
    **Deploy** → **Actions → Triggers → post-login** → drag the action into the flow (order next to
    other apps' Actions doesn't matter) → **Apply**.
-   - Do this BEFORE anyone signs in: a user's email is saved at their **first** sign-in and is not
-     updated later. AIm trusts only a **verified** email: leave the database connection's email
-     verification on, and have users verify before their first AIm sign-in (or mark the email
-     verified in **Users → the user**). A user who signs in unverified has no email in AIm, so
-     team invites to them can't be accepted.
+   - AIm saves an email only when the token says `email_verified: true`: leave the database
+     connection's email verification on. A user who signs in before verifying has no email in AIm
+     (team invites to them can't be accepted yet); their next sign-in after verifying fills it in
+     (migration `0010`). If another AIm user already has that address, it is not copied: the API
+     logs a warning with the user id. A user's verified email change in Auth0 reaches AIm the same way.
+   - Do this BEFORE anyone signs in, so the email is there from the start.
    - Check: after a test sign-in the access token (decode it at jwt.io, never paste a production
      token anywhere public) carries `https://api.aim-app/email`, `/email_verified: true`, `/name` and
      `/roles: ["user-aim"]`, with `aud` including `https://api.aim-app`.
