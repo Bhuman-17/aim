@@ -80,7 +80,7 @@ export function HomePage() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6 pb-16">
       <header className="aim-up">
         <p className="text-sm text-muted">
           {now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
