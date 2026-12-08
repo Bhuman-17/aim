@@ -1,0 +1,135 @@
+"""
+chat_driver.py — Drives the REAL chat path (services/chat_service.py, the same code the API streams)
+for one evaluation conversation, answering AIm's questions with the simulated user.
+
+Called by: aim_eval/golden.py, aim_eval/features.py
+Calls:     app.services.chat_service (stream_message / stream_resume), app.agents.graph (read the
+           saved state), langgraph MemorySaver (the conversation's checkpoints stay in memory)
+Tested in: the evaluation runs (evaluation/run_evals.py)
+
+What it records: every server-sent event with the seconds since the message was sent, the
+questions of each round, the answers given, the plan preview card, the final graph state
+(verdict, intent, playbooks, extracted facts, feasibility...) and the timings
+first_event_s (first visible progress) and plan_s (plan card shown).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from contextlib import nullcontext
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from langgraph.checkpoint.memory import MemorySaver
+
+from app.agents.graph import build_graph
+from app.schemas.chat_schemas import ChatMessageIn, ResumeIn
+from app.services import chat_service, document_service
+
+
+@dataclass
+class ChatRun:
+    events: list[dict[str, Any]] = field(default_factory=list)
+    rounds: list[list[dict[str, Any]]] = field(default_factory=list)
+    answers: list[dict[str, str]] = field(default_factory=list)
+    plan: dict[str, Any] | None = None
+    state: dict[str, Any] = field(default_factory=dict)
+    first_event_s: float | None = None
+    plan_s: float | None = None
+    error: str | None = None
+    thread_id: str | None = None
+
+    @property
+    def replies(self) -> list[str]:
+        return [e["data"].get("text", "") for e in self.events if e["event"] == "message"]
+
+    def transcript(self) -> str:
+        lines = []
+        for e in self.events:
+            if e["event"] == "message":
+                lines.append(f"AIm: {e['data'].get('text', '')}")
+            elif e["event"] == "questions":
+                for q in e["data"].get("questions", []):
+                    opts = ", ".join(o.get("label", "") for o in q.get("options", []))
+                    lines.append(f"AIm asks: {q.get('text')} [{opts}]")
+            elif e["event"] == "user":
+                lines.append(f"User: {e['data']['text']}")
+            elif e["event"] == "error":
+                lines.append(f"ERROR: {e['data'].get('message')}")
+        return "\n".join(lines)
+
+
+def _parse(raw: str) -> dict[str, Any]:
+    name, data = "", "{}"
+    for line in raw.strip().splitlines():
+        if line.startswith("event: "):
+            name = line[7:]
+        elif line.startswith("data: "):
+            data = line[6:]
+    return {"event": name, "data": json.loads(data)}
+
+
+class Driver:
+    def __init__(self, gateway: Any, search: Any, embedder: Any) -> None:
+        self.gateway = gateway
+        self.search = search
+        self.embedder = embedder
+
+    def run(
+        self,
+        open_ctx: Callable[[], Any],
+        message: str,
+        answer: Callable[[str, list[dict[str, Any]]], dict[str, str]] | None,
+        document_ids: list[str] | None = None,
+        max_rounds: int = 3,
+        thread_id: str | None = None,
+        saver: MemorySaver | None = None,
+    ) -> ChatRun:
+        saver = saver or MemorySaver()
+        kwargs: dict[str, Any] = {
+            "gateway": lambda: self.gateway,
+            "search": lambda: self.search,
+            "checkpointer": lambda _user: nullcontext(saver),
+            "notes": lambda oc: document_service.NotesSearcher(oc, embedder=lambda: self.embedder),
+        }
+        out = ChatRun()
+        start = time.perf_counter()  # the simulated user's thinking time is moved out of the clock
+        out.events.append({"event": "user", "data": {"text": message}, "t": 0.0})
+        body = ChatMessageIn(message=message, thread_id=thread_id, document_ids=document_ids or [])
+        stream = chat_service.stream_message(open_ctx, body, **kwargs)
+        for round_no in range(max_rounds + 1):
+            pending: dict[str, Any] | None = None
+            for raw in stream:
+                event = _parse(raw)
+                event["t"] = round(time.perf_counter() - start, 3)
+                out.events.append(event)
+                if out.first_event_s is None:
+                    out.first_event_s = event["t"]
+                if event["event"] == "done":
+                    out.thread_id = event["data"].get("thread_id")
+                elif event["event"] == "questions":
+                    pending = event["data"]
+                    out.rounds.append(pending.get("questions", []))
+                elif event["event"] == "plan":
+                    out.plan = event["data"]
+                    out.plan_s = event["t"]
+                elif event["event"] == "error":
+                    out.error = event["data"].get("message")
+            if pending is None or answer is None or round_no == max_rounds or not out.thread_id:
+                break
+            thinking = time.perf_counter()
+            answers = answer(out.transcript(), pending.get("questions", []))
+            start += time.perf_counter() - thinking  # server time only: plan_s excludes the user's turn
+            out.answers.append(answers)
+            out.events.append({"event": "user", "data": {"text": f"(answers) {answers}"}, "t": 0.0})
+            stream = chat_service.stream_resume(open_ctx, out.thread_id, ResumeIn(answers=answers), **kwargs)
+        if out.thread_id:
+            snapshot = build_graph(saver).get_state({"configurable": {"thread_id": out.thread_id}})
+            out.state = _plain(dict(snapshot.values or {}))
+        return out
+
+
+def _plain(values: dict[str, Any]) -> dict[str, Any]:
+    """The saved state without the message objects (they are in the events already)."""
+    return {k: v for k, v in values.items() if k != "messages"}
