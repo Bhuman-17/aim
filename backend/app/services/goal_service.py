@@ -2,7 +2,9 @@
 goal_service.py — Business logic for goals: create, list, read, archive.
 
 Called by: api/routes/goal_routes.py (Day 1), agents/curriculum_agent.py (Day 2)
-Calls:     repositories/goal_repository.py, services/space_access.py, skills/priority_score.py
+Calls:     repositories/goal_repository.py, repositories/step_repository.py,
+           repositories/work_session_repository.py, services/space_access.py,
+           skills/priority_score.py, skills/ics_export.py
 Tested in: tests/unit/services/test_goal_service.py
 
 Day 1 creates a goal directly from a form. From Day 2 the chat flow creates goals too
@@ -14,12 +16,13 @@ from __future__ import annotations
 
 import uuid
 
-from app.core.errors import ForbiddenError, NotFoundError
+from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
 from app.models.goal import Goal, GoalStatus
-from app.repositories import goal_repository
-from app.schemas.goal_schemas import GoalCreate, GoalOut
+from app.repositories import goal_repository, step_repository, work_session_repository
+from app.schemas.goal_schemas import GoalCreate, GoalOut, GoalStepOut
 from app.services.space_access import MANAGE_ROLES, resolve_writable_space, space_role
+from app.skills import ics_export
 from app.skills.priority_score import calculate_priority_score
 
 
@@ -65,3 +68,25 @@ def archive_goal(ctx: UserContext, goal_id: uuid.UUID) -> GoalOut:
     goal.status = GoalStatus.ARCHIVED
     ctx.db.flush()
     return GoalOut.model_validate(goal)
+
+
+def list_steps(ctx: UserContext, goal_id: uuid.UUID) -> list[GoalStepOut]:
+    """The goal's steps in order, each with its source (row-level security decides visibility)."""
+    if goal_repository.get_goal(ctx.db, goal_id) is None:
+        raise NotFoundError("Goal")
+    return [GoalStepOut.model_validate(step) for step in step_repository.list_steps(ctx.db, goal_id)]
+
+
+def export_ics(ctx: UserContext, goal_id: uuid.UUID, reminder_minutes: int) -> tuple[str, bytes]:
+    """(file name, .ics bytes) of MY upcoming sessions of this goal, with an optional reminder each."""
+    if not ics_export.valid_reminder(reminder_minutes):
+        choices = ", ".join(map(str, ics_export.REMINDER_CHOICES))
+        raise ValidationFailedError(f"Reminder must be one of {choices} minutes.")
+    goal = goal_repository.get_goal(ctx.db, goal_id)
+    if goal is None:
+        raise NotFoundError("Goal")
+    now = ctx.now()
+    rows = work_session_repository.list_goal_sessions(ctx.db, ctx.user_id, goal_id, now)
+    sessions = [ics_export.IcsSession(s.id, title, s.starts_at, s.ends_at) for s, title in rows]
+    body = ics_export.build_ics(goal.title, sessions, now, reminder_minutes)
+    return ics_export.filename_for(goal.title), body

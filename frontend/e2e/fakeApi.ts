@@ -133,6 +133,7 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler): Promise<
     if (method === "GET" && path === "/calendar") return json(route, items());
     if (method === "GET" && path === "/calendar/free-slots") return json(route, []);
     if (method === "GET" && path === "/me/facts") return json(route, []);
+    if (method === "GET" && /^\/goals\/[^/]+\/steps$/.test(path)) return json(route, []);
     if (method === "GET" && path === "/me/notifications") return json(route, { unread: 0, items: [] });
     if (method === "GET" && path === "/progress") return json(route, { goals: [], weeks: [] });
 

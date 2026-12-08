@@ -2,6 +2,7 @@
 // Called by: src/hooks/*.  Calls: apiClient.ts.
 
 import type {
+  GoalStep,
   AccountDeleted,
   CalendarItem,
   EventCreate,
@@ -20,7 +21,7 @@ import type {
   Notifications,
   UserFact,
 } from "../types/api";
-import { apiRequest } from "./apiClient";
+import { apiDownload, apiRequest } from "./apiClient";
 
 export const meApi = {
   get: () => apiRequest<Me>("/me"),
@@ -47,6 +48,9 @@ export const goalsApi = {
   get: (goalId: string) => apiRequest<Goal>(`/goals/${goalId}`),
   create: (goal: GoalCreate) => apiRequest<Goal>("/goals", { method: "POST", body: JSON.stringify(goal) }),
   archive: (goalId: string) => apiRequest<Goal>(`/goals/${goalId}/archive`, { method: "POST" }),
+  steps: (goalId: string) => apiRequest<GoalStep[]>(`/goals/${goalId}/steps`),
+  /** My upcoming sessions of the goal as an .ics file; `reminder` minutes before each (0 = none). */
+  exportIcs: (goalId: string, reminder: number) => apiDownload(`/goals/${goalId}/export.ics?reminder=${reminder}`),
 };
 
 export const eventsApi = {

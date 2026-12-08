@@ -11,3 +11,4 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `budget.py`: parses the user's stated budget ("₹3 lakh", "15k each") and splits it with the playbook's fixed percentages; the lines always add up to the total.
 - `memory_rules.py`: what the Memory Keeper may save (clean keys, no health details unless the user asked to remember them) and which questions saved facts already answer.
 - `autonomy.py`: assistant / co-pilot (default) / autopilot. Autopilot applies a re-plan only when every moved session is 30 min or less; otherwise it waits for the user.
+- `ics_export.py`: a goal's booked sessions as an .ics file (icalendar), stable UIDs (`<session id>@aim`, so re-importing updates), optional reminder 10/15/30/60 min before each session. Times come only from the database.

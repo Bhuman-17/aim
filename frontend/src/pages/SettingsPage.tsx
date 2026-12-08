@@ -9,18 +9,10 @@ import { MemorySection } from "../components/memory/MemorySection";
 import { NotesList } from "../components/notes/NotesList";
 import { canSignOut, signOut } from "../auth/session";
 import { useMe, useUpdatePreferences } from "../hooks/usePilotData";
-import type { Autonomy, Preferences } from "../types/api";
+import { AUTONOMY } from "../content/autonomy";
+import type { Preferences } from "../types/api";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const AUTONOMY: { value: Autonomy; label: string; hint: string }[] = [
-  { value: "assistant", label: "Assistant", hint: "AIm suggests. Nothing changes until you tap." },
-  { value: "copilot", label: "Co-pilot (default)", hint: "AIm prepares each change; one tap to approve." },
-  {
-    value: "autopilot",
-    label: "Autopilot",
-    hint: "AIm moves sessions of 30 min or less by itself and tells you, with Undo. Bigger changes still ask.",
-  },
-];
 const field = "min-h-11 rounded-xl border border-border bg-surface px-3";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {

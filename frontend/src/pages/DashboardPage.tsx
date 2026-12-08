@@ -79,7 +79,12 @@ export function DashboardPage() {
 
       {goal && (
         <>
-          <h2 className="font-display text-xl font-semibold">{goal.title}</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-xl font-semibold">{goal.title}</h2>
+            <Link to={`/goals/${goal.goal_id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline">
+              Open the goal
+            </Link>
+          </div>
           <Chart name="Progress cards">
             <ProgressCards goal={goal} />
           </Chart>

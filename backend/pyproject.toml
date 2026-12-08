@@ -26,6 +26,7 @@ dependencies = [
     # Optional services (imported at startup even when switched off): Redis (Upstash) and R2 (S3 API)
     "redis>=8.2",
     "boto3>=1.44",
+    "icalendar>=7.3.3",
 ]
 
 [dependency-groups]

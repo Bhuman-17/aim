@@ -1,19 +1,25 @@
-// GoalDetailPage.tsx — One goal, read-only: what it is, how far along it is, its steps and its next sessions.
-// Nothing here changes data: sessions are moved or marked on the Calendar, plans are made in the Chat.
-// Called by: App.tsx (route /goals/:goalId), reached from a goal on GoalsPage.
-// Calls: hooks/usePilotData.ts (GET /goals/{id}, GET /calendar), hooks/useProgress.ts (GET /progress),
-//        components/progress/ProgressCards + StepProgressList (the same cards as the Progress screen).
+// GoalDetailPage.tsx — One goal: a completion ring, expected vs actual (burndown), its steps with their
+// sources, its next sessions, how much AIm may do on its own, and "Add to my phone's calendar" (.ics,
+// with a reminder before each session). Sessions are moved or marked on the Calendar; plans are made
+// in the Chat. There is no PDF export: WeasyPrint needs GTK/Pango, which this setup doesn't have.
+// Called by: App.tsx (route /goals/:goalId), reached from any goal card (Goals, Home, Progress).
+// Calls: hooks/usePilotData.ts (GET /goals/{id}, /goals/{id}/steps, /calendar, PATCH preferences),
+//        hooks/useProgress.ts (GET /progress), api/pilotApi.ts (GET /goals/{id}/export.ics),
+//        components/progress/ProgressCards + StepProgressList + BurndownChart.
 // Tested in: pages/GoalDetailPage.test.tsx.
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/apiClient";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
+import { goalsApi } from "../api/pilotApi";
+import { BurndownChart } from "../components/progress/BurndownChart";
 import { ProgressCards } from "../components/progress/ProgressCards";
 import { StepProgressList } from "../components/progress/StepProgressList";
 import { minutesText } from "../components/progress/format";
-import { useCalendarRange, useGoal } from "../hooks/usePilotData";
+import { AUTONOMY } from "../content/autonomy";
+import { useCalendarRange, useGoal, useGoalSteps, useMe, useUpdatePreferences } from "../hooks/usePilotData";
 import { useProgress } from "../hooks/useProgress";
-import type { CalendarItem } from "../types/api";
+import type { CalendarItem, GoalStep } from "../types/api";
 import { addDays, formatDay, formatTime } from "../utils/time";
 import { SHAPE_TEXT, STATUS_TEXT, statusTone } from "./goalText";
 
@@ -67,9 +73,12 @@ export function GoalDetailPage() {
             {[g.domain, SHAPE_TEXT[g.plan_shape], `due ${formatDay(g.deadline)}`].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${statusTone(g.status)}`}>
-          {STATUS_TEXT[g.status]}
-        </span>
+        <div className="flex shrink-0 items-center gap-3">
+          {goalProgress && <CompletionRing percent={goalProgress.percent} />}
+          <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusTone(g.status)}`}>
+            {STATUS_TEXT[g.status]}
+          </span>
+        </div>
       </header>
 
       {progress.isPending && (
@@ -94,6 +103,11 @@ export function GoalDetailPage() {
           <ErrorBoundary>
             <ProgressCards goal={goalProgress} />
           </ErrorBoundary>
+          {goalProgress.burndown.length > 0 && (
+            <ErrorBoundary>
+              <BurndownChart points={goalProgress.burndown} />
+            </ErrorBoundary>
+          )}
           {goalProgress.steps.length > 0 && (
             <ErrorBoundary>
               <StepProgressList steps={goalProgress.steps} />
@@ -101,6 +115,10 @@ export function GoalDetailPage() {
           )}
         </>
       )}
+
+      <ErrorBoundary>
+        <PlanSteps goalId={g.id} />
+      </ErrorBoundary>
 
       <section aria-labelledby="upcoming-title" className={card}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -128,7 +146,194 @@ export function GoalDetailPage() {
           </ul>
         )}
       </section>
+
+      <ExportSection goalId={g.id} />
+      <AutonomySection />
     </div>
+  );
+}
+
+/** Percent done as a ring; the number is also written inside, so it never relies on the drawing. */
+export function CompletionRing({ percent }: { percent: number }) {
+  const value = Math.max(0, Math.min(100, Math.floor(percent)));
+  const r = 22;
+  const length = 2 * Math.PI * r;
+  return (
+    <div className="relative h-14 w-14" role="img" aria-label={`${value}% done`}>
+      <svg viewBox="0 0 56 56" className="h-14 w-14 -rotate-90" aria-hidden="true">
+        <circle cx="28" cy="28" r={r} fill="none" stroke="var(--color-routine)" strokeWidth="6" />
+        <circle
+          cx="28"
+          cy="28"
+          r={r}
+          fill="none"
+          stroke="var(--color-accent)"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={length}
+          strokeDashoffset={length * (1 - value / 100)}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold tabular-nums">{value}%</span>
+    </div>
+  );
+}
+
+const STEP_STATUS: Record<string, string> = { todo: "To do", in_progress: "In progress", done: "Done" };
+
+function StepSource({ step }: { step: GoalStep }) {
+  const ref = step.source_ref;
+  if (ref?.kind === "url" && ref.url) {
+    return (
+      <a href={ref.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center text-accent-ink underline">
+        Source{ref.title ? `: ${ref.title.slice(0, 50)}` : ""} ↗
+      </a>
+    );
+  }
+  if (ref?.kind === "document") return <span>Your notes{ref.page ? `, p. ${ref.page}` : ""}</span>;
+  return <span className="text-care-ink">No source</span>;
+}
+
+function PlanSteps({ goalId }: { goalId: string }) {
+  const steps = useGoalSteps(goalId);
+  if (!steps.data || steps.data.length === 0) return null;
+  return (
+    <section aria-labelledby="plan-steps-title" className={card}>
+      <h2 id="plan-steps-title" className="font-semibold">
+        The plan, step by step
+      </h2>
+      <ol className="mt-2 flex flex-col divide-y divide-border">
+        {steps.data.map((s) => (
+          <li key={s.id} className="flex gap-3 py-2">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-ink">
+              {s.position}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-medium">{s.title}</p>
+              {s.description && <p className="text-sm text-muted">{s.description}</p>}
+              <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
+                <span>{minutesText(s.est_minutes)}</span>
+                <span>{STEP_STATUS[s.status] ?? s.status}</span>
+                <StepSource step={s} />
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+const REMINDERS = [
+  { value: 0, label: "No reminder" },
+  { value: 10, label: "10 min before" },
+  { value: 15, label: "15 min before" },
+  { value: 30, label: "30 min before" },
+  { value: 60, label: "1 hour before" },
+];
+
+function ExportSection({ goalId }: { goalId: string }) {
+  const [reminder, setReminder] = useState(15);
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+
+  const download = async () => {
+    setState("busy");
+    try {
+      const blob = await goalsApi.exportIcs(goalId, reminder);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "aim-goal.ics";
+      a.click();
+      URL.revokeObjectURL(url);
+      setState("idle");
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <section aria-labelledby="export-title" className={card}>
+      <h2 id="export-title" className="font-semibold">
+        Reminders on your phone
+      </h2>
+      <p className="text-sm text-muted">
+        Download your upcoming sessions as a calendar file (.ics) and open it on your phone or laptop. Importing it again updates
+        the same events.
+      </p>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <label htmlFor="reminder" className="text-sm">
+          Remind me
+        </label>
+        <select
+          id="reminder"
+          value={reminder}
+          onChange={(e) => setReminder(Number(e.target.value))}
+          className="min-h-11 rounded-xl border border-border bg-surface px-3"
+        >
+          {REMINDERS.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={download}
+          disabled={state === "busy"}
+          className="min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {state === "busy" ? "Preparing…" : "Download .ics"}
+        </button>
+      </div>
+      {state === "error" && (
+        <p role="alert" className="mt-2 text-sm text-care-ink">
+          The calendar file couldn't be made. Please try again.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function AutonomySection() {
+  const me = useMe();
+  const update = useUpdatePreferences();
+  const current = me.data?.preferences.autonomy ?? "copilot";
+  return (
+    <section aria-labelledby="autonomy-title" className={card}>
+      <h2 id="autonomy-title" className="font-semibold">
+        When plans change
+      </h2>
+      <p className="text-sm text-muted">How much AIm may do on its own. This applies to all your goals.</p>
+      <fieldset className="mt-2 flex flex-col gap-2" disabled={!me.data || update.isPending}>
+        <legend className="sr-only">How much AIm may do on its own</legend>
+        {AUTONOMY.map((o) => (
+          <label
+            key={o.value}
+            className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${
+              current === o.value ? "border-accent bg-accent-soft" : "border-border"
+            }`}
+          >
+            <input
+              type="radio"
+              name="goal-autonomy"
+              value={o.value}
+              checked={current === o.value}
+              onChange={() => update.mutate({ autonomy: o.value })}
+            />
+            <span>
+              <span className="block text-sm font-medium">{o.label}</span>
+              <span className="block text-xs text-muted">{o.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {update.isError && (
+        <p role="alert" className="mt-2 text-sm text-care-ink">
+          Couldn't save. Please try again.
+        </p>
+      )}
+    </section>
   );
 }
 

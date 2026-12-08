@@ -2,7 +2,8 @@
 // Called by: src/api/*Api.ts.  Calls: api/wake.ts fetchWithWakeup (rides out a sleeping server),
 // with the Auth0 token when AUTH_MODE=auth0.
 // Errors from the backend ({code, message}) become an ApiError with a readable message;
-// isLimitReached() tells a used-up daily AI limit apart from a real error.
+// isLimitReached() tells a used-up daily AI limit apart from a real error. apiDownload() fetches a
+// file (e.g. the .ics export) with the same token and returns it as a Blob.
 
 import { API_URL } from "./config";
 import { fetchWithWakeup } from "./wake";
@@ -50,4 +51,14 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     throw new ApiError(response.status, body.code ?? "error", message);
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+/** A file from the backend (same auth and errors as apiRequest), e.g. GET /goals/{id}/export.ics. */
+export async function apiDownload(path: string): Promise<Blob> {
+  const response = await fetchWithWakeup(`${API_URL}${path}`, { headers: await authHeaders() });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, body.code ?? "error", body.message ?? "The file couldn't be downloaded.");
+  }
+  return response.blob();
 }

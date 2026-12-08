@@ -215,6 +215,17 @@ export interface Question {
   multi_select?: boolean; // several options can apply: the answer is sent comma-separated
 }
 
+/** GET /goals/{id}/steps: one step of the plan with its source. */
+export interface GoalStep {
+  id: string;
+  position: number;
+  title: string;
+  description: string | null;
+  est_minutes: number;
+  status: string;
+  source_ref: SourceRef | null;
+}
+
 export interface SourceRef {
   kind: "url" | "document";
   url?: string;

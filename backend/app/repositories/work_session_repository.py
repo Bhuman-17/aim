@@ -2,7 +2,7 @@
 work_session_repository.py — All SQL about planned work sessions.
 
 Called by: services/calendar_service.py (Day 1), services/plan_service.py (Day 2),
-           services/replan_service.py (Day 3)
+           services/replan_service.py (Day 3), services/goal_service.py (.ics export)
 Calls:     SQLAlchemy, models/work_session.py, models/step.py
 Tested in: tests/integration/test_repositories.py
 """
@@ -53,6 +53,24 @@ def list_planned_sessions(
         WorkSession.ends_at > range_start,
     )
     return list(db.scalars(query))
+
+
+def list_goal_sessions(
+    db: Session, user_id: uuid.UUID, goal_id: uuid.UUID, after: datetime
+) -> list[tuple[WorkSession, str]]:
+    """This user's planned sessions of one goal ending after `after`, with step titles (.ics export)."""
+    query = (
+        select(WorkSession, Step.title)
+        .join(Step, Step.id == WorkSession.step_id)
+        .where(
+            Step.goal_id == goal_id,
+            WorkSession.user_id == user_id,
+            WorkSession.status == WorkSessionStatus.PLANNED,
+            WorkSession.ends_at > after,
+        )
+        .order_by(WorkSession.starts_at)
+    )
+    return [(session, title) for session, title in db.execute(query).all()]
 
 
 @dataclass(frozen=True)
