@@ -30,9 +30,10 @@ from app.models.goal import Goal, GoalAnswer, GoalStatus
 from app.models.step import Step
 from app.models.work_session import WorkSession
 from app.repositories import goal_repository, step_repository, user_repository
-from app.schemas.chat_schemas import PlanPreviewOut, PreviewSession, PreviewStep
+from app.schemas.chat_schemas import FeasibilityOut, PlanPreviewOut, PreviewSession, PreviewStep
 from app.services import calendar_service
 from app.skills.backward_scheduler import CountdownTask, LeadTime, plan_countdown
+from app.skills.feasibility import Feasibility, assess
 from app.skills.plan_inputs import PlanInputs, Shape, parse_plan_inputs, scheduling_shape
 from app.skills.priority_score import Importance, Priority, calculate_priority_score
 from app.skills.routine_planner import place_routine, progression
@@ -159,6 +160,7 @@ def build_preview(
     outcome = _outcome(ctx, draft, inputs)
     titles = {s["position"]: s["title"] for s in draft["steps"]}
     assert outcome.ends_on is not None
+    feasibility = _feasibility(ctx, draft, outcome)
     return PlanPreviewOut(
         title=draft["title"],
         domain=draft["domain"],
@@ -190,6 +192,40 @@ def build_preview(
         care_note=CARE_NOTES.get(care_area or ""),
         disclaimer=PLAN_PREVIEW_LINE,
         flags=flags,
+        feasibility=FeasibilityOut(
+            label=feasibility.label,
+            reasons=feasibility.reasons,
+            fix=feasibility.fix,
+            wellbeing=feasibility.wellbeing,
+        ),
+    )
+
+
+WELLBEING_DAYS = 14  # the wellbeing check looks at the next two weeks
+
+
+def _feasibility(ctx: UserContext, draft: dict[str, Any], outcome: ScheduleOutcome) -> Feasibility:
+    """Time (code) + the Critic's scope label + the wellbeing check, worst wins (skills/feasibility.py)."""
+    assert outcome.ends_on is not None
+    now = ctx.now()
+    end = min(outcome.ends_on, now + timedelta(days=WELLBEING_DAYS))
+    busy: dict[Any, int] = {}
+    blocks = calendar_service.busy_blocks(ctx, now, end) if end > now else []
+    blocks += [block for _, block in outcome.sessions if block.start < end]
+    for block in blocks:
+        day = block.start.astimezone(ctx.tz).date()
+        busy[day] = busy.get(day, 0) + block.minutes
+    hint = draft.get("feasibility_hint") or {}
+    return assess(
+        outcome.needed_minutes,
+        outcome.available_minutes,
+        outcome.leftover_minutes,
+        now,
+        outcome.ends_on,
+        scope_label=hint.get("label"),
+        scope_reason=hint.get("reason"),
+        scope_fix=hint.get("fix"),
+        busy_minutes_by_day=busy,
     )
 
 

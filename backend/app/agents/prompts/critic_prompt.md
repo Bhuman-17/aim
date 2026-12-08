@@ -9,6 +9,14 @@ Check:
 3. Step sizes are sensible (a "small" step is about an hour of work).
 4. The order makes sense and nothing essential for the goal is missing.
 
+5. Feasibility of the GOAL ITSELF (today is {today}; facts the user gave: {facts}):
+   realistic | at_risk | unrealistic, with one short reason and one concrete, safe fix. Use the playbook
+   rules below (safe pace: about 0.5-1 kg weight loss a week; from zero a 5K needs about 8 weeks, a half
+   marathon about 12-16 weeks; nobody masters a whole big syllabus in days). Not realistic -> say so
+   honestly and suggest a reduced scope, a safe pace or a later date. Never give investment advice,
+   a diagnosis or medication advice. Time in the calendar is checked separately by AIm.
+{playbook_rules}
+
 Set approved=true when the plan is good enough to show (it does not need to be perfect).
 Otherwise list at most 5 issues, each ONE short sentence, and write short revision_instructions
 (at most 3 sentences) for the planner.

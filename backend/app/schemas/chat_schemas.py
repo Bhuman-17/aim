@@ -54,6 +54,13 @@ class PreviewSession(BaseModel):
     ends_at: datetime
 
 
+class FeasibilityOut(BaseModel):
+    label: str  # realistic | at_risk | unrealistic (skills/feasibility.py)
+    reasons: list[str] = Field(default_factory=list)
+    fix: str | None = None
+    wellbeing: str | None = None  # the "your days are already very full" warning
+
+
 class PlanPreviewOut(BaseModel):
     title: str
     domain: str
@@ -71,6 +78,7 @@ class PlanPreviewOut(BaseModel):
     care_note: str | None = None
     disclaimer: str
     flags: list[str] = Field(default_factory=list)
+    feasibility: FeasibilityOut | None = None
 
 
 class ChatLineOut(BaseModel):

@@ -36,9 +36,9 @@ from app.agents.common import (
     load_prompt,
 )
 from app.agents.llm import Tier
+from app.agents.playbook_library import chosen, focus_text, skipped_fixed
 from app.agents.schemas import ClarifierOutput
 from app.agents.state import PilotState
-from app.agents.playbook_library import chosen, focus_text, skipped_fixed
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.stated_answers import prefill
 
@@ -66,7 +66,10 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         )
         out = deps.llm.structured(Tier.SMART, ClarifierOutput, system, conversation(state))
         shape = Shape(out.plan_shape)
-        extracted = {**state.get("extracted", {}), **{f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()}}
+        extracted = {
+            **state.get("extracted", {}),
+            **{f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()},
+        }
         filled = prefill(shape, out.stated.model_dump(), deps.today, skipped_fixed(playbooks))
         for key, value in filled.answers.items():  # never overwrite what the user answered
             answers.setdefault(key, value)
@@ -83,10 +86,14 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             answers=answers,
         )
         if not out.ready:
-            model_questions = [_model_question(q, rounds) for q in out.questions if q.options and len(q.options) >= 2]
+            model_questions = [
+                _model_question(q, rounds) for q in out.questions if q.options and len(q.options) >= 2
+            ]
 
     first_ids = {q["id"] for q in first}
-    fixed = [question_dict(q) for q in required_questions(shape, deps.today, set(answers)) if q.id not in first_ids]
+    fixed = [
+        question_dict(q) for q in required_questions(shape, deps.today, set(answers)) if q.id not in first_ids
+    ]
     asked = [*first, *fixed]
     room = max(0, MAX_QUESTIONS_PER_ROUND - len(asked))
     update["pending_questions"] = (asked + model_questions[:room])[:MAX_QUESTIONS_PER_ROUND]

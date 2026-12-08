@@ -28,6 +28,7 @@ from langgraph.types import interrupt
 from app.agents.common import deps_from, load_prompt
 from app.agents.curriculum_agent import revision_request
 from app.agents.llm import Tier
+from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CriticOutput, Verdict
 from app.agents.state import PilotState
 from app.core.disclaimers import REFUSAL
@@ -48,7 +49,19 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     )
     care = state.get("care_area")
     prompt = f"Goal: {draft['title']} ({draft['plan_shape']})\nCare area: {care or 'none'}\n\n{plan_text}"
-    out = deps.llm.structured(Tier.SMART, CriticOutput, load_prompt("critic"), [HumanMessage(prompt)])
+    system = load_prompt("critic").format(
+        today=deps.today.isoformat(),
+        facts=", ".join(f"{k}: {v}" for k, v in state.get("extracted", {}).items()) or "(none)",
+        playbook_rules=rules_text(chosen(state.get("playbooks"))),
+    )
+    out = deps.llm.structured(Tier.SMART, CriticOutput, system, [HumanMessage(prompt)])
+    # The Critic's view of the goal itself (labels and short text only); plan_service adds the time check.
+    hint = {
+        "label": out.feasibility,
+        "reason": out.feasibility_reason.strip()[:300],
+        "fix": out.fix.strip()[:300],
+    }
+    draft = {**draft, "feasibility_hint": hint}
 
     if out.unsafe:
         return {
@@ -62,10 +75,10 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     can_improve = not out.approved or (no_source and state.get("sources"))
     if can_improve and revisions < MAX_REVISIONS:
         note = "\n".join([*out.issues, *no_source, out.revision_instructions]).strip()
-        return {"revisions": revisions + 1, "revision_note": note, "phase": "revise"}
+        return {"revisions": revisions + 1, "revision_note": note, "phase": "revise", "draft": draft}
 
     # The user sees only the missing-source flags; the Critic's other notes were used for the revision.
-    return {"critic_flags": no_source, "phase": "approval"}
+    return {"critic_flags": no_source, "phase": "approval", "draft": draft}
 
 
 def await_approval(state: PilotState) -> dict[str, Any]:
