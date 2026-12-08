@@ -58,10 +58,8 @@ ran it down to 0008 and back up (there were no documents on dev). aim-dev and pr
   below 3. All tests pass.
 - Known issue, not fixed: when the re-planner uses "now" as a free slot, a session can start at an
   odd time like 17:01:22. It should be rounded to 5 or 15 minutes.
-- **Your Wi-Fi still uses the router's DNS** (192.168.29.1), which refuses the Neon dev host; the
-  1.1.1.1 setting is on the Ethernet adapter. I worked around it by giving my own commands, and your
-  restarted dev API, the host's address through `PGHOSTADDR`. No files or network settings were
-  changed. Setting 1.1.1.1 on Wi-Fi fixes it for good.
+- DNS: during the run, the Wi-Fi router's DNS refused the Neon dev host, so my commands used a temporary
+  `PGHOSTADDR` workaround. Wi-Fi now uses 1.1.1.1. The workaround is removed and the dev servers run normally.
 
 **What you need to set up:** Upstash (checklist 2a) and R2 (2b, already in your `.env` locally). Put
 both in Render's settings when you deploy, and run migration 0009 on production with step 1's
