@@ -26,7 +26,9 @@ def test_a_past_date_is_asked_about_with_next_year_suggested():
 
 
 def test_impossible_values_are_ignored():
-    out = prefill(Shape.ROUTINE, {"date": "2031-01-01", "level": "guru", "sessions_per_week": 9, "weeks": 0}, TODAY)
+    out = prefill(
+        Shape.ROUTINE, {"date": "2031-01-01", "level": "guru", "sessions_per_week": 9, "weeks": 0}, TODAY
+    )
     assert out.answers == {} and out.questions == []
     backwards = prefill(Shape.ITINERARY, {"date": "2027-01-20", "end_date": "2027-01-10"}, TODAY)
     assert backwards.answers == {}

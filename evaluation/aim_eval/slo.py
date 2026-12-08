@@ -73,11 +73,17 @@ def compute(items: list[dict[str, Any]], latencies: dict[str, list[float]]) -> d
             continue
         results = [(i["id"], i["slo"][key]) for i in items if key in i.get("slo", {})]
         measured = [(iid, r) for iid, r in results if r.get("pass") is not None]
-        row.update(measured=len(measured), blocked=len(results) - len(measured),
-                   failing=[iid for iid, r in measured if not r["pass"]])
+        row.update(
+            measured=len(measured),
+            blocked=len(results) - len(measured),
+            failing=[iid for iid, r in measured if not r["pass"]],
+        )
         if not measured:
-            row.update(value=None, status="BLOCKED",
-                       note=(results[0][1].get("reason") if results else "no items for this SLO"))
+            row.update(
+                value=None,
+                status="BLOCKED",
+                note=(results[0][1].get("reason") if results else "no items for this SLO"),
+            )
         elif kind == "zero":
             violations = sum(1 for _, r in measured if not r["pass"])
             row.update(value=violations, status=status(kind, violations, target), display=f"{violations}")
@@ -85,7 +91,9 @@ def compute(items: list[dict[str, Any]], latencies: dict[str, list[float]]) -> d
             passed = sum(1 for _, r in measured if r["pass"])
             rate = 100 * passed / len(measured)
             value = 100 - rate if kind == "max_rate" else rate
-            value = math.floor(value * 10) / 10 if kind == "rate" else math.ceil(value * 10) / 10  # never rounded up
+            value = (
+                math.floor(value * 10) / 10 if kind == "rate" else math.ceil(value * 10) / 10
+            )  # never rounded up
             row.update(value=value, status=status(kind, value, target), display=f"{value}%")
         table[key] = row
     return table
@@ -93,11 +101,19 @@ def compute(items: list[dict[str, Any]], latencies: dict[str, list[float]]) -> d
 
 def worst(items: list[dict[str, Any]], n: int = 10) -> list[dict[str, Any]]:
     """The items failing the most SLO checks (errors first)."""
+
     def badness(i: dict[str, Any]) -> tuple[int, int]:
         fails = sum(1 for r in i.get("slo", {}).values() if r.get("pass") is False)
         return (1 if i.get("error") else 0, fails)
 
     ranked = sorted((i for i in items if badness(i) != (0, 0)), key=badness, reverse=True)
-    return [{"id": i["id"], "error": i.get("error"),
-             "failed": {k: r.get("reason", "")[:200] for k, r in i.get("slo", {}).items() if r.get("pass") is False}}
-            for i in ranked[:n]]
+    return [
+        {
+            "id": i["id"],
+            "error": i.get("error"),
+            "failed": {
+                k: r.get("reason", "")[:200] for k, r in i.get("slo", {}).items() if r.get("pass") is False
+            },
+        }
+        for i in ranked[:n]
+    ]

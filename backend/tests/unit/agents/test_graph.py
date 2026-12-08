@@ -375,7 +375,9 @@ def test_what_the_user_said_is_never_asked_again():
         update={
             "extracted": [Fact(key="exam", value="GATE CSE"), Fact(key="exam_date", value="2027-02-01")],
             "stated": StatedAnswers(date="2027-02-01", level="beginner"),
-            "questions": [ClarifierQuestion(id="covered", text="Covered?", options=["DSA", "OS"], multi_select=True)],
+            "questions": [
+                ClarifierQuestion(id="covered", text="Covered?", options=["DSA", "OS"], multi_select=True)
+            ],
         }
     )
     graph, config, _ = run(planner_script(ClarifierOutput=[told, READY]))
@@ -399,6 +401,8 @@ def test_a_past_date_and_a_contradiction_are_asked_first_and_at_most_three():
         }
     )
     graph, config, _ = run(planner_script(ClarifierOutput=[muddled, READY]))
-    questions = interrupt_of(say(graph, config, "Manali trip on 5 Nov 2026, 3 days from 10 to 20 Jan"))["questions"]
+    questions = interrupt_of(say(graph, config, "Manali trip on 5 Nov 2026, 3 days from 10 to 20 Jan"))[
+        "questions"
+    ]
     assert [q["id"] for q in questions][:2] == ["q1_conflict", "fixed_date"]
     assert "has already passed" in questions[1]["text"] and len(questions) == 3

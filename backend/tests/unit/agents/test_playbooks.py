@@ -34,7 +34,9 @@ def test_playbooks_reach_the_state_and_the_planner_prompt():
         return STEPS
 
     script = planner_script(
-        RouterDecision=[RouterDecision(intent=Intent.NEW_GOAL, playbooks=[PlaybookName.EXAM, PlaybookName.FITNESS])],
+        RouterDecision=[
+            RouterDecision(intent=Intent.NEW_GOAL, playbooks=[PlaybookName.EXAM, PlaybookName.FITNESS])
+        ],
         CurriculumOutput=curriculum,
     )
     graph, config, _ = run(script)
@@ -48,8 +50,12 @@ def test_playbooks_reach_the_state_and_the_planner_prompt():
 def test_too_vague_gets_a_friendly_prompt_and_no_plan():
     script = {
         "SafetyVerdict": [ALLOW],
-        "RouterDecision": [RouterDecision(intent=Intent.NEW_GOAL, playbooks=[PlaybookName.CLARIFY, PlaybookName.TRAVEL])],
-        "Reply": [Reply(text="Happy to help! I can plan an exam, a trip or a 5K. What would you like to plan?")],
+        "RouterDecision": [
+            RouterDecision(intent=Intent.NEW_GOAL, playbooks=[PlaybookName.CLARIFY, PlaybookName.TRAVEL])
+        ],
+        "Reply": [
+            Reply(text="Happy to help! I can plan an exam, a trip or a 5K. What would you like to plan?")
+        ],
     }
     graph, config, llm = run(script)
     result = say(graph, config, "help")

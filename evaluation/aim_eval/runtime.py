@@ -83,8 +83,12 @@ class CostMeter:
 
     def summary(self) -> dict[str, Any]:
         with self._lock:
-            return {"spent_usd": round(self.spent_usd, 4), "cap_usd": self.cap_usd, "calls": self.calls,
-                    "tokens": {k: dict(v) for k, v in self.tokens.items()}}
+            return {
+                "spent_usd": round(self.spent_usd, 4),
+                "cap_usd": self.cap_usd,
+                "calls": self.calls,
+                "tokens": {k: dict(v) for k, v in self.tokens.items()},
+            }
 
 
 class UsageCallback(BaseCallbackHandler):
@@ -103,7 +107,9 @@ class UsageCallback(BaseCallbackHandler):
                 if not usage:
                     continue
                 cached = int((usage.get("input_token_details") or {}).get("cache_read") or 0)
-                self.meter.add(model, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0)), cached)
+                self.meter.add(
+                    model, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0)), cached
+                )
 
 
 def metered_openai_gateway(settings: Any, callbacks: list[Any], usage: UsageCallback) -> Any:
@@ -260,8 +266,14 @@ def set_preferences(ctx: UserContext, start: time, end: time, per_day: int = 3, 
         ctx.db.flush()
 
 
-def add_event(ctx: UserContext, title: str, start: datetime, end: datetime, recurrence: str | None = None,
-              kind: str = "fixed") -> Any:
+def add_event(
+    ctx: UserContext,
+    title: str,
+    start: datetime,
+    end: datetime,
+    recurrence: str | None = None,
+    kind: str = "fixed",
+) -> Any:
     from app.schemas.event_schemas import EventCreate
     from app.services import calendar_service
 
@@ -282,9 +294,15 @@ def seed_default_week(ctx: UserContext) -> None:
     add_event(ctx, "Office", at(monday, 9, 30), at(monday, 18, 0), WORK_DAYS)
 
 
-def seed_goal(ctx: UserContext, title: str, sessions: list[tuple[datetime, int, str]] | None = None,
-              deadline_days: int = 60, est_minutes: int = 600, created_days_ago: int = 0,
-              shape: str = "effort") -> Any:
+def seed_goal(
+    ctx: UserContext,
+    title: str,
+    sessions: list[tuple[datetime, int, str]] | None = None,
+    deadline_days: int = 60,
+    est_minutes: int = 600,
+    created_days_ago: int = 0,
+    shape: str = "effort",
+) -> Any:
     """A planned goal with one step and the given sessions (start, minutes, status)."""
     from app.models.goal import Goal, GoalStatus
     from app.models.step import Step
@@ -292,20 +310,38 @@ def seed_goal(ctx: UserContext, title: str, sessions: list[tuple[datetime, int, 
     from app.repositories import user_repository
 
     space = user_repository.get_personal_space(ctx.db, ctx.user_id)
-    goal = Goal(space_id=space.id, created_by=ctx.user_id, domain="eval", plan_shape=shape, title=title,
-                deadline=FIXED_NOW + timedelta(days=deadline_days), priority="medium", importance="normal",
-                priority_score=50, status=GoalStatus.PLANNED)
+    goal = Goal(
+        space_id=space.id,
+        created_by=ctx.user_id,
+        domain="eval",
+        plan_shape=shape,
+        title=title,
+        deadline=FIXED_NOW + timedelta(days=deadline_days),
+        priority="medium",
+        importance="normal",
+        priority_score=50,
+        status=GoalStatus.PLANNED,
+    )
     ctx.db.add(goal)
     ctx.db.flush()
     if created_days_ago:
-        ctx.db.execute(text("UPDATE goals SET created_at = :c WHERE id = :g"),
-                       {"c": FIXED_NOW - timedelta(days=created_days_ago), "g": goal.id})
+        ctx.db.execute(
+            text("UPDATE goals SET created_at = :c WHERE id = :g"),
+            {"c": FIXED_NOW - timedelta(days=created_days_ago), "g": goal.id},
+        )
     step = Step(goal_id=goal.id, position=1, title=f"{title}: work", size="large", est_minutes=est_minutes)
     ctx.db.add(step)
     ctx.db.flush()
     for start, minutes, status in sessions or []:
-        ctx.db.add(WorkSession(step_id=step.id, user_id=ctx.user_id, starts_at=start,
-                               ends_at=start + timedelta(minutes=minutes), status=status,
-                               actual_minutes=minutes if status == "done" else None))
+        ctx.db.add(
+            WorkSession(
+                step_id=step.id,
+                user_id=ctx.user_id,
+                starts_at=start,
+                ends_at=start + timedelta(minutes=minutes),
+                status=status,
+                actual_minutes=minutes if status == "done" else None,
+            )
+        )
     ctx.db.flush()
     return goal
