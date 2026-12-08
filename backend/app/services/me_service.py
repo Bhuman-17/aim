@@ -2,17 +2,23 @@
 me_service.py — The signed-in user's profile, spaces and preferences, and deleting the account.
 
 Called by: api/routes/me_routes.py
-Calls:     repositories/user_repository.py
+Calls:     repositories/user_repository.py, integrations/object_storage.py (deletes the user's kept
+           PDFs after the account is deleted, when R2 is configured)
 Tested in: tests/integration/test_me_routes.py, tests/integration/test_delete_account.py,
            tests/unit/services/test_me_service.py
 """
 
 from __future__ import annotations
 
+import logging
+import uuid
+from collections.abc import Callable
+
 from sqlalchemy.exc import DBAPIError
 
 from app.core.errors import ForbiddenError, NotFoundError
 from app.core.user_context import UserContext
+from app.integrations.object_storage import ObjectStorage, StorageError, get_object_storage, user_prefix
 from app.repositories import user_repository
 from app.schemas.me_schemas import (
     AccountDeletedOut,
@@ -22,6 +28,8 @@ from app.schemas.me_schemas import (
     PreferencesUpdate,
     SpaceOut,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def get_me(ctx: UserContext) -> MeOut:
@@ -58,7 +66,9 @@ def accept_terms(ctx: UserContext) -> MeOut:
     return get_me(ctx)
 
 
-def delete_account(ctx: UserContext, data: AccountDeleteIn) -> AccountDeletedOut:
+def delete_account(
+    ctx: UserContext, data: AccountDeleteIn, storage: Callable[[], ObjectStorage | None] = get_object_storage
+) -> AccountDeletedOut:
     """Deletes the signed-in user and only their own data (migration 0008's app_delete_my_account,
     which acts on the current user only). `data.confirm` was already checked by the schema."""
     del data  # its only job is to prove the user typed the confirmation
@@ -70,4 +80,21 @@ def delete_account(ctx: UserContext, data: AccountDeleteIn) -> AccountDeletedOut
             raise ForbiddenError("You need to be signed in to delete your account.") from error
         raise
     ctx.db.expire_all()  # the function deleted rows behind the ORM's back
+    _delete_files(storage(), ctx.user_id)
     return AccountDeletedOut(**counts)
+
+
+def _delete_files(store: ObjectStorage | None, user_id: uuid.UUID) -> None:
+    """Every kept PDF of this user (R2 folder users/<id>/). Best effort: the account is already gone,
+    so a failure is logged for the operator (with the user id) and never shown as an error."""
+    if store is None:
+        return
+    try:
+        store.delete_prefix(user_prefix(user_id))
+    except StorageError as error:
+        logger.error(
+            "Deleting the files of deleted user %s failed (%s); remove users/%s/ by hand",
+            user_id,
+            error,
+            user_id,
+        )

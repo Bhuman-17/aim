@@ -39,6 +39,8 @@ class Document(IdMixin, CreatedAtMixin, Base):
     filename: Mapped[str] = mapped_column(String(300))
     page_count: Mapped[int] = mapped_column(Integer)
     size_bytes: Mapped[int] = mapped_column(Integer)
+    # R2 object key of the original PDF (0009); None = the file was not kept.
+    file_key: Mapped[str | None] = mapped_column(String(300), default=None)
 
 
 class Chunk(IdMixin, Base):

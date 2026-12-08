@@ -23,3 +23,12 @@ class DocumentOut(BaseModel):
     goal_id: uuid.UUID | None
     chunk_count: int
     created_at: datetime
+    has_file: bool = False  # the original PDF is kept, so citations can open it
+    note: str | None = None  # upload only: a short note when the file could not be kept
+
+
+class DocumentFileOut(BaseModel):
+    """A short-lived signed link to the user's own PDF (private bucket)."""
+
+    url: str
+    expires_in: int

@@ -33,6 +33,17 @@ SIGNED_URL_SECONDS = 300
 DELETE_BATCH = 1000  # S3 DeleteObjects takes at most 1000 keys
 
 
+CLIENT_CONFIG = Config(
+    signature_version="s3v4",  # signed links: X-Amz-* query, valid for ExpiresIn seconds
+    connect_timeout=5,
+    read_timeout=20,
+    retries={"max_attempts": 2, "mode": "standard"},
+    # Send checksums only when an operation needs them (R2 doesn't take every newer one).
+    request_checksum_calculation="when_required",
+    response_checksum_validation="when_required",
+)
+
+
 class StorageError(Exception):
     """R2 could not do what was asked. The message holds only the error's kind."""
 
@@ -120,15 +131,7 @@ def build_object_storage(settings: Any) -> ObjectStorage | None:
         aws_access_key_id=settings.r2_access_key_id,
         aws_secret_access_key=settings.r2_secret_access_key,
         region_name="auto",  # required by the SDK, not used by R2
-        config=Config(
-            signature_version="s3v4",
-            connect_timeout=5,
-            read_timeout=20,
-            retries={"max_attempts": 2, "mode": "standard"},
-            # Send checksums only when an operation needs them (R2 doesn't take every newer one).
-            request_checksum_calculation="when_required",
-            response_checksum_validation="when_required",
-        ),
+        config=CLIENT_CONFIG,
     )
     return R2Storage(client, settings.r2_bucket_name)
 

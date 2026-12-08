@@ -1,9 +1,9 @@
-// documentsApi.ts — Your notes: upload a PDF (multipart), list them, delete one.
+// documentsApi.ts — Your notes: upload a PDF (multipart), list them, delete one, get a link to open one.
 // Called by: hooks/useDocuments.ts.  Calls: api/wake.ts fetchWithWakeup with apiClient's auth token;
 // apiClient.apiRequest.
 // Tested in: components/chat/NotesPicker.test.tsx (mocked).
 // Upload sends FormData, so the browser sets the multipart Content-Type itself (not JSON).
-import type { NoteDocument } from "../types/api";
+import type { NoteDocument, NoteFileLink } from "../types/api";
 import { API_URL, ApiError, apiRequest, authHeaders } from "./apiClient";
 import { fetchWithWakeup } from "./wake";
 
@@ -12,6 +12,8 @@ export const MAX_UPLOAD_MB = 15;
 export const documentsApi = {
   list: () => apiRequest<NoteDocument[]>("/documents"),
   remove: (documentId: string) => apiRequest<void>(`/documents/${documentId}`, { method: "DELETE" }),
+  /** A 5-minute signed link to your own kept PDF (404 when it wasn't kept or isn't yours). */
+  fileLink: (documentId: string) => apiRequest<NoteFileLink>(`/documents/${documentId}/file`),
   upload: async (file: File, goalId?: string): Promise<NoteDocument> => {
     const form = new FormData();
     form.append("file", file);

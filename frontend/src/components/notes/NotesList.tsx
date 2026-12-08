@@ -1,9 +1,10 @@
-// NotesList.tsx — "Your notes": every uploaded PDF with its pages, and a Delete button.
-// Called by: pages/SettingsPage.tsx.  Calls: hooks/useDocuments.ts.
+// NotesList.tsx — "Your notes": every uploaded PDF with its pages, Open (when the PDF is kept) and Delete.
+// Called by: pages/SettingsPage.tsx.  Calls: hooks/useDocuments.ts, components/notes/NoteCitation.tsx.
 // Tested in: components/chat/NotesPicker.test.tsx.
 // Deleting a PDF also deletes its searchable pieces; plan steps that cited it keep their label.
 import { useState } from "react";
 import { useDeleteDocument, useDocuments } from "../../hooks/useDocuments";
+import { NoteCitation } from "./NoteCitation";
 
 export function NotesList() {
   const documents = useDocuments();
@@ -30,6 +31,15 @@ export function NotesList() {
                 {doc.page_count} pages · {new Date(doc.created_at).toLocaleDateString()}
               </p>
             </div>
+            {doc.has_file && confirming !== doc.id && (
+              <NoteCitation
+                documentId={doc.id}
+                label={`Open ${doc.title}`}
+                className="rounded-xl border border-border px-3 text-sm no-underline"
+              >
+                Open
+              </NoteCitation>
+            )}
             {confirming === doc.id ? (
               <span className="flex gap-1">
                 <button
