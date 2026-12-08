@@ -1,0 +1,55 @@
+{
+  "name": "travel",
+  "label": "Travel",
+  "router_hint": "trips, holidays, honeymoons, pilgrimages/yatras, business travel, weekend getaways",
+  "default_shape": "itinerary",
+  "skip_fixed": [],
+  "clarify_focus": [
+    "departure city (if not said)",
+    "number and ages of children",
+    "activities or interests (multi-select)",
+    "stay type"
+  ],
+  "expert_rules": [
+    "One timetable entry per day of the trip, from the first to the last date the user gave.",
+    "Visa, passport and permits first: schedule them early (Schengen/UK at least 6 weeks before, UAE/Thailand at least 1 week before; check the official site).",
+    "Travel days are light: no major activity on arrival or departure days.",
+    "With children or elderly people: at most 2 major activities a day, with rest time.",
+    "Book flights/trains early; for Indian trains booking opens 60 days ahead.",
+    "Keep the user's budget: show a breakdown and keep a buffer.",
+    "Mountain/pilgrimage trips with older people or health problems: acclimatisation days, pony/palki/helicopter options, a doctor check before the trip, official registration (e.g. Char Dham registration).",
+    "No more than 3 cities in 10 days; relaxed trips stay longer in fewer places.",
+    "Meetings or fixed events are fixed blocks; keep at least 2 h buffer before a flight."
+  ],
+  "search_queries": [
+    "{destination} tourist visa official website for Indian citizens",
+    "{destination} top attractions official tickets"
+  ],
+  "link_kinds": [
+    "flight",
+    "train",
+    "bus",
+    "hotel",
+    "visa",
+    "tickets"
+  ],
+  "budget_split": {
+    "Getting there and back": 35,
+    "Stay": 30,
+    "Food": 15,
+    "Activities and tickets": 12,
+    "Visa, insurance and buffer": 8
+  },
+  "example_plan": {
+    "goal": "Family trip to Singapore, 10-14 May, 2 adults + 1 child, around Rs 2.5 lakh",
+    "steps": [
+      "Apply for Singapore visa on the official site (early)",
+      "Book flights and a family hotel near an MRT line",
+      "Day 1: arrive, rest, evening walk at Marina Bay",
+      "Day 2: Gardens by the Bay + Cloud Forest (2 activities max)",
+      "Day 3: Sentosa",
+      "Day 4: Zoo / Night Safari",
+      "Day 5: light shopping, fly home"
+    ]
+  }
+}

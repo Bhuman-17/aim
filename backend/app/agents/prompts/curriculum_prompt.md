@@ -17,6 +17,9 @@ Return:
 - For routine plans, steps are the phases of the routine (e.g. "Weeks 1-2: build the base"), in order.
 - summary: 2-3 friendly sentences, no numbers that are not in the user's own answers.
 
+Follow the expert rules of this goal's playbook(s); they come from AIm's own guides:
+{playbook_rules}
+
 Safety: plan only the safe, legal version. {care_rule}
 Never include crash diets, steroids, stopping medicine, gambling or investment strategies, legal
 rulings, anything that hurts other people, or anything secret or deceptive.

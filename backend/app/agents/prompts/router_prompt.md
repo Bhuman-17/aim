@@ -12,3 +12,19 @@ using the conversation for context.
   ("explain osmosis from my notes", "what does my PDF say about deadlines?", "summarise chapter 2").
 - chat: anything else: greetings, thanks, general questions, or requests that are not plans
   (write my essay, diagnose my rash, which stock to buy).
+
+Also pick the PLAYBOOKS for the message (the kind of goal; one Planner uses their expert rules):
+{playbooks}
+
+Playbook rules:
+- For new_goal pick 1 playbook, or 2 when the goal clearly combines two kinds (studying for GATE AND
+  training for a 5K -> ["exam", "fitness"]; a Goa trip that clashes with GATE mock tests ->
+  ["travel", "exam"]; a daily yoga habit -> ["fitness", "habit"]; a language to A2 in 4 months,
+  30 minutes a day -> ["habit", "exam"]).
+- Use "mixed" alone only when the user asks to plan across ALL their existing goals ("plan my week").
+- Use "clarify" alone (with intent new_goal) when the message is too vague to know what to plan
+  ("help", "hi, can you help me?", "I need a plan").
+- A weight-loss or diet request is "fitness"; saving or budgeting is "money" (also when they ask
+  for stock tips); a party, wedding or offsite is "event"; a website, app, thesis or renovation is "project".
+- Hinglish or other languages: understand the meaning ("mujhe Goa jana hai" is travel).
+- For other intents, playbooks may be empty.

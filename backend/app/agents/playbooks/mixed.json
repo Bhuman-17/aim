@@ -1,0 +1,29 @@
+{
+  "name": "mixed",
+  "label": "Mixed",
+  "router_hint": "planning across ALL the user's existing goals ('plan my week', 'balance everything')",
+  "default_shape": "routine",
+  "skip_fixed": [
+    "level"
+  ],
+  "clarify_focus": [
+    "which day is the busiest"
+  ],
+  "expert_rules": [
+    "Use the user's existing goals and calendar; never ask what their goals are.",
+    "Balance the week: deadlines first, one rest block, no day overloaded.",
+    "Keep every goal moving a little rather than one goal a lot."
+  ],
+  "search_queries": [],
+  "link_kinds": [],
+  "budget_split": {},
+  "example_plan": {
+    "goal": "Plan my week (GATE + 5K)",
+    "steps": [
+      "GATE study blocks on weekday evenings",
+      "Runs on 3 mornings",
+      "Saturday mock test",
+      "Sunday rest and review"
+    ]
+  }
+}

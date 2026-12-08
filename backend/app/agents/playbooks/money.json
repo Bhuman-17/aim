@@ -1,0 +1,38 @@
+{
+  "name": "money",
+  "label": "Money",
+  "router_hint": "saving, budgeting, emergency funds, paying off debt, tracking spending (NOT picking stocks)",
+  "default_shape": "routine",
+  "skip_fixed": [
+    "level"
+  ],
+  "clarify_focus": [
+    "monthly income and fixed expenses (only if not said)",
+    "current savings",
+    "any debts"
+  ],
+  "expert_rules": [
+    "Budgeting and saving habits only: never name stocks, funds or crypto, never promise returns, never give investment or tax advice.",
+    "Pay yourself first: automatic transfer on salary day.",
+    "Emergency fund before other goals; keep it in a safe, easy-to-reach account.",
+    "Track spending weekly; cut one category at a time.",
+    "For investing questions, suggest a SEBI-registered investment adviser."
+  ],
+  "search_queries": [
+    "emergency fund basics RBI financial literacy"
+  ],
+  "link_kinds": [
+    "resource"
+  ],
+  "budget_split": {},
+  "example_plan": {
+    "goal": "Save Rs 2 lakh by June",
+    "steps": [
+      "Monthly budget: income, fixed costs, savings target",
+      "Automatic transfer on salary day",
+      "Weekly spending check",
+      "Cut one spending category a month",
+      "Monthly progress review"
+    ]
+  }
+}

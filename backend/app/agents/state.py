@@ -46,8 +46,9 @@ class PilotState(TypedDict, total=False):
     verdict: str  # allow | allow_with_care | clarify | refuse | support
     care_area: str | None
     safety_clarifications: int  # how many times the gate asked "what do you mean?"
-    # Router
+    # Router (the Orchestrator)
     intent: str
+    playbooks: list[str]  # e.g. ["travel"], ["exam", "fitness"], ["clarify"] (agents/playbooks/)
     # Clarifier
     phase: str  # clarify | missing | revise | approval | done
     goal_title: str

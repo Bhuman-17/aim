@@ -1,0 +1,44 @@
+{
+  "name": "event",
+  "label": "Event",
+  "router_hint": "weddings, birthdays, parties, offsites, ceremonies, festivals the user organises",
+  "default_shape": "countdown",
+  "skip_fixed": [],
+  "clarify_focus": [
+    "venue (home/hall/outdoor)",
+    "budget",
+    "theme or must-haves (multi-select)"
+  ],
+  "expert_rules": [
+    "Count back from the event date: venue and key vendors first, invitations next, small items last.",
+    "Weddings: venue and caterer 4-6 months before, outfits 2-3 months, invitations 6-8 weeks.",
+    "Short notice (days): compress into urgent today/tomorrow steps first.",
+    "Guest count drives venue, food and budget; keep a buffer.",
+    "Day-of timeline and a helper list for the event day."
+  ],
+  "search_queries": [
+    "{goal} planning checklist"
+  ],
+  "link_kinds": [
+    "resource"
+  ],
+  "budget_split": {
+    "Venue": 30,
+    "Food and drinks": 35,
+    "Decor": 12,
+    "Invitations and gifts": 8,
+    "Entertainment": 7,
+    "Buffer": 8
+  },
+  "example_plan": {
+    "goal": "Mom's 60th birthday at home, 50 guests, 20 March",
+    "steps": [
+      "Guest list and budget",
+      "Book caterer",
+      "Invitations",
+      "Decor and cake order",
+      "Music/entertainment",
+      "Day-of timeline and helpers"
+    ]
+  }
+}

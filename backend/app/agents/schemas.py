@@ -17,6 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.agents.playbook_library import PlaybookName
 from app.skills.backward_scheduler import LeadTime
 from app.skills.effort_estimator import StepSize
 from app.skills.plan_inputs import Shape
@@ -59,6 +60,9 @@ class Intent(StrEnum):
 
 class RouterDecision(BaseModel):
     intent: Intent
+    playbooks: list[PlaybookName] = Field(
+        default_factory=list, max_length=2, description="the goal's playbooks (new_goal), see the list"
+    )
 
 
 class ClarifierQuestion(BaseModel):

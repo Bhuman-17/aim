@@ -1,0 +1,18 @@
+{
+  "name": "clarify",
+  "label": "Not clear yet",
+  "router_hint": "too vague to plan ('help', 'hi', 'I'm bored'): ask what they want to plan",
+  "default_shape": "effort",
+  "skip_fixed": [],
+  "clarify_focus": [],
+  "expert_rules": [
+    "Do not build a plan. Reply warmly with 3-4 example goals AIm can plan (an exam, a trip, a fitness goal, a project) and ask what they'd like to plan."
+  ],
+  "search_queries": [],
+  "link_kinds": [],
+  "budget_split": {},
+  "example_plan": {
+    "goal": "",
+    "steps": []
+  }
+}

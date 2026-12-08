@@ -29,6 +29,7 @@ from langchain_core.runnables import RunnableConfig
 from app.agents.clarifier_agent import question_dict
 from app.agents.common import conversation, deps_from, load_prompt
 from app.agents.llm import Tier
+from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CurriculumOutput
 from app.agents.state import PilotState
 from app.skills.effort_estimator import SkillLevel, estimate_step_minutes
@@ -114,6 +115,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     revision = state.get("revision_note", "")
     system = load_prompt("curriculum").format(
         shape_hint=state.get("plan_shape", "effort"),
+        playbook_rules=rules_text(chosen(state.get("playbooks"))),
         care_rule=CARE_RULES.get(state.get("care_area") or "", ""),
         sources=listing or "(no search results: set source_index to null)",
         revision=f"\nFix these problems from the review:\n{revision}" if revision else "",

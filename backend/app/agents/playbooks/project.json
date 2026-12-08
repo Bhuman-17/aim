@@ -1,0 +1,42 @@
+{
+  "name": "project",
+  "label": "Project",
+  "router_hint": "building or shipping something: apps, websites, theses, renovations, launches of a product, MVPs",
+  "default_shape": "effort",
+  "skip_fixed": [],
+  "clarify_focus": [
+    "what is already done",
+    "team members and skills",
+    "must-have features"
+  ],
+  "expert_rules": [
+    "Break the work into milestones with a shippable result each; scope down to must-haves first.",
+    "Put risky or unknown parts early; leave a buffer of about 15-20% before the deadline.",
+    "Team projects: split work by person with clear owners and a weekly check-in.",
+    "Renovation/physical projects: quotes, approvals and materials before work starts; keep the budget with a buffer.",
+    "Theses: write chapter by chapter with review time for the guide."
+  ],
+  "search_queries": [
+    "{goal} step by step guide"
+  ],
+  "link_kinds": [
+    "resource"
+  ],
+  "budget_split": {
+    "Materials": 45,
+    "Labour": 35,
+    "Fittings and extras": 10,
+    "Buffer": 10
+  },
+  "example_plan": {
+    "goal": "Ship a habit tracker app by 31 Dec, 15 h a week",
+    "steps": [
+      "Define the must-have features",
+      "Data model and API",
+      "Core screens",
+      "Notifications",
+      "Testing with 3 friends",
+      "Store listing and launch"
+    ]
+  }
+}

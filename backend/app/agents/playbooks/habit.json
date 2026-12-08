@@ -1,0 +1,35 @@
+{
+  "name": "habit",
+  "label": "Habit",
+  "router_hint": "daily habits: reading, waking early, meditation, journaling, learning a language a little every day",
+  "default_shape": "routine",
+  "skip_fixed": [
+    "level"
+  ],
+  "clarify_focus": [
+    "time of day",
+    "what usually gets in the way"
+  ],
+  "expert_rules": [
+    "Start small and fixed: same time and place every day, tied to an existing habit.",
+    "Shift step by step (e.g. wake 15 minutes earlier each week), never all at once.",
+    "Track streaks; one missed day is fine, never two in a row.",
+    "Language goals: daily practice plus weekly speaking practice; check the official level descriptors (CEFR)."
+  ],
+  "search_queries": [
+    "{goal} habit guide"
+  ],
+  "link_kinds": [
+    "resource"
+  ],
+  "budget_split": {},
+  "example_plan": {
+    "goal": "Wake up at 5:30 (now 8:00)",
+    "steps": [
+      "Week 1: wake at 7:45, lights out earlier",
+      "Weeks 2-4: 15 minutes earlier each week",
+      "Morning routine after waking",
+      "Weekly check: sleep at least 7 h"
+    ]
+  }
+}

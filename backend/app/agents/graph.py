@@ -55,7 +55,7 @@ def _after_gate(state: PilotState) -> str:
 def _after_router(state: PilotState) -> str:
     intent = state.get("intent")
     if intent == "new_goal":
-        return "clarifier"
+        return "conversation" if state.get("playbooks") == ["clarify"] else "clarifier"
     return {"notes_question": "notes", "progress_question": "insights"}.get(intent or "", "conversation")
 
 

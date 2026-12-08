@@ -18,6 +18,11 @@ from app.agents.llm import Tier
 from app.agents.schemas import Reply
 from app.agents.state import PilotState
 
+VAGUE_NOTE = (
+    "The message is too vague to plan. Do not make a plan. Reply warmly in 2-3 sentences with 3-4 short "
+    "example goals AIm can plan (e.g. an exam, a trip, a fitness goal, a project) and ask what they'd "
+    "like to plan."
+)
 INTENT_NOTES = {
     "edit_plan": "The user wants to change a plan.",
     "quick_event": "The user is telling you about a busy time.",
@@ -28,6 +33,8 @@ INTENT_NOTES = {
 def reply(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     deps = deps_from(config)
     note = INTENT_NOTES.get(state.get("intent", ""), "")
+    if state.get("intent") == "new_goal" and state.get("playbooks") == ["clarify"]:
+        note = VAGUE_NOTE
     system = load_prompt("conversation").format(intent_note=note)
     out = deps.llm.structured(Tier.FAST, Reply, system, conversation(state))
     return {"messages": [AIMessage(out.text.strip())]}
