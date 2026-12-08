@@ -4,6 +4,73 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Redis + R2, 8 Dec 2026 (branch `feature/redis-r2` from `main`; pushed, not merged)
+
+**Done**
+- **Redis (optional):** with `REDIS_URL` set, the daily AI limits (per user and overall) and the
+  per-minute web-search limits are counted in Redis, so they survive restarts and are shared. Tavily
+  and Exa results are cached for 24 h.
+  - If Redis is down, the app keeps going in memory, logs one warning and tries Redis again after
+    30 s. Users never see an error from it.
+  - With no `REDIS_URL` (or `REDIS_ENABLED=false`), nothing changes from before.
+- **R2 (optional):** uploaded PDFs are also kept privately at `users/<user id>/documents/<doc id>.pdf`.
+  - `GET /api/v1/documents/{id}/file` gives a 5-minute signed link, to the owner only. Strangers and
+    teammates who can see a team document get 404.
+  - `[p. N]` citations open the PDF at page N: in plan steps, and in chat answers when exactly one
+    note is attached. "Your notes" has an Open button.
+  - Deleting a document deletes its file, and "Delete my account" deletes the user's whole folder.
+  - If R2 fails during an upload, the notes are still saved and the user sees a short note.
+  - Older documents still work; they just can't be opened.
+- **Docs:** the new settings are in `.env.example` and `docs/DEPLOY.md`.
+  `docs/DEPLOY_CHECKLIST.md` has new steps 2a (Upstash, Singapore, the `rediss://` URL) and 2b (R2:
+  private bucket `aim-uploads`, a token with Object Read & Write on that bucket only, no public access).
+  `scripts/smoke.sh` checks that the new endpoint refuses a request without a token.
+- **Tests:**
+  - Redis: fakeredis covers both modes, Redis being down and coming back, sharing across processes and
+    the cache.
+  - R2: moto covers storing, signed links, the per-user delete and the error handling. Dev-database
+    tests cover owner-only links, including a teammate, an R2 failure, older documents, deleting a
+    document and deleting an account.
+  - Frontend: vitest covers the citations, Open, and the upload note.
+  - `tests/conftest.py` forces `REDIS_ENABLED` and `R2_ENABLED` to false, so no test can reach the real
+    Upstash or R2 values in `.env`.
+- **Also fixed:** a re-plan test that failed when run between about 17:00 and 19:00; it was a test bug,
+  not a product bug.
+- **`./scripts/qa.sh` PASSED** on the branch:
+  - backend: 317 unit tests (was 294), and **42 database tests passed, 0 skipped** (was 35);
+  - frontend: 70 vitest (was 65) and 24 e2e;
+  - gitleaks: clean.
+
+**Migration applied to dev:** `0009` (one new nullable column, `documents.file_key`). Before applying
+it, I confirmed that both database URLs point at the Neon *dev* branch host without `-pooler`. I also
+ran it down to 0008 and back up (there were no documents on dev). aim-dev and production are untouched.
+
+**Not done / decided for you**
+- Teammates can't open a team document's PDF, only its owner can. That's what "nobody can get another
+  user's file" means here.
+- The Redis client calls are synchronous with a 2 s timeout. When Redis is healthy this costs a few
+  milliseconds.
+- "Delete my account" removes the files right after the database rows, before the final commit. If that
+  commit then fails (rare), the files are already gone.
+- **Your `.env` has `REDIS_ENABLED=false`**, so Redis stays off locally until you set it to `true`. R2 is
+  filled in, so your local dev API now stores uploaded PDFs in your real bucket.
+- `python-dateutil` moved from 4.0.0 to 2.9.0.post0, because boto3's core library needs a version
+  below 3. All tests pass.
+- Known issue, not fixed: when the re-planner uses "now" as a free slot, a session can start at an
+  odd time like 17:01:22. It should be rounded to 5 or 15 minutes.
+- **Your Wi-Fi still uses the router's DNS** (192.168.29.1), which refuses the Neon dev host; the
+  1.1.1.1 setting is on the Ethernet adapter. I worked around it by giving my own commands, and your
+  restarted dev API, the host's address through `PGHOSTADDR`. No files or network settings were
+  changed. Setting 1.1.1.1 on Wi-Fi fixes it for good.
+
+**What you need to set up:** Upstash (checklist 2a) and R2 (2b, already in your `.env` locally). Put
+both in Render's settings when you deploy, and run migration 0009 on production with step 1's
+`alembic upgrade head`.
+
+**Next action:** review and merge `feature/redis-r2`, then follow checklist 2a and 2b for production.
+
+---
+
 ## 0007 + 0008 applied to aim-dev, and the three night branches combined, 8 Dec 2026 (branch `night/2026-12-07-delete-account`, not merged)
 
 - **aim-dev is at 0008.** Backup first: `C:/Users/Bhuman Wadekar/aim-dev-backup-0006.sql` (pg_dump 18,
@@ -595,8 +662,8 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-Review and merge `night/2026-12-07-delete-account` into `main` with one pull request (it holds
-`night/2026-12-07` and the unshare branch too; aim-dev is already at 0008, and QA passes on it).
+Review and merge `feature/redis-r2` (Redis + R2, migration 0009, already applied on the Neon dev
+branch). For production follow `docs/DEPLOY_CHECKLIST.md` 2a (Upstash) and 2b (R2).
 Run `backend/scripts/test_data_report.py` (dry run) and decide on the clean-up. Then deploy with
 `docs/DEPLOY_CHECKLIST.md` and check it with `./scripts/smoke.sh`. The rest of Day 7 is still open:
 `evaluation/slo_config.yaml`, Langfuse gold sets, the README and the demo video.
