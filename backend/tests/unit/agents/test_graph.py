@@ -307,7 +307,7 @@ def test_notes_question_without_attachments_searches_all_notes():
 
 
 def test_notes_question_with_nothing_found_makes_no_model_call():
-    graph, config, llm = run(dict(NOTES_ROUTE), notes=FakeNotes([]))
+    graph, config, llm = run(dict(NOTES_ROUTE), notes=FakeNotes([], has=True))
     assert last_reply(say(graph, config, "Explain quantum gravity from my notes")) == NOT_FOUND
     assert llm.count("NotesAnswer") == 0
 
@@ -330,7 +330,33 @@ def test_cite_pages_names_the_document_when_passages_come_from_several():
     assert cite_pages("Both lower it [1, 2] .", [ENZYMES, other]) == (
         "Both lower it [Biology notes, p. 2; Chemistry, p. 7]."
     )
-    assert cite_pages("Made up [4].", [ENZYMES]) == "Made up."
+    assert cite_pages("Made up [4].", [ENZYMES]) == "Made up. [p. 2]"  # never without a page
+
+
+def test_an_answer_from_the_notes_always_carries_a_page():
+    assert cite_pages("Enzymes lower activation energy.", [ENZYMES, CELLS], [2]) == (
+        "Enzymes lower activation energy. [p. 1]"
+    )
+    assert cite_pages("Enzymes lower activation energy.", [ENZYMES, CELLS]) == (
+        "Enzymes lower activation energy. [p. 2]"
+    )
+
+
+def test_a_question_asked_with_pdfs_attached_is_answered_from_them():
+    from app.agents.notes_agent import is_question
+
+    notes = FakeNotes([ENZYMES])
+    script = {
+        "SafetyVerdict": [ALLOW],
+        "RouterDecision": [RouterDecision(intent=Intent.CHAT)],
+        "NotesAnswer": [NotesAnswer(text="They lower activation energy.", found=True, used=[1])],
+    }
+    graph, config, _ = run(script, notes=notes)
+    reply = last_reply(say(graph, config, "Why are enzymes fast?", document_ids=[BIO]))
+    assert reply == "They lower activation energy. [p. 2]"
+    assert (
+        is_question("explain paging") and not is_question("thanks, that helps") and not is_question("island")
+    )
 
 
 def test_attached_notes_become_step_sources_with_their_stored_page():

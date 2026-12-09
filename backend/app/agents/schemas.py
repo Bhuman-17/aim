@@ -158,6 +158,7 @@ class NotesAnswer(BaseModel):
         description="the answer, citing passages as [1], [2] ... right after the facts they support"
     )
     found: bool = Field(description="false if the passages don't answer the question")
+    used: list[int] = Field(default_factory=list, description="the passage numbers the answer relies on")
 
 
 InsightQuery = Literal[

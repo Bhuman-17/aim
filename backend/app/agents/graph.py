@@ -56,6 +56,12 @@ def _after_router(state: PilotState) -> str:
     intent = state.get("intent")
     if intent == "new_goal":
         return "conversation" if state.get("playbooks") == ["clarify"] else "clarifier"
+    if (
+        intent == "chat"
+        and state.get("document_ids")
+        and notes_agent.is_question(notes_agent.last_user_text(state))
+    ):
+        return "notes"  # a question asked with PDFs attached is answered from them, with pages
     return {"notes_question": "notes", "progress_question": "insights"}.get(intent or "", "conversation")
 
 

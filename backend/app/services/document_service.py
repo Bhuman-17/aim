@@ -237,6 +237,10 @@ class NotesSearcher:
         ids = [uuid.UUID(i) for i in document_ids] if document_ids else None
         return search_notes(self._open_ctx, question, ids, self._embedder)
 
+    def has_notes(self) -> bool:
+        with self._open_ctx() as ctx:
+            return bool(document_repository.list_documents(ctx.db))
+
 
 def _check_target(ctx: UserContext, goal_id: uuid.UUID | None) -> _Target:
     user = user_repository.get_user(ctx.db, ctx.user_id)

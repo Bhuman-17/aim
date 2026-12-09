@@ -47,6 +47,7 @@ class NotePassage(Protocol):
 
 class NotesSearch(Protocol):
     def search(self, question: str, document_ids: list[str] | None = None) -> Sequence[NotePassage]: ...
+    def has_notes(self) -> bool: ...  # the user has uploaded at least one document
 
 
 class InsightFacts(Protocol):
