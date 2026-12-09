@@ -406,3 +406,40 @@ def test_a_past_date_and_a_contradiction_are_asked_first_and_at_most_three():
     ]
     assert [q["id"] for q in questions][:2] == ["q1_conflict", "fixed_date"]
     assert "has already passed" in questions[1]["text"] and len(questions) == 3
+
+
+def test_known_facts_drop_model_questions_and_relative_time_answers_the_deadline():
+    from app.agents.schemas import Fact, StatedAnswers
+
+    told = GATE_QUESTIONS.model_copy(
+        update={
+            # G013: "AWS SAA in 30 days, I'm a backend dev with some AWS"
+            "extracted": [Fact(key="exam", value="AWS SAA"), Fact(key="duration_days", value="30")],
+            "stated": StatedAnswers(in_days=30, level="intermediate"),
+            "questions": [
+                ClarifierQuestion(id="when", fact_key="timeline", text="By when?", options=["1 month", "2"]),
+                ClarifierQuestion(id="exam", fact_key="exam", text="Which exam?", options=["SAA", "SAP"]),
+                ClarifierQuestion(
+                    id="domains", fact_key="weak_areas", text="Weakest?", options=["IAM", "VPC"]
+                ),
+            ],
+        }
+    )
+    graph, config, _ = run(planner_script(ClarifierOutput=[told, READY]))
+    questions = interrupt_of(say(graph, config, "AWS SAA in 30 days, backend dev with some AWS"))["questions"]
+    assert [q["id"] for q in questions] == ["q1_domains"]
+    assert graph.get_state(config).values["answers"]["deadline"] == "2027-01-02"
+
+
+def test_a_mixed_plan_my_week_asks_at_most_one_question():
+    week = GATE_QUESTIONS.model_copy(
+        update={
+            "plan_shape": "routine",
+            "questions": [ClarifierQuestion(id=f"x{i}", text="?", options=["a", "b"]) for i in range(3)],
+        }
+    )
+    script = planner_script(ClarifierOutput=[week, READY])
+    script["RouterDecision"] = [RouterDecision(intent=Intent.NEW_GOAL, playbooks=["mixed"])]
+    graph, config, _ = run(script)
+    questions = interrupt_of(say(graph, config, "Plan my week."))["questions"]
+    assert len(questions) == 1 and questions[0]["id"] == "q1_x0"  # weeks / sessions come from the playbook

@@ -67,6 +67,10 @@ class RouterDecision(BaseModel):
 
 class ClarifierQuestion(BaseModel):
     id: str = Field(description="short snake_case id, e.g. 'subjects'")
+    fact_key: str = Field(
+        default="",
+        description="the snake_case fact this question would fill, e.g. 'weak_areas', 'budget_inr'",
+    )
     text: str = Field(description="one short question")
     options: list[str] = Field(min_length=2, max_length=4, description="2-4 short tap options")
     multi_select: bool = Field(default=False, description="true when several options can apply at once")
@@ -85,6 +89,12 @@ class StatedAnswers(BaseModel):
     level: Literal["beginner", "intermediate", "advanced"] | None = None
     sessions_per_week: int | None = None
     weeks: int | None = None
+    in_days: int | None = Field(default=None, description="'in 30 days', 'within 60 days' -> 30, 60")
+    in_weeks: int | None = Field(default=None, description="'in 6 weeks' -> 6")
+    in_months: int | None = Field(default=None, description="'in 3 months', 'within a year' -> 3, 12")
+    end_of: Literal["week", "month", "year"] | None = Field(
+        default=None, description="'by the end of this month' -> month"
+    )
 
 
 class ClarifierOutput(BaseModel):

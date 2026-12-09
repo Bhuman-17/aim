@@ -8,7 +8,9 @@ Tested in: tests/unit/agents/test_graph.py
 First the model EXTRACTS what the user already said (dates, places, budget, people, hours; Hinglish
 too) into PilotState.extracted, and copies the values the fixed questions need; skills/stated_answers.py
 checks them (a past date becomes a question, an impossible value is ignored) and fills the answers,
-so nothing already said is asked again. Each round then has at most 3 questions:
+so nothing already said is asked again ("in 30 days" becomes the deadline in the skill). A model
+question whose fact_key (or id) is already known is dropped (skills/question_filter.py). Each round
+asks at most question_cap() questions (the playbook's max, 2 once 4+ details were given; never > 3):
   * a contradiction in what the user said, and a date that has passed, first;
   * the FIXED questions still missing (deadline, level, sessions per week...), from
     skills/plan_inputs.py, because dates and numbers must never come from the model;
@@ -36,11 +38,12 @@ from app.agents.common import (
     load_prompt,
 )
 from app.agents.llm import Tier
-from app.agents.playbook_library import chosen, focus_text, skipped_fixed
+from app.agents.playbook_library import chosen, fixed_defaults, focus_text, question_caps, skipped_fixed
 from app.agents.schemas import ClarifierOutput
 from app.agents.state import PilotState
 from app.skills.memory_rules import already_known, remembered_facts
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
+from app.skills.question_filter import asks_known, question_cap
 from app.skills.stated_answers import prefill
 
 
@@ -72,7 +75,14 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             **{f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()},
         }
         extracted = {**remembered_facts(deps.memory, extracted), **extracted}  # what the user just said wins
-        filled = prefill(shape, out.stated.model_dump(), deps.today, skipped_fixed(playbooks))
+        filled = prefill(
+            shape,
+            out.stated.model_dump(),
+            deps.today,
+            skipped_fixed(playbooks),
+            extracted,
+            fixed_defaults(playbooks),
+        )
         for key, value in filled.answers.items():  # never overwrite what the user answered
             answers.setdefault(key, value)
         first = [question_dict(q) for q in filled.questions]
@@ -91,7 +101,10 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             model_questions = [
                 _model_question(q, rounds)
                 for q in out.questions
-                if q.options and len(q.options) >= 2 and not already_known(q.text, extracted)
+                if q.options
+                and len(q.options) >= 2
+                and not already_known(q.text, extracted)
+                and not asks_known(q.fact_key, q.id, extracted, answers)
             ]
 
     first_ids = {q["id"] for q in first}
@@ -99,8 +112,10 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         question_dict(q) for q in required_questions(shape, deps.today, set(answers)) if q.id not in first_ids
     ]
     asked = [*first, *fixed]
-    room = max(0, MAX_QUESTIONS_PER_ROUND - len(asked))
-    update["pending_questions"] = (asked + model_questions[:room])[:MAX_QUESTIONS_PER_ROUND]
+    facts = state.get("extracted", {}) | update.get("extracted", {})
+    cap = min(MAX_QUESTIONS_PER_ROUND, question_cap(question_caps(playbooks), len(facts)))
+    room = max(0, cap - len(asked))
+    update["pending_questions"] = (asked + model_questions[:room])[:cap]
     return update
 
 

@@ -31,5 +31,9 @@
       "Morning routine after waking",
       "Weekly check: sleep at least 7 h"
     ]
+  },
+  "max_questions": 1,
+  "fixed_defaults": {
+    "weeks": "4"
   }
 }

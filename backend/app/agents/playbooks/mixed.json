@@ -25,5 +25,10 @@
       "Saturday mock test",
       "Sunday rest and review"
     ]
+  },
+  "max_questions": 1,
+  "fixed_defaults": {
+    "weeks": "1",
+    "sessions_per_week": "7"
   }
 }

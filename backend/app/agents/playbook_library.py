@@ -51,6 +51,8 @@ class Playbook:
     link_kinds: list[str] = field(default_factory=list)
     budget_split: dict[str, int] = field(default_factory=dict)
     example_plan: dict[str, Any] = field(default_factory=dict)
+    max_questions: int = 3  # per clarifying round (skills/question_filter.py may lower it)
+    fixed_defaults: dict[str, str] = field(default_factory=dict)  # e.g. a habit starts with 4 weeks
 
 
 @cache
@@ -91,6 +93,18 @@ def rules_text(playbooks: list[Playbook]) -> str:
 def focus_text(playbooks: list[Playbook]) -> str:
     items = [f for p in playbooks for f in p.clarify_focus]
     return "; ".join(items) if items else "only what changes the plan's steps"
+
+
+def question_caps(playbooks: list[Playbook]) -> list[int]:
+    return [p.max_questions for p in playbooks]
+
+
+def fixed_defaults(playbooks: list[Playbook]) -> dict[str, str]:
+    """Answers a playbook assumes when the user did not say (the first playbook wins)."""
+    out: dict[str, str] = {}
+    for p in reversed(playbooks):
+        out.update(p.fixed_defaults)
+    return out
 
 
 def skipped_fixed(playbooks: list[Playbook]) -> set[str]:

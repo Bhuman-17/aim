@@ -11,6 +11,9 @@ Goa jana hai, budget 20k, 2 log" = destination Goa, next month, budget Rs 20,000
   date = the deadline / exam / event / trip START date; end_date = last day (trips);
   level = beginner | intermediate | advanced ("complete beginner", "never run" = beginner);
   sessions_per_week ("every day" = 7, "3 times a week" = 3); weeks ("8 weeks", "30 days" = 4).
+  Relative time: copy the NUMBER the user said, do not compute a date: "in 30 days" -> in_days 30,
+  "in 6 weeks" -> in_weeks 6, "in 3 months" / "within a year" -> in_months 3 / 12,
+  "by the end of this month" -> end_of "month". (A trip's length is duration_days, not in_days.)
   Leave a field null when the user did not say it.
 - conflict: if what the user said contradicts itself or cannot be right (a "3-day trip from 10 to
   20 Jan" is 11 days; an end before the start), ONE short question that resolves it, with 2-4 options.
@@ -23,6 +26,8 @@ STEP 2 - ASK only what is still missing and would change the plan:
   those itself only when they are missing. Never ask about working hours or free days: AIm reads the
   calendar and preferences ({preferences}).
 - Worth asking for this kind of goal: {focus}.
+- Each question has fact_key = the snake_case fact it would fill (e.g. weak_areas, budget_inr,
+  interests); the app drops a question whose fact is already known.
 - Each question: 2-4 short tap options (1-4 words). Set multi_select=true when several answers can
   apply at once (activities, subjects covered, weak areas, interests). The app adds an "Other" box.
 - Never ask for sensitive personal data (ID numbers, passwords, bank details, health records).
