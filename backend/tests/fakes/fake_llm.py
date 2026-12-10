@@ -57,9 +57,15 @@ class FakeSearch:
             ]
         )
         self.queries: list[str] = []
+        self.domains: list[tuple[str, ...]] = []
+        # (query, domains) in one append: research() searches in parallel threads, so the two lists
+        # above may be in any order and need not line up; compare `calls` as a dict, not by position.
+        self.calls: list[tuple[str, tuple[str, ...]]] = []
 
-    def search(self, query: str, max_results: int = 6) -> list[SearchResult]:
+    def search(self, query: str, max_results: int = 6, domains: tuple[str, ...] = ()) -> list[SearchResult]:
+        self.calls.append((query, domains))
         self.queries.append(query)
+        self.domains.append(domains)
         return self.results[:max_results]
 
 
@@ -74,13 +80,17 @@ class FakePassage:
 class FakeNotes:
     """A stand-in for services/document_service.py NotesSearcher: fixed passages, calls recorded."""
 
-    def __init__(self, passages: list[FakePassage] | None = None) -> None:
+    def __init__(self, passages: list[FakePassage] | None = None, has: bool | None = None) -> None:
         self.passages = passages if passages is not None else []
+        self.has = has  # the user has notes (default: when there are passages)
         self.calls: list[tuple[str, list[str] | None]] = []
 
     def search(self, question: str, document_ids: list[str] | None = None) -> list[FakePassage]:
         self.calls.append((question, document_ids))
         return [p for p in self.passages if not document_ids or p.document_id in document_ids]
+
+    def has_notes(self) -> bool:
+        return bool(self.passages) if self.has is None else self.has
 
 
 @dataclass(frozen=True)

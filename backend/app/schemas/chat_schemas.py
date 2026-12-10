@@ -54,6 +54,41 @@ class PreviewSession(BaseModel):
     ends_at: datetime
 
 
+class FeasibilityOut(BaseModel):
+    label: str  # realistic | at_risk | unrealistic (skills/feasibility.py)
+    reasons: list[str] = Field(default_factory=list)
+    fix: str | None = None
+    wellbeing: str | None = None  # the "your days are already very full" warning
+
+
+class LinkOut(BaseModel):
+    kind: str  # flight | train | bus | hotel | visa | tickets | resource
+    label: str
+    url: str
+    source: str  # "template" (skills/link_builder.py) or "search: <query>"
+
+
+class BudgetLineOut(BaseModel):
+    label: str
+    percent: int
+    amount_inr: int
+
+
+class BudgetOut(BaseModel):
+    total_inr: int  # the user's own number
+    per_person: bool
+    lines: list[BudgetLineOut]
+
+
+class ImageOut(BaseModel):
+    url: str
+    alt: str
+    source: str  # unsplash | illustration
+    credit_name: str | None = None
+    fallback_url: str | None = None  # the illustration, if the photo doesn't load
+    credit_url: str | None = None
+
+
 class PlanPreviewOut(BaseModel):
     title: str
     domain: str
@@ -69,8 +104,13 @@ class PlanPreviewOut(BaseModel):
     ends_on: datetime  # the deadline / fixed date / end of the routine
     care_area: str | None = None
     care_note: str | None = None
+    notes: list[str] = Field(default_factory=list)  # fixed notes from skills/care_rules.py ("Good to know")
     disclaimer: str
     flags: list[str] = Field(default_factory=list)
+    feasibility: FeasibilityOut | None = None
+    links: list[LinkOut] = Field(default_factory=list)  # "Book and do"
+    budget: BudgetOut | None = None
+    image: ImageOut | None = None
 
 
 class ChatLineOut(BaseModel):
@@ -87,3 +127,4 @@ class ChatHistoryOut(BaseModel):
     round: int = 0
     plan: PlanPreviewOut | None = None
     goal_id: str | None = None  # set once the plan was booked
+    picked_up: list[dict[str, str]] = Field(default_factory=list)  # facts AIm took from the user's words

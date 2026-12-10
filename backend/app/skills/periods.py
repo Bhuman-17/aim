@@ -24,6 +24,7 @@ class Period(StrEnum):
     THIS_MONTH = "this_month"
     LAST_MONTH = "last_month"
     LAST_30_DAYS = "last_30_days"
+    LAST_4_WEEKS = "last_4_weeks"
     NEXT_7_DAYS = "next_7_days"
     ALL_TIME = "all_time"
 
@@ -37,6 +38,7 @@ LABELS = {
     Period.THIS_MONTH: "this month",
     Period.LAST_MONTH: "last month",
     Period.LAST_30_DAYS: "the last 30 days",
+    Period.LAST_4_WEEKS: "the last 4 weeks",
     Period.NEXT_7_DAYS: "the next 7 days",
     Period.ALL_TIME: "so far",
 }
@@ -66,6 +68,8 @@ def period_range(period: Period, now: datetime) -> tuple[datetime, datetime]:
             return previous, first
         case Period.LAST_30_DAYS:
             return midnight - timedelta(days=29), midnight + timedelta(days=1)
+        case Period.LAST_4_WEEKS:  # this week and the 3 before it, Monday to Sunday
+            return monday - timedelta(days=21), monday + timedelta(days=7)
         case Period.NEXT_7_DAYS:
             return now, now + timedelta(days=7)
         case Period.ALL_TIME:

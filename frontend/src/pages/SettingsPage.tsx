@@ -1,13 +1,17 @@
-// SettingsPage.tsx — Working hours, workdays, focus level, sessions per day and approval mode (stored in
-// `preferences`), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
+// SettingsPage.tsx — The "You" page: working hours, workdays, focus level, sessions per day (stored in
+// `preferences`), how much AIm does on its own (Assistant / Co-pilot / Autopilot), reminders and quiet hours
+// (components/notifications/ReminderSettings.tsx), "What AIm remembers" (facts, each editable / deletable), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
 // At the bottom: Sign out (Auth0 mode) and "Delete my account" (components/account/DeleteAccountSection.tsx).
 // Called by: App.tsx (route /settings).  Calls: hooks/usePilotData.ts, auth/session.ts.
 // Tested in: components/account/DeleteAccountSection.test.tsx, by hand at 390 / 1280 px.
 import { useEffect, useState, type ReactNode } from "react";
 import { DeleteAccountSection } from "../components/account/DeleteAccountSection";
+import { MemorySection } from "../components/memory/MemorySection";
 import { NotesList } from "../components/notes/NotesList";
+import { ReminderSettings } from "../components/notifications/ReminderSettings";
 import { canSignOut, signOut } from "../auth/session";
 import { useMe, useUpdatePreferences } from "../hooks/usePilotData";
+import { AUTONOMY } from "../content/autonomy";
 import type { Preferences } from "../types/api";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -102,13 +106,33 @@ export function SettingsPage() {
           </select>
         </Row>
 
-        <Row label="When plans change">
-          <select value={draft.approval_mode} onChange={(e) => set({ approval_mode: e.target.value as Preferences["approval_mode"] })} className={field}>
-            <option value="ask">Ask me first</option>
-            <option value="auto">Move sessions and tell me</option>
-          </select>
-        </Row>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 font-medium">How much AIm does on its own</legend>
+          {AUTONOMY.map((option) => (
+            <label
+              key={option.value}
+              className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${
+                draft.autonomy === option.value ? "border-accent bg-accent-soft" : "border-border"
+              }`}
+            >
+              <input
+                type="radio"
+                name="autonomy"
+                value={option.value}
+                checked={draft.autonomy === option.value}
+                onChange={() => set({ autonomy: option.value })}
+                className="mt-1"
+              />
+              <span>
+                <span className="font-medium">{option.label}</span>
+                <span className="block text-sm text-muted">{option.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       </section>
+
+      <ReminderSettings draft={draft} set={set} />
 
       <button
         onClick={() => save.mutate(draft)}
@@ -118,6 +142,8 @@ export function SettingsPage() {
         {save.isSuccess ? "Saved" : "Save"}
       </button>
       {save.error && <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">{save.error.message}</p>}
+
+      <MemorySection />
 
       <NotesList />
 

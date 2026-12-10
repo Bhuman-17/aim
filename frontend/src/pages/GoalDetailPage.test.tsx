@@ -1,13 +1,13 @@
 // GoalDetailPage.test.tsx — The read-only goal page with a mocked API: header, progress, steps, only this
 // goal's upcoming sessions, the "no plan yet" and "not found" states, and the link from the Goals list.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ApiError } from "../api/apiClient";
-import { calendarApi, goalsApi } from "../api/pilotApi";
+import { calendarApi, goalsApi, meApi } from "../api/pilotApi";
 import { progressApi } from "../api/progressApi";
-import type { CalendarItem, Goal, GoalProgress } from "../types/api";
+import type { CalendarItem, Goal, GoalProgress, Me } from "../types/api";
 import { GoalDetailPage, UPCOMING_MAX } from "./GoalDetailPage";
 import { GoalsPage } from "./GoalsPage";
 
@@ -80,9 +80,48 @@ function renderAt(path: string) {
   );
 }
 
+const ME: Me = {
+  id: "u1",
+  display_name: "Asha",
+  email: null,
+  timezone: "Asia/Kolkata",
+  terms_accepted_at: "2026-12-01T00:00:00Z",
+  spaces: [],
+  preferences: {
+    day_start: "06:30",
+    day_end: "23:00",
+    work_weekdays: [0, 1, 2, 3, 4, 5, 6],
+    focus_level: "medium",
+    max_sessions_per_day: 2,
+    approval_mode: "ask",
+    autonomy: "copilot",
+    reminders_on: true,
+    reminder_minutes: 15,
+    deadline_days: 3,
+    at_risk_alerts: true,
+    quiet_start: null,
+    quiet_end: null,
+    briefing_email: false,
+    briefing_hour: 7,
+  },
+};
+
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.spyOn(calendarApi, "freeSlots").mockResolvedValue([]);
+  vi.spyOn(meApi, "get").mockResolvedValue(ME);
+  vi.spyOn(goalsApi, "steps").mockResolvedValue([
+    {
+      id: "st1",
+      position: 1,
+      title: "Read the syllabus",
+      description: "Know what's in.",
+      est_minutes: 90,
+      status: "done",
+      source_ref: { kind: "url", url: "https://gate.example.org/syllabus", title: "Official syllabus" },
+    },
+    { id: "st2", position: 2, title: "Past papers", description: null, est_minutes: 600, status: "todo", source_ref: null },
+  ]);
 });
 
 test("shows the goal, its progress, its steps and only its own planned sessions", async () => {
@@ -99,7 +138,7 @@ test("shows the goal, its progress, its steps and only its own planned sessions"
   expect(await screen.findByRole("heading", { level: 1, name: "Crack GATE" })).toBeInTheDocument();
   expect(get).toHaveBeenCalledWith("g1");
   expect(screen.getByText("Planned")).toBeInTheDocument();
-  expect(await screen.findByText("33%")).toBeInTheDocument();
+  expect(await screen.findByRole("img", { name: "33% done" })).toBeInTheDocument(); // the completion ring
   expect(screen.getByRole("progressbar", { name: "Syllabus" })).toHaveAttribute("aria-valuenow", "100");
 
   const upcoming = screen.getByRole("region", { name: "Upcoming sessions" });
@@ -108,8 +147,63 @@ test("shows the goal, its progress, its steps and only its own planned sessions"
   expect(within(upcoming).queryByText("Done already")).not.toBeInTheDocument();
   expect(within(upcoming).queryByText("Dentist")).not.toBeInTheDocument();
   expect(within(upcoming).getByText(/1 h$/)).toBeInTheDocument();
-  // Read-only: no buttons that change anything.
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+  // The steps with their sources.
+  const plan = screen.getByRole("region", { name: "The plan, step by step" });
+  expect(await within(plan).findByRole("link", { name: /Source: Official syllabus/ })).toHaveAttribute(
+    "href",
+    "https://gate.example.org/syllabus",
+  );
+  expect(within(plan).getByText("No source")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Book and do" })).not.toBeInTheDocument(); // none saved
+});
+
+test("the links and budget saved with the goal are shown again after approval", async () => {
+  vi.spyOn(goalsApi, "get").mockResolvedValue({
+    ...GOAL,
+    links: [{ kind: "train", label: "Official: IRCTC trains", url: "https://www.irctc.co.in/", source: "template" }],
+    budget: {
+      total_inr: 20000,
+      per_person: false,
+      lines: [
+        { label: "Travel", percent: 60, amount_inr: 12000 },
+        { label: "Stay", percent: 40, amount_inr: 8000 },
+      ],
+    },
+  });
+  vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [PROGRESS], weeks: [] });
+  vi.spyOn(calendarApi, "items").mockResolvedValue([]);
+  renderAt("/goals/g1");
+
+  const book = await screen.findByRole("region", { name: "Book and do" });
+  const link = within(book).getByRole("link", { name: /Official: IRCTC trains/ });
+  expect(link).toHaveAttribute("href", "https://www.irctc.co.in/");
+  expect(link).toHaveAttribute("rel", "noreferrer noopener");
+  const budget = screen.getByRole("region", { name: "Budget" });
+  expect(within(budget).getByRole("heading", { level: 2 })).toHaveTextContent("Budget · ₹20,000");
+  expect(within(budget).getByText("₹12,000")).toBeInTheDocument();
+});
+
+test("the .ics download asks for the chosen reminder; autonomy is saved from the goal page", async () => {
+  vi.spyOn(goalsApi, "get").mockResolvedValue(GOAL);
+  vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [PROGRESS], weeks: [] });
+  vi.spyOn(calendarApi, "items").mockResolvedValue([]);
+  const exportIcs = vi.spyOn(goalsApi, "exportIcs").mockResolvedValue(new Blob(["BEGIN:VCALENDAR"]));
+  const update = vi.spyOn(meApi, "updatePreferences").mockResolvedValue({ ...ME.preferences, autonomy: "autopilot" });
+  URL.createObjectURL = vi.fn(() => "blob:x");
+  URL.revokeObjectURL = vi.fn();
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  renderAt("/goals/g1");
+
+  fireEvent.change(await screen.findByLabelText("Remind me"), { target: { value: "30" } });
+  fireEvent.click(screen.getByRole("button", { name: "Download .ics" }));
+  await waitFor(() => expect(click).toHaveBeenCalled());
+  expect(exportIcs).toHaveBeenCalledWith("g1", 30);
+
+  fireEvent.click(await screen.findByRole("radio", { name: /Autopilot/ }));
+  await waitFor(() => expect(update).toHaveBeenCalledWith({ autonomy: "autopilot" }));
+  // PDF = the browser print window with print styles (no WeasyPrint needed).
+  expect(screen.getByRole("button", { name: "Download PDF" })).toBeInTheDocument(); // print styles, no WeasyPrint
 });
 
 test(`lists at most ${UPCOMING_MAX} upcoming sessions`, async () => {
@@ -150,4 +244,17 @@ test("each goal on the Goals page links to its detail page", async () => {
   renderAt("/goals");
   const link = await screen.findByRole("link", { name: /Crack GATE/ });
   expect(link).toHaveAttribute("href", "/goals/g1");
+});
+
+test("Download PDF opens the print window; the print copy carries the AI-generated line", async () => {
+  vi.spyOn(goalsApi, "get").mockResolvedValue(GOAL);
+  vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [PROGRESS], weeks: [] });
+  vi.spyOn(calendarApi, "items").mockResolvedValue([]);
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  renderAt("/goals/g1");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
+  expect(print).toHaveBeenCalledOnce();
+  expect(screen.getByText(/AI-generated plan · may contain mistakes/)).toHaveClass("aim-print-only");
+  expect(screen.getByRole("link", { name: /All goals/ })).toHaveClass("aim-no-print");
 });

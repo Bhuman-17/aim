@@ -16,6 +16,8 @@ from collections.abc import Callable
 
 from sqlalchemy.exc import DBAPIError
 
+from app.core import roles
+from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
 from app.core.user_context import UserContext
 from app.integrations.object_storage import ObjectStorage, StorageError, get_object_storage, user_prefix
@@ -28,6 +30,7 @@ from app.schemas.me_schemas import (
     PreferencesUpdate,
     SpaceOut,
 )
+from app.skills.autonomy import Autonomy, approval_mode_for
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +48,10 @@ def get_me(ctx: UserContext) -> MeOut:
         terms_accepted_at=user.terms_accepted_at,
         spaces=[SpaceOut.model_validate(space) for space in user_repository.list_spaces(ctx.db)],
         preferences=PreferencesOut.model_validate(preferences),
+        roles=sorted(ctx.roles),
+        is_admin=roles.is_admin(ctx),
+        is_reviewer=roles.is_reviewer(ctx),
+        voice_enabled=get_settings().elevenlabs_enabled,
     )
 
 
@@ -52,7 +59,15 @@ def update_preferences(ctx: UserContext, changes: PreferencesUpdate) -> Preferen
     preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
     if preferences is None:
         raise NotFoundError("Preferences")
-    updated = user_repository.update_preferences(ctx.db, preferences, changes.model_dump(exclude_none=True))
+    values = changes.model_dump(exclude_none=True)
+    for key in ("quiet_start", "quiet_end"):  # null is meaningful here: quiet hours off
+        if key in changes.model_fields_set:
+            values[key] = getattr(changes, key)
+    if "autonomy" in values:  # keep the old setting in step for the previous app version
+        values["approval_mode"] = approval_mode_for(values["autonomy"])
+    elif "approval_mode" in values:
+        values["autonomy"] = Autonomy.AUTOPILOT if values["approval_mode"] == "auto" else Autonomy.COPILOT
+    updated = user_repository.update_preferences(ctx.db, preferences, values)
     return PreferencesOut.model_validate(updated)
 
 

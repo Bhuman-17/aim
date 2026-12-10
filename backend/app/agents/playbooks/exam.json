@@ -1,0 +1,40 @@
+{
+  "name": "exam",
+  "label": "Exam",
+  "router_hint": "exams, tests, certifications, boards, entrance exams, language tests (IELTS), interviews tests",
+  "default_shape": "effort",
+  "skip_fixed": [],
+  "clarify_focus": [
+    "topics already covered (multi-select)",
+    "weak areas (multi-select)",
+    "study material they use"
+  ],
+  "expert_rules": [
+    "Weight subjects by their marks in the official syllabus; weak subjects get the largest share.",
+    "Follow the official syllabus / exam guide and cite it.",
+    "Mock tests every weekend in the last 6 weeks; review each mock.",
+    "The last 10 days (or last 20%) are revision only, no new topics.",
+    "Never schedule more than the hours the user said they have; keep sleep at least 7 h and one lighter day a week.",
+    "If the time left is too short for the whole syllabus, say so honestly and prioritise high-yield topics instead of promising mastery."
+  ],
+  "search_queries": [
+    "{exam} official syllabus exam guide",
+    "{exam} previous year papers official"
+  ],
+  "link_kinds": [
+    "resource"
+  ],
+  "budget_split": {},
+  "example_plan": {
+    "goal": "GATE CSE in 12 weeks, 3 h weekdays + 6 h weekends",
+    "steps": [
+      "Map the official syllabus and marks weightage",
+      "Data Structures and Algorithms (highest weight)",
+      "Operating Systems",
+      "DBMS",
+      "Computer Networks",
+      "Weekend mock tests from week 7 + analysis",
+      "Final 10 days: revision and formula sheets only"
+    ]
+  }
+}

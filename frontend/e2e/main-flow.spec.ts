@@ -20,12 +20,12 @@ test("plan → approve → Busy now → Move them → Undo", async ({ page }) =>
   await page.getByRole("button", { name: "Not yet" }).click();
   await page.getByRole("button", { name: "Build my plan" }).click();
 
-  // 2. The preview: the AI-generated line directly above "Add to my calendar"; then approve.
+  // 2. The preview: the AI-generated line directly above "Approve and add to calendar"; then approve.
   const card = page.getByRole("article", { name: "Plan preview" });
   await expect(card.getByText("Run 5 km")).toBeVisible();
   await expect(card.getByText("Start gently and stop if anything hurts.")).toBeVisible();
   const line = card.getByText(PLAN_PREVIEW_LINE) // the fixed text from docs/DISCLAIMERS.md;
-  const add = card.getByRole("button", { name: "Add to my calendar" });
+  const add = card.getByRole("button", { name: "Approve and add to calendar" });
   const [lineBox, addBox] = [await line.boundingBox(), await add.boundingBox()];
   expect(lineBox && addBox && lineBox.y < addBox.y).toBeTruthy();
   await add.click();

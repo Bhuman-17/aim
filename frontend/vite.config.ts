@@ -12,5 +12,8 @@ export default defineConfig({
     globals: true, // lets Testing Library clean up the DOM after every test automatically
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"], // e2e/*.spec.ts run in Playwright, not here
+    // 26 files run in parallel; on a busy laptop (OneDrive syncing the folder) a test with a dynamic
+    // import can pass 5 s. A passing test is never slowed down; a hung one gives up after 15 s.
+    testTimeout: 15_000,
   },
 });

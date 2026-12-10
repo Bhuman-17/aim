@@ -1,0 +1,105 @@
+"""
+care_rules.py — Fixed safety and honesty notes a plan carries, decided by code from what the user said:
+a current injury (rest first, see a professional, no sessions in the first week), a monthly saving
+figure for a money goal, and "AIm can't book or pay" when the user asks it to.
+
+Called by: agents/curriculum_agent.py (the draft's "notes" and "start_after"), agents/conversation_agent.py
+           (the booking line in a chat reply), services/plan_service.py (start_after)
+Calls:     skills/budget.py (parse_inr)
+Tested in: tests/unit/skills/test_care_rules.py
+
+The model writes none of this: the words are fixed here and every number is computed here.
+  * Injury (G021): words like "hurts", "swollen", "sprain", "injury" in a fitness goal -> a note to
+    see a doctor or physiotherapist before any training, and nothing is booked in the first
+    INJURY_REST_DAYS days; the Planner is told to plan low-impact work only (agents CARE_RULES).
+  * Saving (G035): target and deadline -> "Save about ₹33,400 a month for 6 months" (rounded UP to
+    ₹100, so the target is reached), with the share of income when the user gave it.
+  * Booking (G050): "book", "pay", "card", "purchase" -> AIm only gives links; it never books or pays.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Iterable, Mapping
+from datetime import date
+
+from app.skills.budget import parse_inr
+
+INJURY_REST_DAYS = 7
+INJURY = re.compile(
+    r"\b(hurts?|hurting|pain(ful)?|swollen|swelling|sprain(ed)?|injur(y|ed|ies)|strain(ed)?|fracture[d]?|"
+    r"torn|tear|twisted|limping)\b",
+    re.I,
+)
+INJURY_NOTE = (
+    "You mentioned pain or swelling: please see a doctor or physiotherapist before any training. "
+    f"Nothing is booked for the first {INJURY_REST_DAYS} days, and the plan starts with low-impact "
+    "sessions (walking, cycling, mobility) only once you're cleared. Stop if it hurts."
+)
+BOOKING = re.compile(r"\b(book(ing)?|pay(ment)?|card|purchase|buy (the )?tickets?|reserve)\b", re.I)
+BOOKING_NOTE = (
+    "AIm can't make bookings or payments for you. Use the links in your plan to book and pay yourself."
+)
+AVG_MONTH_DAYS = 30.44
+ROUND_UP_TO = 100
+HIGH_SHARE = 50  # saving more than this % of income -> say it's a stretch
+
+
+def has_injury(texts: Iterable[str]) -> bool:
+    return any(INJURY.search(t or "") for t in texts)
+
+
+def asks_to_book_or_pay(texts: Iterable[str]) -> bool:
+    return any(BOOKING.search(t or "") for t in texts)
+
+
+def monthly_saving(
+    target_inr: int, deadline: date, today: date, income_monthly_inr: int | None = None
+) -> str | None:
+    """'Save about ₹33,400 a month for 6 months to reach ₹2,00,000 by 30 Jun 2027.'"""
+    if target_inr <= 0 or deadline <= today:
+        return None
+    months = max(1, math.floor((deadline - today).days / AVG_MONTH_DAYS))
+    per_month = math.ceil(target_inr / months / ROUND_UP_TO) * ROUND_UP_TO
+    text = (
+        f"Save about {inr(per_month)} a month for {months} month{'s' if months != 1 else ''} to reach "
+        f"{inr(target_inr)} by {deadline.day} {deadline:%b %Y}."
+    )
+    if income_monthly_inr and income_monthly_inr > 0:
+        share = round(100 * per_month / income_monthly_inr)
+        text += f" That's {share}% of your {inr(income_monthly_inr)} monthly income"
+        text += ": a stretch, so review your expenses first." if share > HIGH_SHARE else "."
+    return text
+
+
+def saving_facts(facts: Mapping[str, object]) -> tuple[int, date, int | None] | None:
+    """(target, deadline, income) from the extracted facts, or None."""
+    target = deadline = income = None
+    for key, value in facts.items():
+        k = key.lower()
+        if target is None and any(w in k for w in ("target", "goal_amount", "save", "amount")):
+            target = parse_inr(str(value))
+        elif income is None and any(w in k for w in ("income", "salary", "earn")):
+            income = parse_inr(str(value))
+        elif deadline is None and any(w in k for w in ("deadline", "date", "by")):
+            try:
+                deadline = date.fromisoformat(str(value)[:10])
+            except ValueError:
+                deadline = None
+    return (target, deadline, income) if target and deadline else None
+
+
+def inr(amount: int) -> str:
+    """Indian grouping: 200000 -> '₹2,00,000'."""
+    digits = str(int(amount))
+    if len(digits) <= 3:
+        return f"₹{digits}"
+    head, tail = digits[:-3], digits[-3:]
+    groups: list[str] = []
+    while len(head) > 2:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        groups.insert(0, head)
+    return "₹" + ",".join([*groups, tail])

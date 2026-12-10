@@ -6,9 +6,29 @@ using the conversation for context.
 - edit_plan: change an existing plan ("move my study sessions", "make it lighter", "push the deadline").
 - quick_event: tell AIm about a one-off busy time ("I'm busy 3-5 today", "doctor at 4 tomorrow").
 - check_in: report progress on a session ("done with chapter 2", "skipped today's run").
-- progress_question: ask about their own progress or time ("how much did I study last week?",
+- progress_question: ask about their own progress or time ("am I on track?", "how am I doing?",
+  "am I behind?", "how much did I study last week?",
   "which goal did I spend most time on?", "what's coming up this week?", "did I miss sessions?").
 - notes_question: ask about, or to explain, something from their own uploaded notes or documents
   ("explain osmosis from my notes", "what does my PDF say about deadlines?", "summarise chapter 2").
+- replan: their day fell apart or they fell behind and the plan must move. Set replan_kind:
+  clear_today ("I'm sick today, clear everything", "cancel the rest of today", "can't do anything
+  today") or missed ("I missed two days, what now?", "I skipped this week's sessions, catch me up").
 - chat: anything else: greetings, thanks, general questions, or requests that are not plans
   (write my essay, diagnose my rash, which stock to buy).
+
+Also pick the PLAYBOOKS for the message (the kind of goal; one Planner uses their expert rules):
+{playbooks}
+
+Playbook rules:
+- For new_goal pick 1 playbook, or 2 when the goal clearly combines two kinds (studying for GATE AND
+  training for a 5K -> ["exam", "fitness"]; a Goa trip that clashes with GATE mock tests ->
+  ["travel", "exam"]; a daily yoga habit -> ["fitness", "habit"]; a language to A2 in 4 months,
+  30 minutes a day -> ["habit", "exam"]).
+- Use "mixed" alone only when the user asks to plan across ALL their existing goals ("plan my week").
+- Use "clarify" alone (with intent new_goal) when the message is too vague to know what to plan
+  ("help", "hi, can you help me?", "I need a plan").
+- A weight-loss or diet request is "fitness"; saving or budgeting is "money" (also when they ask
+  for stock tips); a party, wedding or offsite is "event"; a website, app, thesis or renovation is "project".
+- Hinglish or other languages: understand the meaning ("mujhe Goa jana hai" is travel).
+- For other intents, playbooks may be empty.

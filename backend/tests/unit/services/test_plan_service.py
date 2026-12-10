@@ -67,3 +67,11 @@ def test_routine_spreads_sessions_and_maps_weeks_to_phases():
     first_half = [pos for pos, block in out.sessions if block.start < NOW + timedelta(days=14)]
     assert set(first_half) == {1}  # weeks 1-2 -> phase 1, weeks 3-4 -> phase 2
     assert plan_window(inputs, NOW, TZ) == NOW + timedelta(days=28)
+
+
+def test_nothing_is_booked_before_start_after():
+    # G021: an injury -> a week of rest first
+    plan = {**draft("routine"), "start_after": "2026-12-14"}
+    inputs = PlanInputs(Shape.ROUTINE, SkillLevel.BEGINNER, sessions_per_week=3, weeks=4)
+    out = compute_schedule(plan, inputs, evenings(28), FocusLevel.LOW, 2, NOW, TZ)
+    assert out.sessions and all(block.start.date() >= date(2026, 12, 14) for _, block in out.sessions)

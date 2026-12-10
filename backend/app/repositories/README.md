@@ -7,3 +7,7 @@ All SQL lives here (`<subject>_repository.py`). Functions take a database sessio
 - `insights_repository.py`: the allow-list of read-only progress queries, each run through `guardrails/sql_guard.py`.
 - `team_repository.py`: teams, members, invitations, shared goals and steps, `team_busy` (busy times only, through `app_team_busy`), `workload`, and (0006) `unshare_goal`, `release_member`, `delete_team` through SECURITY DEFINER functions that never delete a goal or session.
 - `health_repository.py`: `ping` (SELECT 1) for the readiness probe; reads no table.
+- `fact_repository.py`: `user_facts` list / upsert (one value per key) / delete / trim the oldest chat-learned facts.
+- `notification_repository.py`: add, latest, unread count, mark read (one or all).
+- `reminder_repository.py`: user ids for the reminder job (SECURITY DEFINER, ids only), a user's planned sessions in a window, insert-if-new on the unique dedupe key (migration 0014).
+- `review_repository.py`: `feedback` and `review_items` (migration 0015); a user's 👎 and refusal categories enter the queue through `app_queue_review()` (SECURITY DEFINER); reviewers read and update under RLS via `app.roles`.

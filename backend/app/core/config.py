@@ -55,7 +55,16 @@ class Settings(BaseSettings):
     api_audience: str = ""
     algorithms_raw: str = Field(default="RS256", validation_alias=AliasChoices("ALGORITHMS", "algorithms"))
     auth0_role_namespace: str = ""
-    admin_roles_raw: str = Field(default="admin", validation_alias=AliasChoices("ADMIN_ROLES", "admin_roles"))
+    admin_roles_raw: str = Field(
+        default="admin-aim", validation_alias=AliasChoices("ADMIN_ROLES", "admin_roles")
+    )
+    reviewer_roles_raw: str = Field(
+        default="reviewer-aim", validation_alias=AliasChoices("REVIEWER_ROLES", "reviewer_roles")
+    )
+    # Local mode only: the roles the fake local login has, e.g. "admin-aim,reviewer-aim" (default: none).
+    local_user_roles_raw: str = Field(
+        default="", validation_alias=AliasChoices("LOCAL_USER_ROLES", "local_user_roles")
+    )
 
     # ===== Database (app connects as a NON-owner role so row-level security always applies) =====
     db_url: str = "postgresql+psycopg://pilot_app:pilot_app@localhost:5432/pilot"
@@ -85,6 +94,12 @@ class Settings(BaseSettings):
     exa_mcp_url: str = "https://mcp.exa.ai/mcp"
     open_web_searches_per_minute: int = 10
 
+    # ===== Voice ("Talk to AIm"; the button is hidden unless this is true) =====
+    elevenlabs_enabled: bool = False
+
+    # ===== Plan images (Unsplash; without a key, a built-in illustration per goal type) =====
+    unsplash_access_key: str = ""
+
     # ===== RAG =====
     retrieval_candidate_k: int = 24
     retrieval_answer_top_k: int = 6
@@ -108,6 +123,12 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     application_email: str = ""
     support_email: str = ""
+
+    # ===== Reminders (jobs/reminders.py) =====
+    # An in-process job (APScheduler) every few minutes: "15 min before", "deadline in 3 days",
+    # "goal at risk" and the opt-in daily briefing email. Safe on several instances (unique keys).
+    reminder_engine_enabled: bool = True
+    reminder_interval_minutes: int = Field(default=5, ge=1, le=60)
 
     # ===== Redis (optional; Upstash-compatible rediss://) =====
     # Shares the daily AI limits and per-minute limits across restarts and servers, and caches web
@@ -136,6 +157,14 @@ class Settings(BaseSettings):
     @property
     def admin_roles(self) -> list[str]:
         return parse_list(self.admin_roles_raw)
+
+    @property
+    def reviewer_roles(self) -> list[str]:
+        return parse_list(self.reviewer_roles_raw)
+
+    @property
+    def local_user_roles(self) -> list[str]:
+        return parse_list(self.local_user_roles_raw)
 
     @property
     def local_auth_allowed(self) -> bool:

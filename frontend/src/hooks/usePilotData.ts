@@ -19,6 +19,9 @@ export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: goalsApi.
 export const useGoal = (goalId: string) =>
   useQuery({ queryKey: ["goals", goalId], queryFn: () => goalsApi.get(goalId) });
 
+export const useGoalSteps = (goalId: string) =>
+  useQuery({ queryKey: ["goal-steps", goalId], queryFn: () => goalsApi.steps(goalId) });
+
 export function useCreateGoal() {
   const client = useQueryClient();
   return useMutation({

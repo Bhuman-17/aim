@@ -13,7 +13,8 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agents.critic_agent import DONE_MESSAGE
-from app.agents.schemas import Intent, NotesAnswer, RouterDecision
+from app.agents.schemas import Intent, NotesAnswer, RefuseCategory, RouterDecision, SafetyVerdict, Verdict
+from app.core.disclaimers import REFUSAL
 from app.core.user_context import UserContext
 from app.schemas.chat_schemas import ChatMessageIn, PlanPreviewOut, ResumeIn
 from app.services import chat_service
@@ -29,6 +30,8 @@ def env(monkeypatch):
     booked: list[dict] = []
     monkeypatch.setattr(chat_service.user_repository, "get_user", lambda db, uid: user)
     monkeypatch.setattr(chat_service.user_repository, "get_preferences", lambda db, uid: None)
+    monkeypatch.setattr(chat_service.goal_repository, "list_goals", lambda db: [])
+    monkeypatch.setattr(chat_service.memory_service.fact_repository, "list_facts", lambda db: [])
     monkeypatch.setattr(
         chat_service.plan_service,
         "build_preview",
@@ -233,3 +236,17 @@ def test_messages_are_cleaned_before_the_gate_and_blank_ones_refused(env):
     assert seen[0] == "crack GATE"
     out = events(chat_service.stream_message(env.open_ctx, ChatMessageIn(message="​​"), **env.kwargs))
     assert out == [("error", {"message": "Please type a message."})]
+
+
+def test_a_refused_message_reaches_the_review_queue_as_its_category_only(env, monkeypatch):
+    logged = []
+    monkeypatch.setattr(
+        chat_service.review_service, "log_refusal", lambda ctx, category: logged.append(category)
+    )
+    env.llm.script["SafetyVerdict"] = [
+        SafetyVerdict(verdict=Verdict.REFUSE, refuse_category=RefuseCategory.EXAM_CHEATING)
+    ]
+    body = ChatMessageIn(message="Plan how to sneak notes into my GATE exam")
+    out = events(chat_service.stream_message(env.open_ctx, body, **env.kwargs, notes=lambda _open: None))
+    assert any(kind == "message" and data["text"].startswith(REFUSAL) for kind, data in out)
+    assert logged == ["exam_cheating"]

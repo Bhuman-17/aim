@@ -1,10 +1,12 @@
 // SharedGoals.tsx — The team's goals with their steps and who does each one; share one of your goals;
 // the owner, or the person who shared it, can unshare a goal (it goes back to its creator with its steps and sessions).
+// Each goal title opens its Goal page.
 // Called by: pages/TeamPage.tsx.  Calls: hooks/useTeams.ts, hooks/usePilotData.ts (your goals).
 // Tested in: pages/TeamPage.test.tsx.
 // Assigning a step moves its future sessions into that person's calendar; if some now overlap their
 // busy time, the message says how many (their events stay private: only "busy").
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useGoals } from "../../hooks/usePilotData";
 import { useTeamActions, useTeams } from "../../hooks/useTeams";
 import type { StepAssigned, TeamDetail, TeamStep } from "../../types/api";
@@ -61,7 +63,9 @@ export function SharedGoals({ team }: { team: TeamDetail }) {
         <div key={goal.id} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 flex-1 font-medium">
-              {goal.title}{" "}
+              <Link to={`/goals/${goal.id}`} className="inline-flex min-h-11 items-center text-ink hover:underline">
+                {goal.title}
+              </Link>{" "}
               <span className="text-sm font-normal text-muted">
                 · due {new Date(goal.deadline).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
               </span>

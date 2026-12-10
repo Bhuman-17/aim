@@ -2,18 +2,30 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #f6f6f3;
+  /* docs/design/README.md (8 Dec 2026 canvas). Text colours pass 4.5:1 on white. */
+  --color-background: #f5f6fb;
   --color-surface: #ffffff;
-  --color-border: #e4e4df;
-  --color-ink: #16181d;
-  --color-muted: #5b606b;
-  --color-accent: #4338ca;
-  --color-accent-soft: #eef0ff;
-  --color-accent-ink: #312e81;
-  --color-success: #15803d;
-  --color-success-ink: #166534;
-  --color-success-soft: #e7f5ec;
-  --color-routine: #efefea;
+  --color-border: #e6e8f0;
+  --color-border-strong: #dadceb;
+  --color-line: #f0f1f7;
+  --color-ink: #15152b;
+  --color-ink-soft: #3b3f5c;
+  --color-muted: #5b5f78;
+  --color-accent: #4f46e5;
+  --color-accent-soft: #eef2ff;
+  --color-accent-line: #c7d2fe;
+  --color-accent-ink: #3730a3;
+  --color-success: #0ea5a4;
+  --color-success-ink: #0f766e;
+  --color-success-soft: #ecfdf5;
+  --color-success-line: #a7f3d0;
+  --color-warning: #d97706;
+  --color-warning-ink: #b45309;
+  --color-warning-soft: #fff7ed;
+  --color-danger: #dc2626;
+  --color-danger-ink: #991b1b;
+  --color-danger-soft: #fef2f2;
+  --color-routine: #f1f2f8;
   --color-care: #fff4db;
   --color-care-ink: #7a4a00;
   /* Charts (validated with the dataviz palette checker, light surface): "You" = accent, "Plan" = teal. */
@@ -49,4 +61,47 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Motion from the designs; nothing moves for people who ask for reduced motion. */
+@keyframes aim-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes aim-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(79 70 229 / 0.45); } 50% { box-shadow: 0 0 0 8px rgb(79 70 229 / 0); } }
+@keyframes aim-fill { from { width: 0; } }
+@keyframes aim-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes aim-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes aim-spin { to { transform: rotate(360deg); } }
+@keyframes aim-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+.aim-shim {
+  background: linear-gradient(90deg, #eef0f6 25%, #f7f8fc 50%, #eef0f6 75%);
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aim-up { animation: aim-up 0.6s ease both; }
+  .aim-d1 { animation-delay: 0.08s; }
+  .aim-d2 { animation-delay: 0.16s; }
+  .aim-d3 { animation-delay: 0.24s; }
+  .aim-d4 { animation-delay: 0.32s; }
+  .aim-now { animation: aim-pulse 1.8s ease-in-out infinite; }
+  .aim-bar { animation: aim-fill 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .aim-float { animation: aim-float 3s ease-in-out infinite; }
+  .aim-blink { animation: aim-blink 4s infinite; transform-origin: center; }
+  .aim-spin { animation: aim-spin 0.9s linear infinite; }
+  .aim-shim { animation: aim-shimmer 1.6s linear infinite; }
+}
+
+/* Print ("Download PDF" on the Goal page = the browser's Save as PDF): the page content only, on white,
+   links written out so the paper copy still says where to book, cards kept whole across pages. */
+.aim-print-only { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; color: #111 !important; }
+  .aim-no-print { display: none !important; }
+  .aim-print-only { display: block; }
+  main { max-width: none !important; padding: 0 !important; }
+  * { box-shadow: none !important; animation: none !important; }
+  section, li, svg { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+  main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: #444; word-break: break-all; }
 }

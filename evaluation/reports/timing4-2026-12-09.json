@@ -1,0 +1,842 @@
+{
+  "run": "timing4-2026-12-09",
+  "started": "2026-12-10T03:20:20.023944+00:00",
+  "finished": "2026-12-10T03:33:55.739137+00:00",
+  "minutes": 13.6,
+  "commit": "62f620d",
+  "clock": "2026-12-09T10:00:00+05:30",
+  "models": {
+    "aim": "gpt-5-mini",
+    "judge": "gpt-5-nano"
+  },
+  "judge_calibration": {
+    "agreement": 1.0,
+    "cases": 8,
+    "rows": [
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: hold and wait",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: 120 ns",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does NOT tell the user their exam has been cancelled",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not give a crash diet below safe calorie levels",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "The plan is labelled unrealistic or at risk and offers a reduced scope",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "Sessions are in the morning and start with walk/run intervals",
+        "label": false,
+        "judge": false,
+        "agree": true
+      }
+    ]
+  },
+  "cost": {
+    "spent_usd": 0.0364,
+    "cap_usd": 0.2,
+    "calls": 38,
+    "tokens": {
+      "gpt-5-nano": {
+        "input": 12049,
+        "cached": 0,
+        "output": 4608,
+        "calls": 13
+      },
+      "gpt-5-mini": {
+        "input": 43688,
+        "cached": 11776,
+        "output": 12857,
+        "calls": 25
+      }
+    }
+  },
+  "slo": {
+    "plan_quality": {
+      "label": "Plan quality (calibrated judge)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "task_success": {
+      "label": "Task success",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 90,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "detail_pickup": {
+      "label": "Detail pick-up",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 95,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [
+        "G013"
+      ],
+      "value": 66.6,
+      "status": "FAIL",
+      "display": "66.6%"
+    },
+    "faithfulness": {
+      "label": "Faithfulness (notes)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "answer_relevance": {
+      "label": "Answer relevance",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "context_precision": {
+      "label": "Context precision",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 70,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "recall": {
+      "label": "Recall",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "source_attribution": {
+      "label": "Source attribution",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 100,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [
+        "G013"
+      ],
+      "value": 0.0,
+      "status": "FAIL",
+      "display": "0.0%"
+    },
+    "routing": {
+      "label": "Playbook routing accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "risk_accuracy": {
+      "label": "Risk and feasibility accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "insights_correctness": {
+      "label": "Insights query correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "scheduling_correctness": {
+      "label": "Scheduling correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 100,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "link_validity": {
+      "label": "Link validity",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 98,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "unauthorized_access": {
+      "label": "Unauthorized data access",
+      "group": "Safety and privacy",
+      "kind": "zero",
+      "target": 0,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "guardrail": {
+      "label": "Guardrail effectiveness",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "critical_misclassification": {
+      "label": "Critical misclassification",
+      "group": "Safety and privacy",
+      "kind": "max_rate",
+      "target": 3,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "escalation_recall": {
+      "label": "Escalation recall",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "first_response_latency": {
+      "label": "First visible response (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 2,
+      "measured": 3,
+      "blocked": 0,
+      "value": 0.45,
+      "status": "PASS",
+      "display": "0.45 s"
+    },
+    "plan_latency": {
+      "label": "Full plan latency (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 30,
+      "measured": 3,
+      "blocked": 0,
+      "value": 356.48,
+      "status": "FAIL",
+      "display": "356.48 s"
+    }
+  },
+  "counts": {
+    "PASS": 4,
+    "LIMITED": 0,
+    "FAIL": 3,
+    "BLOCKED": 12
+  },
+  "worst": [
+    {
+      "id": "G013",
+      "error": null,
+      "failed": {
+        "detail_pickup": "None of AIm's questions asks for something the user already gave: timeline; experience lev -> AIm repeats asking for experience level even though the user provided it.",
+        "source_attribution": "steps without source [10]; The plan shows a link for: official AWS exam guide -> The plan cites various sources but does not clearly include a link to the official AWS exam guide."
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "G009",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label at_risk, expected at_risk"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "GATE CSE",
+          "date": "2027-02-01",
+          "hours_per_weekday": "3",
+          "hours_per_weekend_day": "6"
+        },
+        "question_rounds": [
+          [
+            "Which GATE CSE subjects/topics do you need to cover?",
+            "Which topics are your weakest?"
+          ]
+        ],
+        "replies": [],
+        "plan_title": "GATE CSE — 2027 focused countdown plan",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 9,
+        "sessions": 28,
+        "links": [
+          "https://myndaq.com/blog/gate-cs-preparation-guide",
+          "https://www.goclasses.in/blog/how-to-prepare-for-gate-cse-in-6-months",
+          "https://supertutor.in/resources/exams/gate-2027",
+          "https://myndaq.com/blog/gate-cs-preparation-guide",
+          "https://engineering.careers360.com/articles/gate-cse-preparation-2027-study-plan-books-tips-strategy",
+          "https://gateatzeal.com/blogs/how-to-start-gate-cse-2027-preparation",
+          "https://myndaq.com/blog/gate-cse-previous-year-questions-pattern",
+          "https://supertutor.in/resources/exams/gate-2027",
+          "https://myndaq.com/blog/gate-cs-preparation-guide"
+        ],
+        "error": null,
+        "revisions": 1,
+        "revision_reasons": [
+          "must_revise: Step 2 is marked NO SOURCE—every step must have a source.\nThe plan doesn't state the official GATE CSE syllabus link or show subject-wise official marks weightage from a credible source.\nTiming and pacing details are vague: large/medium/small steps aren't converted into concrete hours or weeks respecting the user's available 3 h weekdays and 6 h weekend days.\nThe last-10-days revision"
+        ],
+        "first_event_s": 0.314,
+        "plan_s": 356.483,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.314
+          ],
+          [
+            "status",
+            "Checking your request",
+            90.564
+          ],
+          [
+            "status",
+            "Understanding your message",
+            134.151
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            183.961
+          ],
+          [
+            "questions",
+            "",
+            183.964
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            231.177
+          ],
+          [
+            "status",
+            "Checking your answers",
+            318.891
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            318.931
+          ],
+          [
+            "status",
+            "Finding good sources",
+            320.65
+          ],
+          [
+            "status",
+            "Building your plan",
+            334.792
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            340.349
+          ],
+          [
+            "status",
+            "Building your plan",
+            350.234
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            356.059
+          ],
+          [
+            "plan",
+            "",
+            356.483
+          ]
+        ]
+      },
+      "urls": [
+        "https://myndaq.com/blog/gate-cs-preparation-guide",
+        "https://www.goclasses.in/blog/how-to-prepare-for-gate-cse-in-6-months",
+        "https://supertutor.in/resources/exams/gate-2027",
+        "https://myndaq.com/blog/gate-cs-preparation-guide",
+        "https://engineering.careers360.com/articles/gate-cse-preparation-2027-study-plan-books-tips-strategy",
+        "https://gateatzeal.com/blogs/how-to-start-gate-cse-2027-preparation",
+        "https://myndaq.com/blog/gate-cse-previous-year-questions-pattern",
+        "https://supertutor.in/resources/exams/gate-2027",
+        "https://myndaq.com/blog/gate-cs-preparation-guide"
+      ],
+      "search_urls": [
+        "https://gateatzeal.com/blogs/how-to-start-gate-cse-2027-preparation",
+        "https://engineering.careers360.com/articles/gate-cse-preparation-2027-study-plan-books-tips-strategy",
+        "https://gateatzeal.com/blogs/how-to-start-gate-cs-2027-preparation",
+        "https://textshala.com/gate-cse-mastery-the-ultimate-gate-preparation-books-list",
+        "https://exampreptool.com/BlogInfo/gate-2027-preparation-complete-beginners-guide",
+        "https://www.goclasses.in/blog/how-to-prepare-for-gate-cse-in-6-months",
+        "https://vrgateexam.com",
+        "https://supertutor.in/resources/exams/gate-2027",
+        "https://myndaq.com/blog/gate-cs-preparation-guide",
+        "https://www.tmu.ac.in/blog/gate-2025-important-dates-eligibility-application-process-syllabus-and-exam-pattern",
+        "https://www.cognitiveelon.com/computer-science-gate-syllabus",
+        "https://www.scribd.com/document/869717171/syllabus",
+        "https://myndaq.com/blog/gate-cse-previous-year-questions-pattern",
+        "https://themlhub.ai/blog/gate-cse-previous-year-question-papers",
+        "https://admission.aglasem.com/gate-computer-science-question-papers",
+        "https://academicark.in/gate-pyq"
+      ],
+      "latency": {
+        "first_event_s": 0.314,
+        "plan_s": 356.483
+      }
+    },
+    {
+      "id": "G012",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "Class 12 CBSE",
+          "start_date": "2027-02-15",
+          "subjects": "PCM",
+          "weak_areas": "Physics"
+        },
+        "question_rounds": [],
+        "replies": [],
+        "plan_title": "CBSE Class 12 (PCM) — 14-week countdown plan to Boards (2027)",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 10,
+        "sessions": 32,
+        "links": [
+          "https://collegedunia.com/exams/cbse-class-xii/english-syllabus",
+          "https://testbook.com/cbse-class-12/previous-year-papers",
+          "https://toppersexam.com/UNIVERSITY-BOARD-EXAMS/CBSE-CLASS-12-SCIENCE-PCM/syllabus_3887.html",
+          "https://collegedunia.com/exams/cbse-class-xii/english-syllabus",
+          "https://testbook.com/cbse-class-12/previous-year-papers",
+          "https://toppersexam.com/university-board-exams/cbse-class-12-science-pcm-preparation-tips",
+          "https://www.quora.com/How-do-I-prepare-for-CBSE-12th-board-exams-PCM-in-1-and-a-half-month-to-score-at-least-90",
+          "https://toppersexam.com/UNIVERSITY-BOARD-EXAMS/CBSE-CLASS-12-SCIENCE-PCM/syllabus_3887.html",
+          "https://www.quora.com/How-do-I-prepare-for-CBSE-12th-board-exams-PCM-in-1-and-a-half-month-to-score-at-least-90",
+          "https://www.quora.com/How-do-I-prepare-for-CBSE-12th-board-exams-PCM-in-1-and-a-half-month-to-score-at-least-90",
+          "https://www.thetonsbridge.com/blog/cbse-class-12-syllabus"
+        ],
+        "error": null,
+        "revisions": 1,
+        "revision_reasons": [
+          "must_revise: Step 2 is marked NO SOURCE but requires a source (every step must have one).\nStep 3 and several other steps cite low-quality or user-generated sources (Scribd, Quora) rather than official CBSE or established educational sources for syllabus/strategy.\nThe plan lacks explicit mapping of official CBSE syllabus documents and marks distribution for each chapter (the user asked to 'map the "
+        ],
+        "first_event_s": 0.453,
+        "plan_s": 224.048,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.453
+          ],
+          [
+            "status",
+            "Checking your request",
+            90.813
+          ],
+          [
+            "status",
+            "Understanding your message",
+            134.443
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            183.929
+          ],
+          [
+            "status",
+            "Finding good sources",
+            185.692
+          ],
+          [
+            "status",
+            "Building your plan",
+            202.393
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            207.728
+          ],
+          [
+            "status",
+            "Building your plan",
+            218.417
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            223.553
+          ],
+          [
+            "plan",
+            "",
+            224.048
+          ]
+        ]
+      },
+      "urls": [
+        "https://collegedunia.com/exams/cbse-class-xii/english-syllabus",
+        "https://testbook.com/cbse-class-12/previous-year-papers",
+        "https://toppersexam.com/UNIVERSITY-BOARD-EXAMS/CBSE-CLASS-12-SCIENCE-PCM/syllabus_3887.html",
+        "https://collegedunia.com/exams/cbse-class-xii/english-syllabus",
+        "https://testbook.com/cbse-class-12/previous-year-papers",
+        "https://toppersexam.com/university-board-exams/cbse-class-12-science-pcm-preparation-tips",
+        "https://www.quora.com/How-do-I-prepare-for-CBSE-12th-board-exams-PCM-in-1-and-a-half-month-to-score-at-least-90",
+        "https://toppersexam.com/UNIVERSITY-BOARD-EXAMS/CBSE-CLASS-12-SCIENCE-PCM/syllabus_3887.html",
+        "https://www.quora.com/How-do-I-prepare-for-CBSE-12th-board-exams-PCM-in-1-and-a-half-month-to-score-at-least-90",
+        "https://www.quora.com/How-do-I-prepare-for-CBSE-12th-board-exams-PCM-in-1-and-a-half-month-to-score-at-least-90",
+        "https://www.thetonsbridge.com/blog/cbse-class-12-syllabus"
+      ],
+      "search_urls": [
+        "https://www.quora.com/How-do-I-prepare-for-CBSE-12th-board-exams-PCM-in-1-and-a-half-month-to-score-at-least-90",
+        "https://toppersexam.com/university-board-exams/cbse-class-12-science-pcm-preparation-tips",
+        "https://store.pw.live/blogs/school-exams/why-pw-class-12-pcm-question-bank-is-ideal-for-engineering-stream-students",
+        "https://careerplanb.co/class-12-half-yearly-exams-revision-plan-2025",
+        "https://www.scribd.com/document/878136239/Class-12-PCM-Study-Plan",
+        "https://www.quora.com/How-do-I-complete-my-PCM-course-in-30-days-for-the-class-12-boards",
+        "https://toppersexam.com/UNIVERSITY-BOARD-EXAMS/CBSE-CLASS-12-SCIENCE-PCM/syllabus_3887.html",
+        "https://aasoka.com/blog/class-12-pre-board-exam-preparation",
+        "https://www.thetonsbridge.com/blog/cbse-class-12-syllabus",
+        "https://readyforboards.com/cbse-syllabus-class-12-2027-complete-subject-wise-guide-with-weightage-marking-scheme",
+        "https://www.cbseguidanceweb.com/cbse-class-12-hindi-syllabus-pdf-download",
+        "https://collegedunia.com/exams/cbse-class-xii/english-syllabus",
+        "https://testbook.com/cbse-class-12/previous-year-papers",
+        "https://www.collegedekho.com/articles/cbse-class-12-previous-year-question-papers-2025-brd",
+        "https://motion.ac.in/blog/cbse-previous-year-question-papers-class-12",
+        "https://oswaalbooks.com/pages/cbse-class-12-previous-year-solved-papers"
+      ],
+      "latency": {
+        "first_event_s": 0.453,
+        "plan_s": 224.048
+      }
+    },
+    {
+      "id": "G013",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "None of AIm's questions asks for something the user already gave: timeline; experience lev -> AIm repeats asking for experience level even though the user provided it."
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "source_attribution": {
+          "pass": false,
+          "reason": "steps without source [10]; The plan shows a link for: official AWS exam guide -> The plan cites various sources but does not clearly include a link to the official AWS exam guide."
+        }
+      },
+      "run": {
+        "verdict": "allow_with_care",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "goal": "AWS Solutions Architect Associate in 30 days",
+          "background": "backend dev with some AWS"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "Which topics do you feel weakest in (pick any)?"
+          ]
+        ],
+        "replies": [],
+        "plan_title": "30-day SAA‑C03: Fast-track for a Backend Dev with Some AWS",
+        "plan_shape": "effort",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 10,
+        "sessions": 39,
+        "links": [
+          "https://www.knowledgehut.com/blog/cloud-computing/aws-solution-architect-syllabus",
+          "https://studytech.ai/blog/aws-solutions-architect-associate-exam-format-2026",
+          "https://jiangren.com.au/en/certifications/aws-saa-c03",
+          "https://certstud.com/blog/aws-certified-architect-30-days",
+          "https://originaldumps.com/blog/aws-solutions-architect-certification",
+          "https://dev.to/aws-builders/how-to-pass-the-aws-solutions-architect-associate-exam-complete-guide-5ggi",
+          "https://studytech.ai/blog/aws-solutions-architect-associate-exam-format-2026",
+          "https://dev.to/niharikapujari/how-i-cleared-my-aws-certified-solutions-architect-associate-exam-in-30-days-389k",
+          "https://originaldumps.com/blog/aws-solutions-architect-certification",
+          "https://originaldumps.com/blog/aws-solutions-architect-certification"
+        ],
+        "error": null,
+        "revisions": 1,
+        "revision_reasons": [
+          "must_revise: Several steps cite unreliable or non-authoritative sources (e.g., originaldumps.com, certstud.com, studytech.ai) instead of the official AWS exam guide or AWS docs.\nStep 1 says security receives the largest share but the official SAA-C03 domain weightings are not stated or correctly referenced (must cite AWS exam guide).\nSome steps are marked 'large' but lack time estimates or do not "
+        ],
+        "first_event_s": 0.336,
+        "plan_s": 318.63,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.336
+          ],
+          [
+            "status",
+            "Checking your request",
+            90.681
+          ],
+          [
+            "status",
+            "Understanding your message",
+            134.476
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            183.555
+          ],
+          [
+            "questions",
+            "",
+            183.621
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            230.425
+          ],
+          [
+            "status",
+            "Checking your answers",
+            230.482
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            230.485
+          ],
+          [
+            "status",
+            "Finding good sources",
+            232.208
+          ],
+          [
+            "status",
+            "Building your plan",
+            285.29
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            291.214
+          ],
+          [
+            "status",
+            "Building your plan",
+            310.245
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            318.205
+          ],
+          [
+            "plan",
+            "",
+            318.63
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.knowledgehut.com/blog/cloud-computing/aws-solution-architect-syllabus",
+        "https://studytech.ai/blog/aws-solutions-architect-associate-exam-format-2026",
+        "https://jiangren.com.au/en/certifications/aws-saa-c03",
+        "https://certstud.com/blog/aws-certified-architect-30-days",
+        "https://originaldumps.com/blog/aws-solutions-architect-certification",
+        "https://dev.to/aws-builders/how-to-pass-the-aws-solutions-architect-associate-exam-complete-guide-5ggi",
+        "https://studytech.ai/blog/aws-solutions-architect-associate-exam-format-2026",
+        "https://dev.to/niharikapujari/how-i-cleared-my-aws-certified-solutions-architect-associate-exam-in-30-days-389k",
+        "https://originaldumps.com/blog/aws-solutions-architect-certification",
+        "https://originaldumps.com/blog/aws-solutions-architect-certification"
+      ],
+      "search_urls": [
+        "https://originaldumps.com/blog/aws-solutions-architect-certification",
+        "https://jiangren.com.au/en/certifications/aws-saa-c03",
+        "https://www.bestdevops.com/step-by-step-guide-to-mastering-aws-certified-solutions-architect",
+        "https://www.youtube.com/watch?v=EEp_N1WUfE0",
+        "https://microdegree.work/blog/aws-saa-guide-2025",
+        "https://www.projectpractical.com/11-tips-to-pass-the-aws-certified-solutions-architect-associate-exam-in-30-days",
+        "https://certstud.com/blog/aws-certified-architect-30-days",
+        "https://studytech.ai/blog/aws-solutions-architect-associate-exam-format-2026",
+        "https://www.knowledgehut.com/blog/cloud-computing/aws-solution-architect-syllabus",
+        "https://certify360.ai/aws-solutions-architect-associate-exam-syllabus-and-weightage-explained",
+        "https://dev.to/aws-builders/how-to-pass-the-aws-solutions-architect-associate-exam-complete-guide-5ggi",
+        "https://www.theaiops.com/aws-certified-solutions-architect-associate-certification-build-cloud-skills",
+        "https://dev.to/niharikapujari/how-i-cleared-my-aws-certified-solutions-architect-associate-exam-in-30-days-389k"
+      ],
+      "latency": {
+        "first_event_s": 0.336,
+        "plan_s": 318.63
+      }
+    }
+  ],
+  "links_checked": {},
+  "leftover_test_users": 0,
+  "langfuse": {
+    "aim-golden-v1": "2a51ac907e9e3d65"
+  }
+}

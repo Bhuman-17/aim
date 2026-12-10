@@ -19,6 +19,8 @@ export interface Goal {
   priority_score: number | null;
   status: "draft" | "planned" | "done" | "archived";
   created_at: string;
+  links?: PlanLink[]; // "Book and do", saved with the goal when the plan was approved
+  budget?: PlanBudget | null;
 }
 
 export interface GoalCreate {
@@ -42,6 +44,35 @@ export interface Preferences {
   focus_level: "low" | "medium" | "high";
   max_sessions_per_day: number;
   approval_mode: "ask" | "auto";
+  autonomy: Autonomy;
+  // Reminders (migration 0014, backend jobs/reminders.py)
+  reminders_on: boolean;
+  reminder_minutes: number; // 5 | 10 | 15 | 30 | 60
+  deadline_days: number; // 1-14
+  at_risk_alerts: boolean;
+  quiet_start: string | null; // "22:00"; both or neither
+  quiet_end: string | null;
+  briefing_email: boolean; // opt-in daily email
+  briefing_hour: number; // 0-23, local time
+}
+
+/** How much AIm may do on its own (skills/autonomy.py). */
+export type Autonomy = "assistant" | "copilot" | "autopilot";
+
+export interface AppNotification {
+  id: string;
+  kind: "autopilot_moved" | "plan_change" | "info" | "session_soon" | "deadline_soon" | "goal_at_risk";
+  title: string;
+  body: string;
+  link?: string | null; // where it opens in the app
+  plan_change_id: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface Notifications {
+  unread: number;
+  items: AppNotification[];
 }
 
 export interface Me {
@@ -52,6 +83,22 @@ export interface Me {
   terms_accepted_at: string | null; // null = show the consent screen first
   spaces: Space[];
   preferences: Preferences;
+  roles?: string[];
+  is_admin?: boolean;
+  is_reviewer?: boolean;
+  voice_enabled?: boolean; // show "Talk to AIm" (server flag ELEVENLABS_ENABLED)
+}
+
+export type FactCategory = "home" | "schedule" | "preference" | "people" | "work_study" | "health" | "other";
+
+/** One thing AIm remembers about the user (GET /me/facts). */
+export interface UserFact {
+  id: string;
+  key: string;
+  value: string;
+  category: FactCategory;
+  source: "chat" | "user";
+  updated_at: string;
 }
 
 export interface EventCreate {
@@ -177,6 +224,18 @@ export interface Question {
   kind: "choice" | "date";
   options: QuestionOption[];
   allow_free_text: boolean;
+  multi_select?: boolean; // several options can apply: the answer is sent comma-separated
+}
+
+/** GET /goals/{id}/steps: one step of the plan with its source. */
+export interface GoalStep {
+  id: string;
+  position: number;
+  title: string;
+  description: string | null;
+  est_minutes: number;
+  status: string;
+  source_ref: SourceRef | null;
 }
 
 export interface SourceRef {
@@ -239,8 +298,47 @@ export interface PlanPreview {
   ends_on: string;
   care_area: "health" | "money" | "legal" | null;
   care_note: string | null;
+  notes?: string[]; // fixed notes from the backend (injury rest, monthly saving, "can't book or pay")
   disclaimer: string;
   flags: string[];
+  feasibility?: Feasibility | null;
+  links?: PlanLink[]; // "Book and do" (skills/link_builder.py)
+  budget?: PlanBudget | null; // the user's own budget, split by skills/budget.py
+  image?: PlanImage | null;
+}
+
+export interface Feasibility {
+  label: "realistic" | "at_risk" | "unrealistic";
+  reasons: string[];
+  fix: string | null;
+  wellbeing: string | null;
+}
+
+export interface PlanLink {
+  kind: string; // flight | train | bus | hotel | visa | tickets | resource
+  label: string;
+  url: string;
+  source: string; // "template" or "search: <query>"
+}
+
+export interface PlanBudget {
+  total_inr: number;
+  per_person: boolean;
+  lines: { label: string; percent: number; amount_inr: number }[];
+}
+
+export interface PlanImage {
+  url: string;
+  alt: string;
+  source: string; // unsplash | illustration
+  credit_name: string | null;
+  credit_url: string | null;
+  fallback_url?: string | null; // illustration to show if the photo fails to load
+}
+
+export interface PickedUpFact {
+  key: string;
+  value: string;
 }
 
 /** GET /chat/{thread_id}: the conversation so far, for showing it again after a page refresh. */
@@ -251,6 +349,7 @@ export interface ChatHistory {
   round: number;
   plan: PlanPreview | null;
   goal_id: string | null;
+  picked_up?: PickedUpFact[];
 }
 
 export type ChatEvent =
@@ -258,6 +357,8 @@ export type ChatEvent =
   | { event: "message"; data: { text: string } }
   | { event: "questions"; data: { questions: Question[]; round: number } }
   | { event: "plan"; data: PlanPreview }
+  | { event: "picked_up"; data: { facts: PickedUpFact[] } }
+  | { event: "plan_change"; data: PlanChange }
   | { event: "done"; data: { thread_id: string; goal_id: string | null } }
   | { event: "error"; data: { message: string } };
 
@@ -404,4 +505,65 @@ export interface StepAssigned {
 export interface AccountDeleted {
   teams_deleted: number; // teams I owned, deleted like "Delete team"
   teams_left: number; // teams I was in, left like "Leave team"
+}
+
+// ---- Operations (admin-aim / reviewer-aim) ----
+export type SloStatus = "PASS" | "LIMITED" | "FAIL" | "BLOCKED";
+
+export interface SloEntry {
+  label: string;
+  group: string;
+  kind: "rate" | "zero" | "max_rate" | "seconds" | string;
+  target: number;
+  measured: number;
+  value: number | null;
+  display: string | null;
+  status: SloStatus;
+  failing: string[];
+}
+
+/** GET /admin/slo-report: the latest evaluation run (evaluation/run_evals.py). */
+export interface SloReport {
+  run: string;
+  finished: string;
+  commit: string;
+  models: Record<string, string>;
+  cost: {
+    spent_usd: number;
+    cap_usd: number;
+    calls: number;
+    tokens: Record<string, { input: number; cached: number; output: number; calls: number }>;
+  };
+  slo: Record<string, SloEntry>;
+  counts: Record<SloStatus, number>;
+  judge_agreement: number | null;
+}
+
+/** GET /admin/review-queue: failed eval items for a reviewer. */
+export type ReviewStatus = "open" | "escalated" | "resolved";
+
+/** One thing for a reviewer to look at (backend services/review_service.py). */
+export interface ReviewItem {
+  id: string;
+  source: "feedback" | "safety" | "eval";
+  category: string; // plan | answer | refusal | "refuse: exam_cheating" | "G005: escalation_recall"
+  summary: string; // what the user shared, or the eval reasons; empty for a refusal (no text is ever kept)
+  user_note: string;
+  status: ReviewStatus;
+  note: string; // the reviewer's note
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReviewQueue {
+  run: string | null; // the eval run the eval items come from
+  counts: Record<ReviewStatus, number>;
+  items: ReviewItem[];
+}
+
+export interface FeedbackIn {
+  kind: "plan" | "answer";
+  rating: "up" | "down";
+  excerpt?: string; // only with a 👎: what the user agreed to share
+  note?: string;
 }

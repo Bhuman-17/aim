@@ -13,8 +13,8 @@ its own short database transaction per search.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from functools import cache
 from pathlib import Path
@@ -28,7 +28,7 @@ from app.integrations.web_search import WebSearch
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 MAX_CLARIFY_ROUNDS = 2
-MAX_QUESTIONS_PER_ROUND = 5
+MAX_QUESTIONS_PER_ROUND = 3
 CONVERSATION_WINDOW = 20  # the agents see the last 20 messages
 
 
@@ -47,6 +47,7 @@ class NotePassage(Protocol):
 
 class NotesSearch(Protocol):
     def search(self, question: str, document_ids: list[str] | None = None) -> Sequence[NotePassage]: ...
+    def has_notes(self) -> bool: ...  # the user has uploaded at least one document
 
 
 class InsightFacts(Protocol):
@@ -54,6 +55,20 @@ class InsightFacts(Protocol):
     def period_label(self) -> str: ...
     @property
     def lines(self) -> list[str]: ...  # facts written by code, e.g. "Biology: 3 h 20 min done"
+
+
+class LinkLookup(Protocol):
+    """Which links open a working page (integrations/link_check.py LinkChecker)."""
+
+    def alive(self, urls: Iterable[str]) -> set[str]: ...
+
+
+class ChatReplanner(Protocol):
+    """Re-plans for the asking user (services/chat_service.py ChatReplanner): the change as JSON
+    (PlanChangeOut), or None when there is nothing to move."""
+
+    def clear_today(self) -> dict[str, Any] | None: ...
+    def respread_missed(self) -> dict[str, Any] | None: ...
 
 
 class InsightsLookup(Protocol):
@@ -69,8 +84,12 @@ class AgentDeps:
     search: WebSearch
     today: date  # in the user's time zone
     preferences_note: str = "no preferences saved yet"
+    profile_note: str = ""  # what AIm knows about the user: saved facts and active goals (no health data)
+    memory: dict[str, str] = field(default_factory=dict)  # saved facts (key -> value), e.g. home_city
     notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
     insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
+    links: LinkLookup | None = None  # drops dead search links (None in tests: no network)
+    replanner: ChatReplanner | None = None  # "clear my day" / "I missed two days" (None in most tests)
 
 
 def deps_from(config: RunnableConfig) -> AgentDeps:

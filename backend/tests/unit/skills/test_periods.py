@@ -33,6 +33,13 @@ def test_examples():
     assert period_range(Period.NEXT_7_DAYS, NOW) == (NOW, NOW + timedelta(days=7))
 
 
+def test_last_4_weeks_is_four_whole_weeks_ending_this_sunday():
+    start, end = period_range(Period.LAST_4_WEEKS, NOW)
+    assert start.weekday() == 0 and start.hour == 0
+    assert end - start == timedelta(days=28)
+    assert start <= NOW < end
+
+
 @pytest.mark.parametrize("period", list(Period))
 def test_every_label_is_known(period):
     start, end = period_range(period, NOW)
@@ -47,5 +54,11 @@ def test_ranges_are_ordered_and_past_periods_end_by_tomorrow(naive, period):
     now = naive.replace(tzinfo=IST)
     start, end = period_range(period, now)
     assert start < end
-    if period not in (Period.NEXT_7_DAYS, Period.ALL_TIME, Period.THIS_WEEK, Period.THIS_MONTH):
+    if period not in (
+        Period.NEXT_7_DAYS,
+        Period.ALL_TIME,
+        Period.THIS_WEEK,
+        Period.THIS_MONTH,
+        Period.LAST_4_WEEKS,
+    ):
         assert end <= datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), tzinfo=IST)

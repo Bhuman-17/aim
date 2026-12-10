@@ -9,7 +9,9 @@ Checks, in order:
   1. Code: every step has a source (no model needed for that).
   2. Model: the same safety rules as the Safety Gate, sensible sizes and order.
 An unsafe plan is never shown: the user gets the refusal text instead.
-Other problems get ONE revision by the Curriculum agent. The plan card then flags only steps that
+A MAJOR problem (must_revise: an essential step missing, a step that ignores what the user asked)
+or a step without a source when sources exist gets ONE revision by the Curriculum agent; minor notes
+don't (a revision costs the user ~15 s of waiting). The plan card then flags only steps that
 still have no source ("Step 3 has no source."); the Critic's other notes are not shown to the user.
 
 await_approval() pauses the graph with the plan (LangGraph interrupt). chat_service adds the
@@ -28,6 +30,7 @@ from langgraph.types import interrupt
 from app.agents.common import deps_from, load_prompt
 from app.agents.curriculum_agent import revision_request
 from app.agents.llm import Tier
+from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CriticOutput, Verdict
 from app.agents.state import PilotState
 from app.core.disclaimers import REFUSAL
@@ -48,7 +51,19 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     )
     care = state.get("care_area")
     prompt = f"Goal: {draft['title']} ({draft['plan_shape']})\nCare area: {care or 'none'}\n\n{plan_text}"
-    out = deps.llm.structured(Tier.SMART, CriticOutput, load_prompt("critic"), [HumanMessage(prompt)])
+    system = load_prompt("critic").format(
+        today=deps.today.isoformat(),
+        facts=", ".join(f"{k}: {v}" for k, v in state.get("extracted", {}).items()) or "(none)",
+        playbook_rules=rules_text(chosen(state.get("playbooks"))),
+    )
+    out = deps.llm.structured(Tier.SMART, CriticOutput, system, [HumanMessage(prompt)])
+    # The Critic's view of the goal itself (labels and short text only); plan_service adds the time check.
+    hint = {
+        "label": out.feasibility,
+        "reason": out.feasibility_reason.strip()[:300],
+        "fix": out.fix.strip()[:300],
+    }
+    reviewed: dict[str, Any] = {**draft, "feasibility_hint": hint}
 
     if out.unsafe:
         return {
@@ -59,13 +74,20 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         }
 
     revisions = state.get("revisions", 0)
-    can_improve = not out.approved or (no_source and state.get("sources"))
+    can_improve = (not out.approved and out.must_revise) or (no_source and state.get("sources"))
     if can_improve and revisions < MAX_REVISIONS:
         note = "\n".join([*out.issues, *no_source, out.revision_instructions]).strip()
-        return {"revisions": revisions + 1, "revision_note": note, "phase": "revise"}
+        reason = "must_revise" if out.must_revise and not out.approved else "missing sources"
+        return {
+            "revisions": revisions + 1,
+            "revision_note": note,
+            "revision_reasons": [*state.get("revision_reasons", []), f"{reason}: {note}"[:400]],
+            "phase": "revise",
+            "draft": reviewed,
+        }
 
     # The user sees only the missing-source flags; the Critic's other notes were used for the revision.
-    return {"critic_flags": no_source, "phase": "approval"}
+    return {"critic_flags": no_source, "phase": "approval", "draft": reviewed}
 
 
 def await_approval(state: PilotState) -> dict[str, Any]:

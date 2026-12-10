@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img" aria-label="Your plan">
+  <rect width="640" height="280" fill="#EEF0FF"/>
+  <circle cx="540" cy="60" r="90" fill="#E0E4FF"/>
+  <circle cx="90" cy="250" r="120" fill="#E0E4FF"/>
+  <g fill="none" stroke="#4338CA" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M220 210 L300 100 L340 150 L370 120 L430 210 z"/><path d="M300 100 v-40 l34 12 l-34 12"/>
+  </g>
+</svg>

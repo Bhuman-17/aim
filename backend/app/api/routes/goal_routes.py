@@ -9,15 +9,17 @@ Tested in: tests/integration/test_goal_routes.py
   GET    /api/v1/goals             list my goals and my teams' goals
   GET    /api/v1/goals/{goal_id}   one goal
   POST   /api/v1/goals/{goal_id}/archive
+  GET    /api/v1/goals/{goal_id}/steps        the plan's steps with sources (Goal page)
+  GET    /api/v1/goals/{goal_id}/export.ics   my upcoming sessions as a calendar file (?reminder=15)
 """
 
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import get_user_context
 from app.core.user_context import UserContext
-from app.schemas.goal_schemas import GoalCreate, GoalOut
+from app.schemas.goal_schemas import GoalCreate, GoalOut, GoalStepOut
 from app.services import goal_service
 
 router = APIRouter(prefix="/goals", tags=["goals"])
@@ -41,3 +43,20 @@ def read_goal(goal_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) 
 @router.post("/{goal_id}/archive", response_model=GoalOut)
 def archive_goal(goal_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) -> GoalOut:
     return goal_service.archive_goal(ctx, goal_id)
+
+
+@router.get("/{goal_id}/steps", response_model=list[GoalStepOut])
+def list_steps(goal_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) -> list[GoalStepOut]:
+    return goal_service.list_steps(ctx, goal_id)
+
+
+@router.get("/{goal_id}/export.ics", response_class=Response)
+def export_ics(
+    goal_id: uuid.UUID, reminder: int = Query(0, ge=0, le=60), ctx: UserContext = Depends(get_user_context)
+) -> Response:
+    name, body = goal_service.export_ics(ctx, goal_id, reminder)
+    return Response(
+        content=body,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )

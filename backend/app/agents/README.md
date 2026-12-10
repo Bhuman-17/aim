@@ -4,6 +4,10 @@ The LangGraph planner. `graph.py` wires the nodes; `state.py` holds `PilotState`
 
 Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `insights` | `clarifier` -> `ask_questions` -> `safety_recheck` -> `research` -> `curriculum` -> `critic` -> `await_approval`).
 
+- `router_agent.py` is the Orchestrator: intent + the goal's playbooks (`playbooks/*.json`: expert rules,
+  one example plan, fixed tables such as the budget split). `playbook_library.py` loads them; the one
+  Clarifier / Planner (curriculum) / Critic read the chosen playbooks. "clarify" alone = too vague: a
+  friendly prompt with example goals, no plan. A new kind of goal is a new JSON file, not a new agent.
 - `llm.py`: the only place that talks to OpenAI (`LlmGateway`: structured output + moderation). Tests swap in `tests/fakes/fake_llm.py`.
 - `common.py`: `AgentDeps` (llm, web search, today, preferences, notes search) passed through the graph config, plus prompt and message helpers.
 - `insights_agent.py`: progress questions — input guard, the model picks an allow-listed query + period label, code writes the facts, an output check keeps only numbers from the facts.
@@ -12,3 +16,4 @@ Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `i
 - `schemas.py`: the Pydantic outputs each agent must return.
 - `interrupt()` is only called in nodes that do nothing else (`ask_questions`, `await_approval`), so resuming never repeats a model call.
 - Agents choose labels (shape, step size, lead time, source index) and write text. Every number comes from `skills/`. No SQL here: booking happens in `services/plan_service.py`.
+- `memory_agent.py` (FAST, outside the graph): proposes lasting facts from the user's latest message; `services/memory_service.py` applies `skills/memory_rules.py` and saves them. A saved home city answers the departure-city question (`memory_rules.remembered_facts`).

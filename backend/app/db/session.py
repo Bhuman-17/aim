@@ -66,6 +66,13 @@ def set_current_user(db: Session, user_id: uuid.UUID) -> None:
     db.execute(text("SELECT set_config('app.user_id', :user_id, true)"), {"user_id": str(user_id)})
 
 
+def set_current_roles(db: Session, roles: list[str]) -> None:
+    """Tell Postgres the caller's AIm roles ("reviewer", "admin"), for this transaction only. Only ever
+    from the verified sign-in token (core/roles.py), like app.user_id; row-level security on the
+    review queue reads it (migration 0015, app_is_reviewer())."""
+    db.execute(text("SELECT set_config('app.roles', :roles, true)"), {"roles": ",".join(roles)})
+
+
 def get_or_create_user_id(db: Session, sub: str, email: str | None, name: str | None) -> uuid.UUID:
     """
     Find (or create, on first sign-in) the AIm user for an Auth0 id, and keep their email current.

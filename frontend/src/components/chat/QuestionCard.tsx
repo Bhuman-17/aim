@@ -1,6 +1,8 @@
 // QuestionCard.tsx — The Clarifier's questions as tap chips (plus a date picker or "Other" text).
 // Called by: pages/ChatPage.tsx.  Tested in: pages/ChatPage.test.tsx.
 // Dates and numbers come from the user's own taps here, never from the model (CLAUDE.md rule 1).
+// multi_select questions let several chips be on at once (plus "Other"); the answer is sent as one
+// comma-separated string.
 import { useState } from "react";
 import type { Question } from "../../types/api";
 
@@ -18,15 +20,27 @@ const chip = (selected: boolean) =>
 export function QuestionCard({ questions, disabled, onSubmit }: Props) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [otherOpen, setOtherOpen] = useState<Record<string, boolean>>({});
+  const [picked, setPicked] = useState<Record<string, string[]>>({});
   const set = (id: string, value: string) => setAnswers((a) => ({ ...a, [id]: value }));
-  const missing = questions.filter((q) => !answers[q.id]?.trim()).length;
+  const toggle = (id: string, value: string) =>
+    setPicked((p) => {
+      const now = p[id] ?? [];
+      return { ...p, [id]: now.includes(value) ? now.filter((v) => v !== value) : [...now, value] };
+    });
+  const answerOf = (q: Question): string => {
+    if (!q.multi_select) return answers[q.id] ?? "";
+    const parts = [...(picked[q.id] ?? [])];
+    if (otherOpen[q.id] && answers[q.id]?.trim()) parts.push(answers[q.id].trim());
+    return parts.join(", ");
+  };
+  const missing = questions.filter((q) => !answerOf(q).trim()).length;
 
   return (
     <form
       className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (missing === 0) onSubmit(answers);
+        if (missing === 0) onSubmit(Object.fromEntries(questions.map((q) => [q.id, answerOf(q)])));
       }}
     >
       <p className="text-sm text-muted">A few quick questions so the plan fits you.</p>
@@ -34,9 +48,20 @@ export function QuestionCard({ questions, disabled, onSubmit }: Props) {
         const isOption = q.options.some((o) => o.value === answers[q.id]);
         return (
           <fieldset key={q.id} className="flex flex-col gap-2">
-            <legend className="mb-2 font-medium">{q.text}</legend>
+            <legend className="mb-2 font-medium">
+              {q.text}
+              {q.multi_select && <span className="ml-2 text-xs font-normal text-muted">Pick all that apply</span>}
+            </legend>
             <div className="flex flex-wrap gap-2">
-              {q.options.map((o) => (
+              {q.multi_select && q.options.map((o) => {
+                const on = (picked[q.id] ?? []).includes(o.value);
+                return (
+                  <button type="button" key={o.value} aria-pressed={on} className={chip(on)} onClick={() => toggle(q.id, o.value)}>
+                    {o.label}
+                  </button>
+                );
+              })}
+              {!q.multi_select && q.options.map((o) => (
                 <button
                   type="button"
                   key={o.value}
@@ -56,6 +81,10 @@ export function QuestionCard({ questions, disabled, onSubmit }: Props) {
                   aria-pressed={!!otherOpen[q.id]}
                   className={chip(!!otherOpen[q.id])}
                   onClick={() => {
+                    if (q.multi_select) {
+                      setOtherOpen((s) => ({ ...s, [q.id]: !s[q.id] }));
+                      return;
+                    }
                     setOtherOpen((s) => ({ ...s, [q.id]: true }));
                     if (isOption) set(q.id, "");
                   }}

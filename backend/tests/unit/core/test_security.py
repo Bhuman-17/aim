@@ -112,3 +112,20 @@ def test_protected_routes_refuse_bad_tokens_before_any_database_work(auth0):
     chat = client.post("/api/v1/chat", json={"message": "hi"}, headers={"Authorization": bearer("x.y.z")})
     assert chat.status_code == 401
     assert client.get("/api/v1/health").status_code == 200  # the health check needs no token
+
+
+def test_roles_come_from_the_namespaced_claim_and_only_strings_count(auth0):
+    token = auth0.token(**{f"{NAMESPACE}/roles": ["user-aim", "admin-aim", 7, "", "admin-aim"]})
+    assert security.claims_from_header(bearer(token)).roles == ("admin-aim", "user-aim")
+    assert security.claims_from_header(bearer(auth0.token())).roles == ()
+    not_a_list = auth0.token(**{f"{NAMESPACE}/roles": "admin-aim"})
+    assert security.claims_from_header(bearer(not_a_list)).roles == ()
+
+
+def test_local_login_roles_come_from_local_user_roles(monkeypatch):
+    settings = Settings(_env_file=None, auth_mode="local", local_user_roles="admin-aim, reviewer-aim")  # type: ignore[call-arg]
+    monkeypatch.setattr(security, "get_settings", lambda: settings)
+    assert security.claims_from_header(None).roles == ("admin-aim", "reviewer-aim")
+    plain = Settings(_env_file=None, auth_mode="local")  # type: ignore[call-arg]
+    monkeypatch.setattr(security, "get_settings", lambda: plain)
+    assert security.claims_from_header(None).roles == ()

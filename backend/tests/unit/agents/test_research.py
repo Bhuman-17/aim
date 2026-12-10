@@ -1,0 +1,99 @@
+"""
+test_research.py — The Researcher runs the playbook's own searches with the user's facts, and the
+Planner turns them (plus URL templates) into "Book and do" links and a budget, never inventing one.
+
+Called by: pytest
+Calls:     app/agents/curriculum_agent.py (research, plan_extras), tests/fakes/fake_llm.py
+Tested in: (this file)
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from app.agents.common import AgentDeps
+from app.agents.curriculum_agent import plan_extras, playbook_queries, research
+from app.integrations.web_search import SearchResult
+from tests.fakes.fake_llm import FakeLlm, FakeSearch
+
+DUBAI: dict[str, Any] = {
+    "goal_title": "Family trip to Dubai",
+    "playbooks": ["travel"],
+    "extracted": {
+        "destination": "Dubai",
+        "start_date": "2026-12-25",
+        "end_date": "2026-12-31",
+        "budget_inr": "300000",
+        "party": "family",
+    },
+    "answers": {"origin": "Mumbai"},
+}
+
+
+def _config(search: FakeSearch) -> Any:
+    deps = AgentDeps(llm=FakeLlm({}), search=search, today=date(2026, 12, 9))
+    return {"configurable": {"deps": deps}}
+
+
+def test_playbook_queries_are_filled_with_the_users_facts() -> None:
+    assert playbook_queries(DUBAI) == [  # type: ignore[arg-type]
+        "Dubai tourist visa official website for Indian citizens",
+        "Dubai top attractions official tickets",
+    ]
+    # an Indian destination needs no visa search
+    goa = {"playbooks": ["travel"], "extracted": {"destination": "Goa"}}
+    assert playbook_queries(goa) == ["Goa top attractions official tickets"]  # type: ignore[arg-type]
+    # a query whose fact is missing is skipped, not guessed
+    assert playbook_queries({"playbooks": ["travel"], "extracted": {}}) == []  # type: ignore[arg-type]
+
+
+def test_research_tags_playbook_results_with_their_query() -> None:
+    search = FakeSearch(
+        [
+            SearchResult("UAE visa", "https://u.ae/en/visa", "Official"),
+            SearchResult("Blog", "https://blog.example.com/dubai", "Tips"),
+        ]
+    )
+    sources = research(DUBAI, _config(search))["sources"]  # type: ignore[arg-type]
+    calls = dict(search.calls)  # the searches run in parallel: any order
+    assert len(calls) == 3  # general guide + 2 playbook queries
+    limited = [q for q, domains in calls.items() if domains]
+    assert limited == ["Dubai tourist visa official website for Indian citizens"]
+    assert "gov.ae" in calls[limited[0]]
+    assert [s["url"] for s in sources] == ["https://u.ae/en/visa", "https://blog.example.com/dubai"]
+    # found again by the visa search: tagged with that query, not listed twice
+    assert sources[0]["query"] == "Dubai tourist visa official website for Indian citizens"
+
+
+def test_plan_extras_build_links_and_budget() -> None:
+    sources = [
+        {
+            "kind": "url",
+            "title": "Blog",
+            "url": "https://blog.example.com/v",
+            "snippet": "",
+            "query": "Dubai tourist visa official website for Indian citizens",
+        },
+        {
+            "kind": "url",
+            "title": "ICP",
+            "url": "https://icp.gov.ae/en/",
+            "snippet": "",
+            "query": "Dubai tourist visa official website for Indian citizens",
+        },
+    ]
+    extras = plan_extras(DUBAI, sources)  # type: ignore[arg-type]
+    kinds = {link["kind"]: link for link in extras["links"]}
+    assert set(kinds) == {"flight", "hotel", "visa"}
+    assert "BOM" in kinds["flight"]["url"] and kinds["flight"]["source"] == "template"
+    assert kinds["visa"]["url"] == "https://icp.gov.ae/en/"
+    assert kinds["visa"]["source"].startswith("search: ")
+    assert extras["budget"]["total_inr"] == 300_000
+    assert sum(line["amount_inr"] for line in extras["budget"]["lines"]) == 300_000
+    assert extras["playbook"] == "travel" and extras["image_query"] == "Dubai"
+
+
+def test_no_budget_or_links_for_a_goal_without_them() -> None:
+    extras = plan_extras({"playbooks": ["exam"], "goal_title": "GATE"}, [])  # type: ignore[arg-type]
+    assert extras["links"] == [] and extras["budget"] is None

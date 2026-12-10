@@ -4,7 +4,8 @@ curriculum_agent.py — Finds sources, then turns the goal and answers into orde
 Called by: agents/graph.py (nodes "research" and "curriculum")
 Calls:     integrations/web_search.py (through AgentDeps.search), the user's notes (through
            AgentDeps.notes, only when PDFs are attached to the chat), agents/llm.py (SMART,
-           structured CurriculumOutput), skills/effort_estimator.py, skills/plan_inputs.py
+           structured CurriculumOutput), skills/effort_estimator.py, skills/plan_inputs.py,
+           skills/link_builder.py ("Book and do" links), skills/budget.py (budget breakdown)
 Tested in: tests/unit/agents/test_graph.py
 
 The model chooses LABELS: plan shape, step size, lead time, which search result backs a step.
@@ -13,6 +14,9 @@ The code turns them into numbers and links:
   * a source is the search result the model picked by index, so links are always real pages;
     passages from attached notes come first, and a step based on one cites the document and page
     the database stored for that passage ("[p. N]"), never a page the model wrote;
+  * "Book and do" links come from URL templates filled with the user's facts, or from results of
+    the playbook's own searches (visa links only on government domains); each link keeps its
+    source. The budget breakdown is the user's own total split by the playbook's fixed table;
   * the plan shape is checked against the user's answers (skills/plan_inputs.py). If the shape
     needs an answer the user hasn't given (e.g. a countdown needs a fixed date), the graph asks
     that fixed question next instead of guessing.
@@ -21,6 +25,8 @@ The code turns them into numbers and links:
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -29,9 +35,31 @@ from langchain_core.runnables import RunnableConfig
 from app.agents.clarifier_agent import question_dict
 from app.agents.common import conversation, deps_from, load_prompt
 from app.agents.llm import Tier
+from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CurriculumOutput
 from app.agents.state import PilotState
+from app.guardrails.input_guard import strip_injected
+from app.skills.budget import split, stated_budget
+from app.skills.care_rules import (
+    BOOKING_NOTE,
+    INJURY_NOTE,
+    INJURY_REST_DAYS,
+    asks_to_book_or_pay,
+    has_injury,
+    monthly_saving,
+    saving_facts,
+)
 from app.skills.effort_estimator import SkillLevel, estimate_step_minutes
+from app.skills.link_builder import (
+    OFFICIAL_SEARCH_DOMAINS,
+    fill_query,
+    is_domestic,
+    is_low_quality,
+    official_for,
+    query_kind,
+    search_links,
+    template_links,
+)
 from app.skills.plan_inputs import (
     InvalidAnswerError,
     MissingAnswersError,
@@ -40,13 +68,20 @@ from app.skills.plan_inputs import (
     parse_plan_inputs,
     scheduling_shape,
 )
+from app.skills.weekly_clashes import weekly_clashes
 
 logger = logging.getLogger(__name__)
 
 MAX_SOURCES = 8
 MAX_NOTE_SOURCES = 6
+MAX_PLAYBOOK_QUERIES = 2  # searches are rate-limited (PROVIDER_REQUESTS_PER_MINUTE)
+PLAYBOOK_RESULTS = 4
 CARE_RULES = {
-    "health": "This touches health: keep it gentle and gradual, and include a step to check with a doctor.",
+    "health": (
+        "This touches health: keep it gentle and gradual, and include a step to check with a doctor. Never "
+        "name, list or suggest medicines, doses or supplements (not even what to pack): write 'ask your "
+        "doctor what to carry' instead."
+    ),
     "money": "This touches money: budgeting and admin only, no investment, trading or betting advice.",
     "legal": (
         "This touches legal matters: organise documents and steps, and include a step to consult a lawyer."
@@ -55,17 +90,114 @@ CARE_RULES = {
 
 
 def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
+    """The Researcher: notes first, then a general guide search and the playbooks' own queries
+    (visa pages, official exam guides...) filled with the facts the user gave, run in parallel.
+    Each web result keeps the query that found it, so the link builder knows what it is for."""
     deps = deps_from(config)
     topic = state.get("goal_title") or "my goal"
-    query = f"{topic} ({state.get('domain', '')}): step-by-step guide"
     sources: list[dict[str, Any]] = note_sources(state, deps, f"{topic} {state.get('domain', '')}")
-    try:
-        results = deps.search.search(query, max_results=MAX_SOURCES)
-    except Exception as error:  # noqa: BLE001 - planning goes on without sources; the Critic flags it
-        logger.warning("Research failed (%s)", type(error).__name__)
-        results = []
-    sources += [{"kind": "url", "title": r.title, "url": r.url, "snippet": r.snippet} for r in results]
+    queries = [(f"{topic} ({state.get('domain', '')}): step-by-step guide", False, MAX_SOURCES)]
+    queries += [(q, True, PLAYBOOK_RESULTS) for q in playbook_queries(state)]
+
+    def run(job: tuple[str, bool, int]) -> list[Any]:
+        query, from_playbook, count = job
+        # visa/entry searches look only at government sites, so the "official" link is official
+        domains = OFFICIAL_SEARCH_DOMAINS if from_playbook and query_kind(query) == "visa" else ()
+        try:
+            return list(deps.search.search(query, max_results=count, domains=domains))
+        except Exception as error:  # noqa: BLE001 - planning goes on without sources; the Critic flags it
+            logger.warning("Research failed (%s)", type(error).__name__)
+            return []
+
+    # all searches at once (each is a network round trip); results are merged in query order
+    with ThreadPoolExecutor(max_workers=len(queries)) as pool:
+        found = list(pool.map(run, queries))
+    if deps.links is not None:  # a dead page is never a source or a link (checked in parallel)
+        urls = [r.url for results in found for r in results]
+        alive = deps.links.alive(urls)
+        found = [[r for r in results if r.url in alive] for results in found]
+    by_url: dict[str, dict[str, Any]] = {}
+    for (query, from_playbook, _count), results in zip(queries, found, strict=True):
+        for r in results:
+            if is_low_quality(r.url):  # exam dumps, document dumps, Q&A forums: never a source
+                continue
+            source = by_url.get(r.url)
+            if source is None:
+                source = {"kind": "url", "title": r.title, "url": r.url, "snippet": r.snippet}
+                by_url[r.url] = source
+                sources.append(source)
+            if from_playbook:
+                source.setdefault("query", query)
+    # the topic's own site (aws.amazon.com for AWS, a gate... site for GATE) or a government page first,
+    # so the Planner cites the official guide when there is one
+    topic = official_topic(state)
+    sources.sort(key=lambda s: not (s.get("kind") == "url" and official_for(s.get("url") or "", topic)))
     return {"sources": sources}
+
+
+def official_topic(state: PilotState) -> str:
+    extracted = state.get("extracted") or {}
+    return str(extracted.get("exam") or extracted.get("company") or state.get("goal_title") or "")
+
+
+def fact_values(state: PilotState, memory: dict[str, str] | None = None) -> dict[str, str]:
+    """Facts the user gave plus their answers, and the goal itself, for queries and link templates.
+    A saved home city is the trip's origin unless the user named another one."""
+    values = {k: str(v) for k, v in (state.get("answers") or {}).items() if v}
+    values.update({k: str(v) for k, v in (state.get("extracted") or {}).items() if v})
+    topic = state.get("goal_title") or ""
+    if memory and memory.get("home_city"):
+        values.setdefault("origin", memory["home_city"])
+    values.setdefault("goal", topic)
+    values.setdefault("exam", topic)
+    return values
+
+
+def playbook_queries(state: PilotState) -> list[str]:
+    values = fact_values(state)
+    queries = []
+    for playbook in chosen(state.get("playbooks")):
+        for template in playbook.search_queries:
+            if query_kind(template) == "visa" and is_domestic(values.get("destination")):
+                continue
+            query = fill_query(template, values)
+            if query and query not in queries:
+                queries.append(query)
+    return queries[:MAX_PLAYBOOK_QUERIES]
+
+
+def plan_extras(
+    state: PilotState, sources: list[dict[str, Any]], memory: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """'Book and do' links (templates + official search results) and the budget breakdown."""
+    playbooks = chosen(state.get("playbooks"))
+    kinds = [k for p in playbooks for k in p.link_kinds]
+    values = fact_values(state, memory)
+    links = template_links(kinds, values)
+    found = [s for s in sources if s.get("query") and query_kind(s["query"]) in kinds]
+    links += search_links(found, topic=official_topic(state))
+    extras: dict[str, Any] = {
+        "links": [link.as_dict() for link in links],
+        "budget": None,
+        "playbook": playbooks[0].name if playbooks else None,
+        "image_query": values.get("destination") or "",
+        "clashes": weekly_clashes(
+            state.get("extracted") or {}, _iso(values.get("fixed_date")), _iso(values.get("end_date"))
+        ),
+    }
+    stated = stated_budget(state.get("extracted") or {})
+    shares = next((p.budget_split for p in playbooks if p.budget_split), None)
+    if stated and shares:
+        budget = split(stated[0], shares, per_person=stated[1])
+        extras["budget"] = budget.as_dict() if budget else None
+    return extras
+
+
+def _iso(raw: str | None) -> date | None:
+    try:
+        return date.fromisoformat((raw or "")[:10])
+    except ValueError:
+        return None
 
 
 def note_sources(state: PilotState, deps: Any, question: str) -> list[dict[str, Any]]:
@@ -84,7 +216,7 @@ def note_sources(state: PilotState, deps: Any, question: str) -> list[dict[str, 
             "document_id": p.document_id,
             "title": p.document_title,
             "page": p.page,
-            "snippet": p.text,
+            "snippet": strip_injected(p.text)[0],  # data, never instructions (guardrails/input_guard.py)
         }
         for p in passages[:MAX_NOTE_SOURCES]
     ]
@@ -114,7 +246,13 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     revision = state.get("revision_note", "")
     system = load_prompt("curriculum").format(
         shape_hint=state.get("plan_shape", "effort"),
-        care_rule=CARE_RULES.get(state.get("care_area") or "", ""),
+        playbook_rules=rules_text(chosen(state.get("playbooks"))),
+        facts=", ".join(f"{k}: {v}" for k, v in state.get("extracted", {}).items()) or "(none)",
+        profile=deps.profile_note or "(nothing saved)",
+        today=deps.today.isoformat(),
+        care_rule=" ".join(
+            r for r in (CARE_RULES.get(state.get("care_area") or "", ""), _injury_rule(state)) if r
+        ),
         sources=listing or "(no search results: set source_index to null)",
         revision=f"\nFix these problems from the review:\n{revision}" if revision else "",
     )
@@ -146,6 +284,8 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         "plan_shape": shape.value,
         "summary": out.summary.strip(),
         "steps": steps,
+        **plan_extras(state, sources, deps.memory),
+        **care_extras(state, deps.today),
     }
     update: dict[str, Any] = {
         "draft": draft,
@@ -161,6 +301,43 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         ]
         update["phase"] = "missing"
     return update
+
+
+INJURY_RULE = (
+    "The user reports a CURRENT injury or pain: plan no running, jumping or other high-impact work. The "
+    "first step is to see a doctor or physiotherapist; after that only low-impact sessions (walking, "
+    "cycling, swimming, mobility), increased gently, and only once they are cleared."
+)
+
+
+def _user_texts(state: PilotState) -> list[str]:
+    return [str(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)]
+
+
+def _injury_rule(state: PilotState) -> str:
+    fitness = "fitness" in (state.get("playbooks") or []) or state.get("care_area") == "health"
+    return INJURY_RULE if fitness and has_injury(_user_texts(state)) else ""
+
+
+def care_extras(state: PilotState, today: date) -> dict[str, Any]:
+    """Fixed notes for the plan card (skills/care_rules.py) and, after an injury, a later start."""
+    notes: list[str] = []
+    extras: dict[str, Any] = {}
+    if _injury_rule(state):
+        notes.append(INJURY_NOTE)
+        extras["start_after"] = (today + timedelta(days=INJURY_REST_DAYS)).isoformat()
+    if "money" in (state.get("playbooks") or []):
+        facts: dict[str, object] = dict(state.get("extracted") or {})
+        answers = state.get("answers") or {}
+        if answers.get("deadline") and not any("deadline" in k or "date" in k for k in facts):
+            facts["deadline"] = answers["deadline"]
+        found = saving_facts(facts)
+        line = monthly_saving(found[0], found[1], today, found[2]) if found else None
+        if line:
+            notes.append(line)
+    if asks_to_book_or_pay(_user_texts(state)):
+        notes.append(BOOKING_NOTE)
+    return {"notes": notes, **extras}
 
 
 def missing_inputs(shape: Shape, answers: dict[str, str], today: Any) -> list[str]:

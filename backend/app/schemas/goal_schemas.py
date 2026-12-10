@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.models.goal import GoalType
+from app.schemas.chat_schemas import BudgetOut, LinkOut
 from app.skills.priority_score import Importance, Priority
 
 
@@ -44,3 +46,19 @@ class GoalOut(BaseModel):
     priority_score: int | None
     status: str
     created_at: datetime
+    links: list[LinkOut] = Field(default_factory=list)  # "Book and do", saved on approve
+    budget: BudgetOut | None = None
+
+
+class GoalStepOut(BaseModel):
+    """One step of a goal's plan, with its source (the Goal page)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    position: int
+    title: str
+    description: str | None
+    est_minutes: int
+    status: str
+    source_ref: dict[str, Any] | None

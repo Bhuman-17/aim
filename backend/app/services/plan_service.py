@@ -2,7 +2,8 @@
 plan_service.py — Turns a draft plan into a timetable preview, and books it once approved.
 
 Called by: services/chat_service.py (preview when the graph pauses for approval; booking on approve)
-Calls:     services/calendar_service.py (free time), skills/plan_inputs.py, skills/scheduler.py,
+Calls:     services/calendar_service.py (free time), integrations/images.py (plan picture),
+           skills/plan_inputs.py, skills/scheduler.py,
            skills/backward_scheduler.py, skills/routine_planner.py, skills/priority_score.py,
            repositories/goal_repository.py, repositories/step_repository.py
 Tested in: tests/unit/services/test_plan_service.py (compute_schedule, no database)
@@ -20,19 +21,29 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.disclaimers import CARE_NOTES, PLAN_PREVIEW_LINE
 from app.core.user_context import UserContext
+from app.integrations.images import get_image_finder
 from app.models.goal import Goal, GoalAnswer, GoalStatus
 from app.models.step import Step
 from app.models.work_session import WorkSession
 from app.repositories import goal_repository, step_repository, user_repository
-from app.schemas.chat_schemas import PlanPreviewOut, PreviewSession, PreviewStep
+from app.schemas.chat_schemas import (
+    BudgetOut,
+    FeasibilityOut,
+    ImageOut,
+    LinkOut,
+    PlanPreviewOut,
+    PreviewSession,
+    PreviewStep,
+)
 from app.services import calendar_service
 from app.skills.backward_scheduler import CountdownTask, LeadTime, plan_countdown
+from app.skills.feasibility import Feasibility, assess
 from app.skills.plan_inputs import PlanInputs, Shape, parse_plan_inputs, scheduling_shape
 from app.skills.priority_score import Importance, Priority, calculate_priority_score
 from app.skills.routine_planner import place_routine, progression
@@ -78,6 +89,10 @@ def compute_schedule(
     """Pure: the timetable for a draft plan in the given free time (no database, no model)."""
     steps = draft["steps"]
     ends_on = plan_window(inputs, now, tz)
+    if draft.get("start_after"):  # e.g. a week of rest after an injury (skills/care_rules.py)
+        start = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), tz)
+        free_slots = [TimeBlock(max(b.start, start), b.end) for b in free_slots if b.end > start]
+        free_slots = [b for b in free_slots if b.minutes >= MIN_SLOT_MINUTES]
     rules = rules_for_focus(focus, max_sessions_per_day)
     available = sum(slot.minutes for slot in free_slots)
 
@@ -159,6 +174,7 @@ def build_preview(
     outcome = _outcome(ctx, draft, inputs)
     titles = {s["position"]: s["title"] for s in draft["steps"]}
     assert outcome.ends_on is not None
+    feasibility = _feasibility(ctx, draft, outcome)
     return PlanPreviewOut(
         title=draft["title"],
         domain=draft["domain"],
@@ -188,8 +204,52 @@ def build_preview(
         ends_on=outcome.ends_on,
         care_area=care_area,
         care_note=CARE_NOTES.get(care_area or ""),
+        notes=list(draft.get("notes") or []),
         disclaimer=PLAN_PREVIEW_LINE,
         flags=flags,
+        feasibility=FeasibilityOut(
+            label=feasibility.label,
+            reasons=feasibility.reasons,
+            fix=feasibility.fix,
+            wellbeing=feasibility.wellbeing,
+        ),
+        links=[LinkOut(**link) for link in draft.get("links", [])],
+        budget=BudgetOut(**draft["budget"]) if draft.get("budget") else None,
+        image=ImageOut(**_image(draft)),
+    )
+
+
+def _image(draft: dict[str, Any]) -> dict[str, Any]:
+    query = draft.get("image_query") or draft["title"]
+    return get_image_finder().for_plan(query, draft.get("playbook")).as_dict()
+
+
+WELLBEING_DAYS = 14  # the wellbeing check looks at the next two weeks
+
+
+def _feasibility(ctx: UserContext, draft: dict[str, Any], outcome: ScheduleOutcome) -> Feasibility:
+    """Time (code) + the Critic's scope label + the wellbeing check, worst wins (skills/feasibility.py)."""
+    assert outcome.ends_on is not None
+    now = ctx.now()
+    end = min(outcome.ends_on, now + timedelta(days=WELLBEING_DAYS))
+    busy: dict[Any, int] = {}
+    blocks = calendar_service.busy_blocks(ctx, now, end) if end > now else []
+    blocks += [block for _, block in outcome.sessions if block.start < end]
+    for block in blocks:
+        day = block.start.astimezone(ctx.tz).date()
+        busy[day] = busy.get(day, 0) + block.minutes
+    hint = draft.get("feasibility_hint") or {}
+    return assess(
+        outcome.needed_minutes,
+        outcome.available_minutes,
+        outcome.leftover_minutes,
+        now,
+        outcome.ends_on,
+        scope_label=hint.get("label"),
+        scope_reason=hint.get("reason"),
+        scope_fix=hint.get("fix"),
+        busy_minutes_by_day=busy,
+        clashes=draft.get("clashes") or [],
     )
 
 
@@ -222,6 +282,8 @@ def approve_plan(
                 outcome.ends_on.date(), Priority.MEDIUM, Importance.NORMAL, ctx.now().date()
             ),
             status=GoalStatus.PLANNED,
+            links=[LinkOut(**link).model_dump() for link in draft.get("links", [])],
+            budget=BudgetOut(**draft["budget"]).model_dump() if draft.get("budget") else None,
         ),
     )
     labels = {

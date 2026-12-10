@@ -2,7 +2,7 @@
 main.py — Creates the FastAPI app: settings, logging, errors, CORS, security headers, routers.
 
 Called by: uvicorn (`uv run uvicorn app.main:app --reload`) and the Dockerfile
-Calls:     core/*, api/routes/*
+Calls:     core/*, api/routes/*, jobs/reminders.py (the reminder job, in the lifespan)
 Tested in: tests/unit/api/test_app_security.py (starts, health, CORS, headers, production refusals)
 
 Production (APP_ENV=production): the app refuses to start while Settings.production_problems() is
@@ -17,15 +17,19 @@ offers is registered below, under the /api/v1 prefix.
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    admin_routes,
     calendar_routes,
     chat_routes,
     document_routes,
     event_routes,
+    feedback_routes,
     goal_routes,
     health_routes,
     me_routes,
@@ -38,8 +42,19 @@ from app.core.config import get_settings
 from app.core.errors import add_error_handlers
 from app.core.logging import configure_logging
 from app.core.security_headers import add_security_headers
+from app.jobs.reminders import start_scheduler, stop_scheduler
 
 API_PREFIX = "/api/v1"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """The reminder job runs while the app runs (jobs/reminders.py; REMINDER_ENGINE_ENABLED=false: off)."""
+    scheduler = start_scheduler()
+    try:
+        yield
+    finally:
+        stop_scheduler(scheduler)
 
 
 def create_app() -> FastAPI:
@@ -63,6 +78,7 @@ def create_app() -> FastAPI:
         docs_url="/docs" if docs else None,
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,
+        lifespan=lifespan,
     )
     app.add_middleware(
         CORSMiddleware,
@@ -87,6 +103,8 @@ def create_app() -> FastAPI:
         document_routes.router,
         progress_routes.router,
         team_routes.router,
+        admin_routes.router,
+        feedback_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

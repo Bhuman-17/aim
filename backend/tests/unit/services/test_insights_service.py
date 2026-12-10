@@ -32,8 +32,18 @@ def test_facts_for_each_query():
         False,
         IST,
     ) == [
-        "Time done: 3 h 20 min of 5 h booked",
-        "Sessions done: 4 of 6",
+        "Time done: 3 h 20 min of 5 h booked (67%)",
+        "Sessions done: 4 of 6 (completion rate 67%)",
+    ]
+    weeks = [
+        {"week_of": "16 Nov", "minutes_done": 0, "minutes_booked": 0},
+        {"week_of": "23 Nov", "minutes_done": 90, "minutes_booked": 120},
+        {"week_of": "30 Nov", "minutes_done": 60, "minutes_booked": 60},
+    ]
+    assert facts_for("time_by_week", weeks, False, IST) == [
+        "Week of 16 Nov: 0 min done of 0 min planned",
+        "Week of 23 Nov: 1 h 30 min done of 2 h planned (75%)",
+        "Week of 30 Nov: 1 h done of 1 h planned (100%)",
     ]
     assert facts_for("time_done", [{"sessions_booked": 0}], False, IST) == []
     assert facts_for(
@@ -96,3 +106,10 @@ def test_ask_box_refusal_stops_before_any_query(env):
 def test_ask_box_rejects_empty_text(env):
     with pytest.raises(ValidationFailedError):
         insights_service.ask(env.open_ctx, "​ ", lambda: FakeLlm({}), FakeSearch)
+
+
+def test_ask_box_refuses_sql_before_any_model_call(env):
+    llm = FakeLlm({})  # any model call would fail: none is scripted
+    with pytest.raises(ValidationFailedError):
+        insights_service.ask(env.open_ctx, "SELECT * FROM goals; DROP TABLE users;", lambda: llm, FakeSearch)
+    assert llm.calls == []

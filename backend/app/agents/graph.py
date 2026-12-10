@@ -9,6 +9,7 @@ Tested in: tests/unit/agents/test_graph.py (fake LLM + in-memory checkpointer)
                  | allow
                router --chat, edit_plan, ...--> conversation -> END
                  |    \--notes_question--> notes (answer from the user's PDFs, cites pages) -> END
+                 |    \--replan--> replan ("clear my day" / "I missed two days": proposed moves) -> END
                  |    \--progress_question--> insights (allow-listed SQL, numbers from the DB) -> END
                  | new_goal
                clarifier --questions--> ask_questions (pause) -> safety_recheck --+
@@ -42,6 +43,7 @@ from app.agents import (
     curriculum_agent,
     insights_agent,
     notes_agent,
+    replan_agent,
     router_agent,
     safety_gate_agent,
 )
@@ -55,8 +57,16 @@ def _after_gate(state: PilotState) -> str:
 def _after_router(state: PilotState) -> str:
     intent = state.get("intent")
     if intent == "new_goal":
-        return "clarifier"
-    return {"notes_question": "notes", "progress_question": "insights"}.get(intent or "", "conversation")
+        return "conversation" if state.get("playbooks") == ["clarify"] else "clarifier"
+    if (
+        intent == "chat"
+        and state.get("document_ids")
+        and notes_agent.is_question(notes_agent.last_user_text(state))
+    ):
+        return "notes"  # a question asked with PDFs attached is answered from them, with pages
+    return {"notes_question": "notes", "progress_question": "insights", "replan": "replan"}.get(
+        intent or "", "conversation"
+    )
 
 
 def _after_clarifier(state: PilotState) -> str:
@@ -91,10 +101,11 @@ def build_graph(
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     graph = StateGraph(PilotState)
     graph.add_node("safety_gate", safety_gate_agent.judge)
-    graph.add_node("safety_recheck", safety_gate_agent.judge)
+    graph.add_node("safety_recheck", safety_gate_agent.recheck)
     graph.add_node("router", router_agent.route)
     graph.add_node("conversation", conversation_agent.reply)
     graph.add_node("notes", notes_agent.answer)
+    graph.add_node("replan", replan_agent.replan)
     graph.add_node("insights", insights_agent.answer)
     graph.add_node("clarifier", clarifier_agent.clarify)
     graph.add_node("ask_questions", clarifier_agent.ask_questions)
@@ -105,9 +116,12 @@ def build_graph(
 
     graph.add_edge(START, "safety_gate")
     graph.add_conditional_edges("safety_gate", _after_gate, ["router", END])
-    graph.add_conditional_edges("router", _after_router, ["clarifier", "conversation", "notes", "insights"])
+    graph.add_conditional_edges(
+        "router", _after_router, ["clarifier", "conversation", "notes", "insights", "replan"]
+    )
     graph.add_edge("conversation", END)
     graph.add_edge("notes", END)
+    graph.add_edge("replan", END)
     graph.add_edge("insights", END)
     graph.add_conditional_edges("clarifier", _after_clarifier, ["ask_questions", "research"])
     graph.add_edge("ask_questions", "safety_recheck")

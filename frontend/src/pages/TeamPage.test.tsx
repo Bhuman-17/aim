@@ -105,7 +105,7 @@ test("an owner manages roles, invites (with a copy link when email fails) and sh
   fireEvent.change(await screen.findByLabelText("Goal to share"), { target: { value: "g9" } });
   fireEvent.click(screen.getByRole("button", { name: "Share with team" }));
   await waitFor(() => expect(share).toHaveBeenCalledWith("t1", "g9"));
-});
+}, 15_000); // many steps in one test; slow on a busy machine
 
 test("assigning a step says how many sessions moved and overlap busy time", async () => {
   vi.spyOn(teamsApi, "get").mockResolvedValue(team("owner"));

@@ -1,0 +1,37 @@
+{
+  "name": "fitness",
+  "label": "Fitness",
+  "router_hint": "running, gym, weight loss, yoga, sports, strength, steps, swimming",
+  "default_shape": "routine",
+  "skip_fixed": [],
+  "clarify_focus": [
+    "any injuries or health conditions (ask kindly)",
+    "equipment or place (home/gym/park)",
+    "preferred time of day"
+  ],
+  "expert_rules": [
+    "Safe pace only: weight loss at most about 0.5-1 kg a week; never crash diets or very low calories.",
+    "Beginners start with walk/run intervals; increase running volume by at most about 10% a week.",
+    "From zero: 5K needs about 8 weeks, 10K about 10-12 weeks, a half marathon about 12-16 weeks, a marathon about 18+ weeks. Shorter is unrealistic: say so and offer a safe goal.",
+    "At least 1-2 rest days a week; strength 2-3 times a week for beginners.",
+    "Pain, swelling or a medical condition: advise seeing a doctor or physiotherapist first; no running until cleared; no diagnosis or medication advice.",
+    "Respect the time of day the user gave (mornings only = sessions in the morning)."
+  ],
+  "search_queries": [
+    "{goal} beginner plan official guide"
+  ],
+  "link_kinds": [
+    "resource"
+  ],
+  "budget_split": {},
+  "example_plan": {
+    "goal": "Run 5K in 8 weeks, beginner, mornings",
+    "steps": [
+      "Weeks 1-2: walk/run intervals 3 times a week",
+      "Weeks 3-4: longer run intervals",
+      "Weeks 5-6: continuous 20-25 min runs",
+      "Week 7: 30 min easy runs",
+      "Week 8: taper and 5K day"
+    ]
+  }
+}

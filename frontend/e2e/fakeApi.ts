@@ -3,7 +3,8 @@
 // It plays one story: a chat question round, a plan preview, booking (two sessions, the first one
 // happening NOW), "Busy now" that clashes with it, a re-plan that moves it to tomorrow, and Undo.
 // Shapes follow src/types/api.ts; nothing here is clever, it only has to be predictable.
-// A spec can add its own routes with `extra` (asked first): see teams-notes-progress.spec.ts.
+// A spec can add its own routes with `extra` (asked first): see teams-notes-progress.spec.ts, and change
+// the signed-in user with `options.me` (e.g. a reviewer: phone-states.spec.ts).
 import type { Page, Route } from "@playwright/test";
 import type { CalendarItem, ChatEvent, Me, PlanChange, PlanPreview } from "../src/types/api";
 
@@ -32,7 +33,11 @@ export interface Reply {
 }
 export type ExtraHandler = (request: FakeRequest) => Reply | undefined;
 
-export async function installFakeApi(page: Page, extra?: ExtraHandler): Promise<FakeApi> {
+export interface FakeOptions {
+  me?: Partial<Me>;
+}
+
+export async function installFakeApi(page: Page, extra?: ExtraHandler, options: FakeOptions = {}): Promise<FakeApi> {
   const now = new Date();
   now.setSeconds(0, 0);
   const midnight = new Date(now);
@@ -61,7 +66,17 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler): Promise<
       focus_level: "medium",
       max_sessions_per_day: 3,
       approval_mode: "ask",
+      autonomy: "copilot",
+      reminders_on: true,
+      reminder_minutes: 15,
+      deadline_days: 3,
+      at_risk_alerts: true,
+      quiet_start: null,
+      quiet_end: null,
+      briefing_email: false,
+      briefing_hour: 7,
     },
+    ...options.me,
   };
 
   const plan: PlanPreview = {
@@ -87,6 +102,19 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler): Promise<
     care_note: "Start gently and stop if anything hurts.",
     disclaimer: "AI-generated plan. It may be wrong; you decide what to do.",
     flags: [],
+    links: [
+      { kind: "resource", label: "Couch to 5K: week-by-week guide with a long name", url: "https://example.org/c25k", source: "template" },
+      { kind: "tickets", label: "Local parkrun", url: "https://example.org/parkrun", source: "search: parkrun near me" },
+    ],
+    budget: {
+      total_inr: 6000,
+      per_person: false,
+      lines: [
+        { label: "Running shoes", percent: 70, amount_inr: 4200 },
+        { label: "Socks and a cap", percent: 30, amount_inr: 1800 },
+      ],
+    },
+    image: { url: "/illustrations/fitness.svg", alt: "A runner on a path", source: "illustration", credit_name: null, credit_url: null, fallback_url: null },
   };
 
   const items = (): CalendarItem[] => {
@@ -131,6 +159,10 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler): Promise<
     if (method === "GET" && path === "/goals") return json(route, []);
     if (method === "GET" && path === "/calendar") return json(route, items());
     if (method === "GET" && path === "/calendar/free-slots") return json(route, []);
+    if (method === "GET" && path === "/me/facts") return json(route, []);
+    if (method === "GET" && /^\/goals\/[^/]+\/steps$/.test(path)) return json(route, []);
+    if (method === "GET" && path === "/me/notifications") return json(route, { unread: 0, items: [] });
+    if (method === "GET" && path === "/progress") return json(route, { goals: [], weeks: [] });
 
     if (method === "POST" && path === "/chat") {
       return sse(route, [

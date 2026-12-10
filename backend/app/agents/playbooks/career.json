@@ -1,0 +1,38 @@
+{
+  "name": "career",
+  "label": "Career",
+  "router_hint": "jobs, interviews, career switches, resumes, applications, promotions",
+  "default_shape": "effort",
+  "skip_fixed": [],
+  "clarify_focus": [
+    "target role or companies",
+    "current skills (multi-select)",
+    "portfolio or resume status"
+  ],
+  "expert_rules": [
+    "Start from the target role's real requirements; close the biggest skill gap first.",
+    "Build proof: portfolio projects, certificates or case studies.",
+    "Interview prep: practice problems plus mock interviews every week.",
+    "Applications: tailor the resume per role; track every application; follow up after a week.",
+    "Never promise a job or salary."
+  ],
+  "search_queries": [
+    "{goal} official preparation guide"
+  ],
+  "link_kinds": [
+    "resource"
+  ],
+  "budget_split": {},
+  "example_plan": {
+    "goal": "Data analyst job in 3 months",
+    "steps": [
+      "SQL to intermediate level",
+      "Excel/Sheets dashboards",
+      "One BI tool (Power BI or Tableau)",
+      "2 portfolio projects",
+      "Resume + LinkedIn",
+      "Apply to 10 roles a week",
+      "Mock interviews"
+    ]
+  }
+}

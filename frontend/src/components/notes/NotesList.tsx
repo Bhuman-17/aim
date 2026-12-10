@@ -1,5 +1,5 @@
 // NotesList.tsx — "Your notes": every uploaded PDF with its pages, Open (when the PDF is kept) and Delete.
-// Called by: pages/SettingsPage.tsx.  Calls: hooks/useDocuments.ts, components/notes/NoteCitation.tsx.
+// Called by: pages/NotesPage.tsx, pages/SettingsPage.tsx.  Calls: hooks/useDocuments.ts, components/notes/NoteCitation.tsx.
 // Tested in: components/chat/NotesPicker.test.tsx.
 // Deleting a PDF also deletes its searchable pieces; plan steps that cited it keep their label.
 import { useState } from "react";

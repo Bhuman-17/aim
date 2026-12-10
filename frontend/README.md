@@ -5,12 +5,20 @@ React 18 + Vite + TypeScript + Tailwind + TanStack Query. Auth0 when `VITE_AUTH_
 | Folder | What lives there |
 | --- | --- |
 | `src/pages/` | One file per screen (`<Name>Page.tsx`). Pages arrange components and call hooks. |
-| `src/components/` | Reusable pieces, grouped by area: `common/` (ErrorBoundary, ConsentGate), `layout/`, `brand/`, `chat/` (question and plan cards), `calendar/` (FullCalendar week grid, re-plan card, sheets), `notes/` ("Your notes" list; `NoteCitation`: a [p. N] citation that opens your own kept PDF at that page through a 5-minute signed link), later `charts/`, `team/`. |
+| `src/components/` | Reusable pieces, grouped by area: `common/` (ErrorBoundary, ConsentGate, `Animation`/`Celebration`: Lottie plane, runner and confetti, a still frame or nothing under reduced motion), `layout/`, `brand/`, `chat/` (question and plan cards), `calendar/` (FullCalendar week grid, re-plan card, sheets), `notes/` ("Your notes" list; `NoteCitation`: a [p. N] citation that opens your own kept PDF at that page through a 5-minute signed link), later `charts/`, `team/`. |
+| `src/assets/lottie/` | The three Lottie animations, made in-repo by `scripts/make_lottie.py` (no third-party art); `CREDITS.md` says so. `lottie-react` loads them lazily. |
 | `src/hooks/` | Data hooks (`use<Thing>`): fetch, cache, refresh. Pages never call `fetch` directly. |
 | `src/api/` | `apiClient.ts` (the only place that talks HTTP) and one object per backend resource. |
 | `src/types/` | TypeScript shapes matching `backend/app/schemas/`. Same field names. |
 | `src/auth/` | Sign-in gate; hands the token to `apiClient`. |
 | `src/utils/` | Small display helpers. Scheduling maths lives in the backend, not here. |
+
+Screens (docs/design/*.dc.html): signed out → `LandingPage`; signed in → `AppLayout` (sidebar with
+"New goal or chat", Home, Chat, Goals, Calendar, Progress, Teams, Notes, Operations for admin/reviewer
+roles, recent chats from `utils/recentChats.ts`, user card with role badge; a drawer + bottom tabs on
+phones). `/` is the daily briefing (`HomePage`, counting done by `utils/briefing.ts`, every number from
+the backend). Fonts: Space Grotesk (headings) + Inter; animations only under
+`prefers-reduced-motion: no-preference` (`styles/index.css`).
 
 Rules: every page is wrapped in `ErrorBoundary` (see `App.tsx`); use `min-h-dvh`, not `100vh`;
 test on a 390 px phone width and in WebKit as well as Chromium.
@@ -31,4 +39,4 @@ root folder `frontend`, `npm run build`, output `dist`; the `VITE_*` values are 
 
 ## End-to-end tests
 
-`npm run e2e` (also in `scripts/qa.sh`): `e2e/main-flow.spec.ts` plays plan → approve → Busy now → Move them → Undo in desktop Chromium (1280 px) and WebKit iPhone 13. Playwright starts its own Vite on port 5180; every API call is answered by `e2e/fakeApi.ts`, so no backend, database or model is used. First time on a machine: `npx playwright install chromium webkit`.
+`npm run e2e` (also in `scripts/qa.sh`): `e2e/main-flow.spec.ts` plays plan → approve → Busy now → Move them → Undo in desktop Chromium (1280 px) and WebKit iPhone 13. Playwright starts its own Vite on port 5180; every API call is answered by `e2e/fakeApi.ts`, so no backend, database or model is used. `e2e/phone-a11y.spec.ts` checks every page at 375 px (no sideways scroll, nothing cut off, tap targets ≥ 44 px, no serious axe findings) and `e2e/phone-states.spec.ts` runs the same checks (`e2e/phoneChecks.ts`) on opened states: notification centre, plan card with links/budget/👎 form, a saved goal with links and budget, the reviewer queue, reminder settings. First time on a machine: `npx playwright install chromium webkit`.

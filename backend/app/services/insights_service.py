@@ -16,6 +16,7 @@ The Ask box passes the Safety Gate like every chat message.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -30,18 +31,31 @@ from app.agents.llm import LlmGateway, MeteredGateway
 from app.core.errors import ForbiddenError, ValidationFailedError
 from app.core.usage_limit import get_budget
 from app.core.user_context import UserContext
-from app.guardrails.input_guard import InputRejectedError, clean_message
+from app.guardrails.input_guard import (
+    OWN_DATA_ONLY,
+    InputRejectedError,
+    check_insights_question,
+    clean_message,
+)
 from app.integrations.web_search import WebSearch
 from app.repositories import insights_repository, user_repository
+from app.services import progress_service
 from app.skills.periods import LABELS, Period, period_range
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class Facts:
     period_label: str
     lines: list[str] = field(default_factory=list)
+
+
+def percent(part: int, whole: int) -> int:
+    """Whole percent, rounded half up (12 of 14 -> 86)."""
+    return int(100 * part / whole + 0.5) if whole else 0
 
 
 def minutes_text(minutes: int) -> str:
@@ -59,13 +73,22 @@ def facts_for(query: str, rows: list[dict[str, Any]], truncated: bool, tz: Any) 
         if not row.get("sessions_booked"):
             return []
         lines = [
-            f"Time done: {minutes_text(row['minutes_done'])} of {minutes_text(row['minutes_booked'])} booked",
-            f"Sessions done: {row['sessions_done']} of {row['sessions_booked']}",
+            f"Time done: {minutes_text(row['minutes_done'])} of {minutes_text(row['minutes_booked'])} booked "
+            f"({percent(row['minutes_done'], row['minutes_booked'])}%)",
+            f"Sessions done: {row['sessions_done']} of {row['sessions_booked']} "
+            f"(completion rate {percent(row['sessions_done'], row['sessions_booked'])}%)",
         ]
     elif query == "time_by_goal":
         lines = [
             f"{r['goal']}: {minutes_text(r['minutes_done'])} done "
             f"of {minutes_text(r['minutes_booked'])} booked"
+            for r in rows
+        ]
+    elif query == "time_by_week":
+        lines = [
+            f"Week of {r['week_of']}: {minutes_text(r['minutes_done'])} done of "
+            f"{minutes_text(r['minutes_booked'])} planned"
+            + (f" ({percent(r['minutes_done'], r['minutes_booked'])}%)" if r["minutes_booked"] else "")
             for r in rows
         ]
     elif query == "time_by_weekday":
@@ -90,6 +113,13 @@ def _when(moment: datetime, tz: Any) -> str:
     return f"{local:%a} {local.day} {local:%b} at {local:%H:%M}"
 
 
+PACE = "pace"
+PACE_DESCRIPTION = (
+    "Am I on track / how am I doing / am I behind? Per goal: on track, ahead, slightly behind or at "
+    "risk (work done vs time gone), with a fix. Ignores the period."
+)
+
+
 class InsightsRunner:
     """What the Insights agent uses (agents/common.py InsightsLookup): one short transaction per query."""
 
@@ -97,10 +127,13 @@ class InsightsRunner:
         self._open_ctx = open_ctx
 
     def describe(self) -> list[tuple[str, str]]:
-        return insights_repository.describe()
+        return [*insights_repository.describe(), (PACE, PACE_DESCRIPTION)]
 
     def run(self, query: str, period: str) -> Facts:
         label = Period(period)
+        if query == PACE:  # not SQL: per goal, work done vs time gone, in words (skills/standing.py)
+            with self._open_ctx() as ctx:
+                return Facts("your goals so far", progress_service.standings(ctx))
         with self._open_ctx() as ctx:
             start, end = period_range(label, ctx.now())
             result = insights_repository.run_query(ctx.db, query, start, end, ctx.timezone)
@@ -114,7 +147,8 @@ def ask(
     gateway: Callable[[], LlmGateway] | None = None,
     search: Callable[[], WebSearch] | None = None,
 ) -> str:
-    """The Progress screen's Ask box: input guard -> Safety Gate -> Insights agent. Returns the reply."""
+    """The Progress screen's Ask box: input guard (incl. the SQL / other-people check) -> Safety Gate ->
+    Insights agent. Returns the reply."""
     if gateway is None or search is None:
         from app.services import chat_service  # the same model + search setup as the chat (lazy: no cycle)
 
@@ -124,6 +158,10 @@ def ask(
         text = clean_message(question)
     except InputRejectedError as error:
         raise ValidationFailedError(str(error)) from error
+    check = check_insights_question(text)  # SQL or other people's data: refused before any model call
+    if not check.ok:
+        logger.info("Insights question refused: %s", check.reason)  # the category, never the text
+        raise ValidationFailedError(OWN_DATA_ONLY)
     with open_ctx() as ctx:  # short: consent and today's date only
         user = user_repository.get_user(ctx.db, ctx.user_id)
         if user is None or user.terms_accepted_at is None:

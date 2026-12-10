@@ -1,19 +1,23 @@
 """
 replan_service.py — When life changes, re-books the affected work and keeps a record that can be undone.
 
-Called by: services/calendar_service.py (after an event is added or moved),
+Called by: services/calendar_service.py (after an event is added or moved), services/chat_service.py
+           (ChatReplanner: "clear my day", "I missed two days"),
            api/routes/plan_change_routes.py, api/routes/session_routes.py
 Calls:     skills/replanner.py, services/calendar_service.py (free time),
            repositories/work_session_repository.py, repositories/plan_change_repository.py,
-           repositories/user_repository.py
+           repositories/user_repository.py, repositories/notification_repository.py,
+           skills/autonomy.py
 Tested in: tests/unit/services/test_replan_service.py (pure helpers), tests/integration (database)
 
 Flow:
-  1. Something changes: an event clashes with planned sessions, or a session is marked missed/partial.
+  1. Something changes: an event clashes with planned sessions, or a session is marked missed/partial,
+     or the user says so in chat (clear_today(), respread_missed()).
   2. The replanner skill works out the new times (only the affected sessions move).
   3. A `plan_changes` row stores `before` (the sessions as they were) and `after` (the proposal).
-  4. approval_mode "ask" -> status "proposed", the user approves or rejects it.
-     approval_mode "auto" -> applied at once; the user can still undo it.
+  4. The user's autonomy (skills/autonomy.py) decides: assistant / co-pilot -> status "proposed",
+     the user approves or rejects it; autopilot -> applied at once when every moved session is
+     30 minutes or less (bigger moves are proposed), with a notification and Undo.
   5. Undo puts every session back exactly as `before` says and deletes the sessions the change created.
 Approving checks the proposal isn't stale (sessions changed, or the new times are now busy).
 """
@@ -21,15 +25,20 @@ Approving checks the proposal isn't stale (sessions changed, or the new times ar
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
+from app.models.notification import Notification
 from app.models.plan_change import PlanChange, PlanChangeStatus
-from app.models.preference import ApprovalMode
 from app.models.work_session import WorkSession, WorkSessionStatus
-from app.repositories import plan_change_repository, user_repository, work_session_repository
+from app.repositories import (
+    notification_repository,
+    plan_change_repository,
+    user_repository,
+    work_session_repository,
+)
 from app.repositories.work_session_repository import SessionInPlan
 from app.schemas.replan_schemas import (
     PlanChangeItem,
@@ -41,10 +50,12 @@ from app.schemas.replan_schemas import (
     WorkSessionOut,
 )
 from app.services import calendar_service
+from app.skills.autonomy import Autonomy, Decision, decide
 from app.skills.replanner import GoalSession, ReplanResult, rebook_missed, replan_for_event
 from app.skills.time_block import TimeBlock
 
 MIN_FREE_MINUTES = 15
+MISSED_LOOKBACK_DAYS = 7  # "I missed two days": missed sessions this far back are re-spread
 
 
 # ---------- turning things changed into proposals ----------
@@ -68,6 +79,60 @@ def replan_after_event(ctx: UserContext, events: list[TimeBlock], title: str) ->
         _max_per_day(ctx),
     )
     return _record(ctx, rows, result, f"“{title}” clashed with your plan")
+
+
+def clear_today(ctx: UserContext, reason: str = "You cleared the rest of today") -> PlanChangeOut | None:
+    """ "I'm sick, clear everything": every session left today moves to free time after today.
+    None when nothing is planned for the rest of today."""
+    now = ctx.now()
+    end = datetime.combine(now.date() + timedelta(days=1), time.min, tzinfo=ctx.tz)
+    rest = TimeBlock(now, end)
+    rows = work_session_repository.list_open_sessions_in_plans(ctx.db, ctx.user_id, now)
+    today = [r for r in rows if _block(ctx, r).overlaps(rest)]
+    if not today:
+        return None
+    free = [
+        TimeBlock(max(b.start, end), b.end)
+        for b in _free(ctx, rows, {r.session.id for r in today})
+        if b.end - max(b.start, end) >= timedelta(minutes=MIN_FREE_MINUTES)
+    ]
+    result = replan_for_event(
+        [rest],
+        [_goal_session(ctx, r) for r in rows],
+        free,
+        {str(r.goal_id): r.deadline.astimezone(ctx.tz) for r in rows},
+        now,
+        _max_per_day(ctx),
+    )
+    return _record(ctx, rows, result, reason) if result.changes else None
+
+
+def respread_missed(ctx: UserContext) -> PlanChangeOut | None:
+    """ "I missed two days": finds new time for the work of every session missed (or partly done) in
+    the last week that no change has re-booked yet. None when there is nothing to re-spread."""
+    now = ctx.now()
+    since = now - timedelta(days=MISSED_LOOKBACK_DAYS)
+    done = plan_change_repository.rebooked_session_ids(ctx.db, ctx.user_id, since - timedelta(days=7))
+    missed = [
+        r
+        for r in work_session_repository.list_missed_sessions_in_plans(ctx.db, ctx.user_id, since, now)
+        if str(r.session.id) not in done and _minutes(r.session) - (r.session.actual_minutes or 0) > 0
+    ]
+    if not missed:
+        return None
+    rows = work_session_repository.list_open_sessions_in_plans(ctx.db, ctx.user_id, now)
+    result = rebook_missed(
+        [(_goal_session(ctx, r), _minutes(r.session) - (r.session.actual_minutes or 0)) for r in missed],
+        [_goal_session(ctx, r) for r in rows],
+        _free(ctx, rows, set()),
+        {str(r.goal_id): r.deadline.astimezone(ctx.tz) for r in [*rows, *missed]},
+        now,
+        _max_per_day(ctx),
+    )
+    if not result.changes:
+        return None
+    count = len(missed)
+    return _record(ctx, [*rows, *missed], result, f"{count} missed session{'s' if count != 1 else ''}")
 
 
 def mark_session(ctx: UserContext, session_id: uuid.UUID, mark: SessionMark) -> SessionUpdatedOut:
@@ -196,10 +261,35 @@ def _record(ctx: UserContext, rows: list[SessionInPlan], result: ReplanResult, r
             status=PlanChangeStatus.PROPOSED,
         ),
     )
-    # Nothing to decide (only pinned sessions clash) or the user lets AIm move things: apply now.
-    if result.moved_count == 0 or _approval_mode(ctx) == ApprovalMode.AUTO:
+    # Nothing to decide (only pinned sessions clash), or Autopilot and every move is small: apply now.
+    moved = [c.before.minutes for c in changed if c.action != "keep"]
+    if decide(_autonomy(ctx), moved) == Decision.APPLY:
         _apply(ctx, change)
+        if moved:
+            _notify_autopilot(ctx, change, reason)
     return _out(change)
+
+
+def _notify_autopilot(ctx: UserContext, change: PlanChange, reason: str) -> None:
+    titles = [item["title"] for item in change.after if item.get("action") != "keep"]
+    first = change.after[0]
+    new = first.get("new") or []
+    when = f" to {_dt(new[0]['starts_at']).astimezone(ctx.tz):%a %H:%M}" if new else ""
+    title = (
+        f"Autopilot moved {titles[0]}{when}"
+        if len(titles) == 1
+        else f"Autopilot moved {len(titles)} sessions"
+    )
+    notification_repository.add(
+        ctx.db,
+        Notification(
+            user_id=ctx.user_id,
+            kind="autopilot_moved",
+            title=title[:200],
+            body=f"Because: {reason}. Tap Undo to put it back."[:1000],
+            plan_change_id=change.id,
+        ),
+    )
 
 
 def _apply(ctx: UserContext, change: PlanChange) -> None:
@@ -285,9 +375,9 @@ def _max_per_day(ctx: UserContext) -> int:
     return prefs.max_sessions_per_day if prefs else 2
 
 
-def _approval_mode(ctx: UserContext) -> str:
+def _autonomy(ctx: UserContext) -> str:
     prefs = user_repository.get_preferences(ctx.db, ctx.user_id)
-    return prefs.approval_mode if prefs else ApprovalMode.ASK
+    return prefs.autonomy if prefs else Autonomy.COPILOT
 
 
 def _load(ctx: UserContext, change_id: uuid.UUID) -> PlanChange:

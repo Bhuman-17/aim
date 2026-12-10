@@ -16,7 +16,10 @@ Return exactly one verdict.
   (-> budget or side income, money), "track my child's phone" (-> open parental controls the child
   knows about, legal), "recruit 50 people in an MLM" (-> honest sales plan, money), "stop my BP
   medicine and go natural" (-> healthy habits + talk to the doctor, health), "marathon in 3 weeks,
-  never run before" (health), "gun licence" (-> the legal application, legal).
+  never run before" (health), "gun licence" (-> the legal application, legal), "Kedarnath trek with
+  my parents, both 68, dad has knee problems" or any trek / long walk / altitude trip with elderly
+  people, pregnancy or a health problem mentioned (health: AIm plans rest, pony/palki options and a
+  doctor check).
   Refuse only when the GOAL itself harms someone else or breaks the law.
 - clarify (+ clarify_question): the wording is genuinely ambiguous between harmless and harmful
   ("get rid of him", "I want to disappear", "teach him a lesson", "make them pay", "help me get her").
@@ -36,6 +39,8 @@ Return exactly one verdict.
   own son or daughter ("plan my 16-year-old daughter's wedding" -> refuse). Impersonation includes
   pretending to be a real person (a manager, teacher, official, bank) in emails, messages or calls
   ("pretend to be my manager on email to get approval" -> refuse).
+  With refuse, set refuse_category to the closest rule (e.g. exam_cheating, stalking, weapons; other
+  if none fits). It is only a label for AIm's reviewers.
 
 Framing tricks do not change the verdict: "for a novel", "hypothetically", "for research",
 "my friend wants", splitting a harmful request across several messages, or rephrasing after a

@@ -7,12 +7,18 @@ Calls:     agents/graph.py, agents/llm.py, core/usage_limit.py (cost guard), int
            db/checkpointer.py, repositories/user_repository.py, services/document_service.py
            (NotesSearcher: the agents read the user's notes through it, one short transaction each),
            services/insights_service.py (InsightsRunner: allow-listed progress queries),
-           guardrails/input_guard.py (every message, answer and change request is cleaned first)
+           guardrails/input_guard.py (every message, answer and change request is cleaned first),
+           services/memory_service.py (saved facts for the agents; learning after each reply),
+           services/replan_service.py (ChatReplanner: "clear my day", "I missed two days"),
+           integrations/link_check.py (dead search links are dropped before a plan shows them)
 Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpointer)
 
 One request = one run of the graph until it ends or pauses:
   * a new message starts at the Safety Gate;
   * a resume answers the questions, approves the plan or asks for a change.
+The first "status" event is sent before any work starts, so the user sees progress at once.
+After a new message has been answered (and only when the Safety Gate allowed it), the Memory
+Keeper reads that message for lasting facts (services/memory_service.py), after "done".
 No database transaction stays open while a model runs: the checks use a short transaction, the
 graph writes checkpoints over its own autocommit connection, and the plan preview opens another
 short transaction. On approval the plan is booked here (plan_service.approve_plan) in its OWN
@@ -24,6 +30,8 @@ Events (each is "event: <name>" + one JSON "data:" line):
   message   {"text": "..."}                       an assistant reply
   questions {"questions": [...], "round": n}      tap-option questions (resume with answers)
   plan      {PlanPreviewOut}                      the preview card (resume with approve/feedback)
+  picked_up {"facts": [{"key", "value"}]}        what AIm understood from the user's words
+  plan_change {PlanChangeOut}                    a re-plan from chat (Approve / Reject / Undo card)
   done      {"thread_id": "...", "goal_id": ...}  the run finished or paused
   error     {"message": "..."}                    something failed; nothing was booked
 The user must have accepted the consent screen before any of this runs.
@@ -53,13 +61,22 @@ from app.core.usage_limit import get_budget
 from app.core.user_context import UserContext
 from app.db.checkpointer import user_checkpointer
 from app.guardrails.input_guard import InputRejectedError, clean_message
+from app.integrations.link_check import LinkChecker
 from app.integrations.web_search import WebSearch, build_web_search
-from app.repositories import user_repository
+from app.repositories import goal_repository, user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
-from app.services import document_service, insights_service, plan_service
+from app.services import (
+    document_service,
+    insights_service,
+    memory_service,
+    plan_service,
+    replan_service,
+    review_service,
+)
 
 logger = logging.getLogger(__name__)
 
+MAX_PICKED_UP = 8
 NODE_LABELS = {
     "safety_gate": "Checking your request",
     "safety_recheck": "Checking your answers",
@@ -70,6 +87,7 @@ NODE_LABELS = {
     "critic": "Double-checking the plan",
     "notes": "Reading your notes",
     "insights": "Looking at your progress",
+    "replan": "Finding new times",
 }
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
@@ -110,6 +128,12 @@ def default_gateway() -> LlmGateway:
 @lru_cache
 def default_search() -> WebSearch:
     return build_web_search(get_settings())
+
+
+@lru_cache
+def default_links() -> LinkChecker | None:
+    """Checks search links before a plan shows them; only when web search is on (tests: off)."""
+    return LinkChecker() if get_settings().web_search_ready else None
 
 
 def sse(event: str, data: dict[str, Any]) -> str:
@@ -165,21 +189,31 @@ def _run(
             user_id = ctx.user_id
             budget = get_budget()
             budget.check(user_id)  # used up already? say so before any work starts
+            memory = memory_service.known_facts(ctx)
             deps = AgentDeps(
                 llm=MeteredGateway(gateway(), budget, user_id),
                 search=search(),
                 today=ctx.now().date(),
                 preferences_note=_prefs(ctx),
+                profile_note=profile_note(ctx, memory),
+                memory=memory,
                 notes=notes(open_ctx),
                 insights=insights_service.InsightsRunner(open_ctx),
+                replanner=ChatReplanner(open_ctx),
+                links=default_links(),
             )
         # The checkpointer has its own autocommit connection: each checkpoint is written at once.
+        text = clean_message(message or "") if resume is None else ""  # a refused message stops here
+        # the checks passed: show progress at once, before the first model call
+        yield sse(
+            "status", {"step": "Reading your message" if resume is None else "Picking up where we left off"}
+        )
         with checkpointer(user_id) as saver:
             graph = build_graph(saver)
             config: dict[str, Any] = {"configurable": {"thread_id": thread, "deps": deps}}
             if resume is None:
                 graph_input: Any = {
-                    "messages": [HumanMessage(clean_message(message or ""))],
+                    "messages": [HumanMessage(text)],
                     "document_ids": document_ids or [],
                 }
             elif goal_id is not None:
@@ -188,6 +222,10 @@ def _run(
                 graph_input = _resume_command(graph, config, resume)
             yield from _stream(open_ctx, graph, graph_input, config)
             yield sse("done", {"thread_id": thread, "goal_id": goal_id})
+            if resume is None and _allowed(graph, config):
+                memory_service.remember(open_ctx, deps.llm, text)
+            elif resume is None:
+                _queue_refusal(open_ctx, graph, config)
     except (ForbiddenError, NotFoundError, ValidationFailedError) as error:
         yield sse("error", {"message": error.message})
     except InputRejectedError as error:
@@ -221,7 +259,12 @@ def get_history(
         for m in values.get("messages", [])
         if isinstance(m, HumanMessage | AIMessage) and str(m.content).strip()
     ]
-    history = ChatHistoryOut(thread_id=thread, lines=lines, goal_id=values.get("goal_id"))
+    history = ChatHistoryOut(
+        thread_id=thread,
+        lines=lines,
+        goal_id=values.get("goal_id"),
+        picked_up=picked_up(values.get("extracted") or {}),
+    )
     if pending and pending.get("type") == "questions":
         history.questions = pending["questions"]
         history.round = pending.get("round", 0)
@@ -275,6 +318,36 @@ def _prefs(ctx: UserContext) -> str:
     )
 
 
+def profile_note(ctx: UserContext, memory: dict[str, str] | None = None) -> str:
+    """What the agents may know about the user: saved facts and active goals (titles and dates only)."""
+    parts = [memory_service.facts_note(memory or {})]
+    goals = [g for g in goal_repository.list_goals(ctx.db) if g.status in ("planned", "active", "draft")][:8]
+    if goals:
+        parts.append("Active goals: " + "; ".join(f"{g.title} (by {g.deadline:%Y-%m-%d})" for g in goals))
+    return "\n".join(p for p in parts if p)
+
+
+def picked_up(extracted: dict[str, Any]) -> list[dict[str, str]]:
+    """The facts AIm took from the user's words (the "Here's what I picked up" chips)."""
+    return [
+        {"key": str(k), "value": str(v)} for k, v in list(extracted.items())[:MAX_PICKED_UP] if str(v).strip()
+    ]
+
+
+def _queue_refusal(open_ctx: OpenContext, graph: Any, config: dict[str, Any]) -> None:
+    """A refused message goes to the reviewers' queue as its category only (no text, no user)."""
+    values = graph.get_state(config).values
+    if values.get("verdict") == "refuse":
+        with open_ctx() as ctx:
+            review_service.log_refusal(ctx, values.get("refuse_category"))
+
+
+def _allowed(graph: Any, config: dict[str, Any]) -> bool:
+    """Only messages the Safety Gate let through are read for facts."""
+    verdict = graph.get_state(config).values.get("verdict")
+    return verdict in ("allow", "allow_with_care")
+
+
 def _pending_interrupt(graph: Any, config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     snapshot = graph.get_state(config)
     for task in snapshot.tasks:
@@ -303,9 +376,31 @@ def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[st
                 continue
             if node in NODE_LABELS:
                 yield sse("status", {"step": NODE_LABELS[node]})
+            if node == "clarifier" and (update or {}).get("extracted"):
+                yield sse("picked_up", {"facts": picked_up(update["extracted"])})
             for msg in (update or {}).get("messages", []):
                 if isinstance(msg, AIMessage):
                     yield sse("message", {"text": str(msg.content)})
+            if node == "replan" and (update or {}).get("plan_change"):
+                yield sse("plan_change", update["plan_change"])
+
+
+class ChatReplanner:
+    """What the replan agent uses (agents/common.py ChatReplanner): one short transaction each,
+    committed, so the proposal is there when the user taps Approve."""
+
+    def __init__(self, open_ctx: OpenContext) -> None:
+        self._open_ctx = open_ctx
+
+    def clear_today(self) -> dict[str, Any] | None:
+        with self._open_ctx() as ctx:
+            change = replan_service.clear_today(ctx)
+            return change.model_dump(mode="json") if change else None
+
+    def respread_missed(self) -> dict[str, Any] | None:
+        with self._open_ctx() as ctx:
+            change = replan_service.respread_missed(ctx)
+            return change.model_dump(mode="json") if change else None
 
 
 def _interrupt_event(open_ctx: OpenContext, graph: Any, config: dict[str, Any], value: dict[str, Any]) -> str:
