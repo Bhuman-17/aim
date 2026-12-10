@@ -95,7 +95,18 @@ class Settings(BaseSettings):
     open_web_searches_per_minute: int = 10
 
     # ===== Voice ("Talk to AIm"; the button is hidden unless this is true) =====
+    # ElevenLabs Scribe hears (single-use tokens minted by this backend only) and TTS speaks; AIm's
+    # own chat stays the brain. The API key never reaches the browser.
     elevenlabs_enabled: bool = False
+    elevenlabs_api_key: str = ""
+    elevenlabs_agent_id: str = ""  # optional: only for a signed agent URL (not used by the app yet)
+    elevenlabs_voice_id: str = ""  # without it AIm listens but does not speak
+    elevenlabs_stt_model: str = "scribe_v2_realtime"
+    elevenlabs_tts_model: str = "eleven_flash_v2_5"
+    elevenlabs_tts_output_format: str = "mp3_44100_64"
+    elevenlabs_auto_speak: bool = False  # speak every reply while voice is on (else only on tap)
+    voice_chars_per_user_per_day: int = Field(default=2000, ge=0)  # spoken characters; 0 = off
+    voice_chars_per_day: int = Field(default=20000, ge=0)  # everyone together
 
     # ===== Plan images (Unsplash; without a key, a built-in illustration per goal type) =====
     unsplash_access_key: str = ""
@@ -209,6 +220,14 @@ class Settings(BaseSettings):
             problems.append(
                 "AI_CALLS_PER_USER_PER_DAY and AI_CALLS_PER_DAY must be above 0 (the cost guard must be on)"
             )
+        if self.elevenlabs_enabled and (
+            not self.voice_chars_per_user_per_day or not self.voice_chars_per_day
+        ):
+            problems.append(
+                "VOICE_CHARS_PER_USER_PER_DAY and VOICE_CHARS_PER_DAY must be above 0 with voice on"
+            )
+        if self.elevenlabs_enabled and not self.elevenlabs_api_key:
+            problems.append("ELEVENLABS_API_KEY must be set when ELEVENLABS_ENABLED is true")
         if self.bootstrap_demo_data:
             problems.append("BOOTSTRAP_DEMO_DATA must be false")
         if self.redis_ready and not self.redis_url.startswith("rediss://"):

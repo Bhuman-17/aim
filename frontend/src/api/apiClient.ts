@@ -53,9 +53,13 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
 
-/** A file from the backend (same auth and errors as apiRequest), e.g. GET /goals/{id}/export.ics. */
-export async function apiDownload(path: string): Promise<Blob> {
-  const response = await fetchWithWakeup(`${API_URL}${path}`, { headers: await authHeaders() });
+/** A file from the backend (same auth and errors as apiRequest), e.g. GET /goals/{id}/export.ics.
+ *  With `options` it can POST too (POST /voice/speak returns audio). */
+export async function apiDownload(path: string, options: RequestInit = {}): Promise<Blob> {
+  const response = await fetchWithWakeup(`${API_URL}${path}`, {
+    ...options,
+    headers: { ...(await authHeaders()), ...options.headers },
+  });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new ApiError(response.status, body.code ?? "error", body.message ?? "The file couldn't be downloaded.");

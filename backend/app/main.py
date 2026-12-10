@@ -37,6 +37,7 @@ from app.api.routes import (
     progress_routes,
     session_routes,
     team_routes,
+    voice_routes,
 )
 from app.core.config import get_settings
 from app.core.errors import add_error_handlers
@@ -107,6 +108,7 @@ def create_app() -> FastAPI:
         team_routes.router,
         admin_routes.router,
         feedback_routes.router,
+        voice_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

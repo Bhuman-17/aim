@@ -42,7 +42,9 @@ class RedisDailyBudget:
         store: RedisStore,
         fallback: DailyBudget,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        kind: str = "ai",  # the key prefix: "ai" model calls, "voice" spoken characters
     ) -> None:
+        self.kind = kind
         self.store = store
         self.fallback = fallback
         self.per_user = fallback.per_user
@@ -52,7 +54,7 @@ class RedisDailyBudget:
 
     def _keys(self, user_id: uuid.UUID) -> tuple[str, str]:
         day = self._clock().astimezone(self._tz).date().isoformat()
-        return self.store.key("ai", day, "u", user_id), self.store.key("ai", day, "all")
+        return self.store.key(self.kind, day, "u", user_id), self.store.key(self.kind, day, "all")
 
     def _refuse(self, mine: int, everyone: int) -> None:
         if self.per_user and mine > self.per_user:

@@ -8,7 +8,9 @@ Outside services that are not the model. `web_search.py`: Tavily first, Exa as f
 
 `shared_limits.py`: `RedisDailyBudget` (the daily AI limits per user and overall, counted in Redis so they survive restarts; same messages as `core/usage_limit.DailyBudget`, which answers when Redis can't) and `SharedRateLimiter` (per-minute web-search limits per clock minute). `search_cache.py`: Tavily / Exa results kept 24 h in Redis (key = hash of the question); without Redis, in this process's memory (`MemorySearchCache`).
 
-`link_check.py`: `LinkChecker.alive(urls)`: HEAD (then GET) every search link of a plan in parallel, 3 s each, cached; dead or refusing pages are never shown. Off in tests (`tests/conftest.py`).
+`link_check.py`: `LinkChecker.alive(urls)`: HEAD (then a headers-only GET) every search link of a plan in parallel, one 4 s deadline for the whole check, cached; dead or refusing pages are never shown, except known official sites that block bots (IRCTC, BLS, VFS, gov.in...) on 403/429. Off in tests (`tests/conftest.py`).
+
+`elevenlabs.py`: the only ElevenLabs client (key stays on the server): single-use Scribe tokens, a signed agent URL (only with ELEVENLABS_AGENT_ID), text-to-speech audio.
 
 `object_storage.py`: the optional private R2 bucket (R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME; all four or none; R2_ENABLED=false turns it off). Uploaded PDFs are kept at `users/<user id>/documents/<document id>.pdf`; `signed_url` makes a 5-minute link; `delete_prefix` removes one user's folder ("delete my account"). Every failure is a `StorageError` with the S3 error code only.
 

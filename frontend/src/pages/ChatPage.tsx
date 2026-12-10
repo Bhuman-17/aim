@@ -14,6 +14,8 @@ import { FeedbackButtons } from "../components/chat/FeedbackButtons";
 import { Animation, Celebration } from "../components/common/Animation";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
+import { VoiceButton, type SpokenReply } from "../components/chat/VoiceButton";
+import { isApproval, planLine } from "../utils/voiceCommands";
 import { AnsweredCard, PastPlanCard, ReplanNote } from "../components/chat/TranscriptCards";
 import { CitedText } from "../components/notes/NoteCitation";
 import { useChat } from "../hooks/useChat";
@@ -44,6 +46,20 @@ export function ChatPage() {
 function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean }) {
   const chat = useChat({ thread, fresh });
   const lastAnsweredId = [...chat.entries].reverse().find((e) => e.type === "answered")?.id;
+  // "Talk to AIm": what was said goes to the chat like typed text; a clear "approve" approves the
+  // waiting plan (the same as the button). The newest thing AIm said is what it speaks.
+  const onSaid = (said: string) => {
+    if (chat.plan && isApproval(said)) void chat.approve();
+    else void chat.send(said, attached);
+  };
+  const lastReply = [...chat.entries].reverse().find((e) => e.type === "text" && e.role === "assistant");
+  const spokenReply: SpokenReply | null = chat.plan
+    ? { id: `plan-${chat.plan.title}-${chat.plan.steps.length}`, text: planLine(chat.plan.title, chat.plan.steps.length, chat.plan.fits) }
+    : chat.questions
+      ? { id: `q-${chat.questions.map((q) => q.id).join()}`, text: `A few quick questions. ${chat.questions.map((q) => q.text).join(" ")} Tap your answers.` }
+      : lastReply?.type === "text"
+        ? { id: lastReply.id, text: lastReply.text }
+        : null;
   const location = useLocation();
   const navigate = useNavigate();
   const handed = useRef(false);
@@ -240,6 +256,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
             placeholder={attached.length > 0 ? "Ask about your notes, or tell me a goal…" : "Tell me a goal…"}
             className="min-h-11 min-w-0 flex-1 rounded-xl px-3 outline-none"
           />
+          <VoiceButton onSaid={onSaid} reply={spokenReply} disabled={chat.busy} />
           <button
             disabled={chat.busy || !draft.trim()}
             className="min-h-11 rounded-xl bg-accent px-5 font-medium text-white disabled:opacity-50"
