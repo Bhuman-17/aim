@@ -4,6 +4,40 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Production migrated to 0015, 10 Dec 2026 (branch `night/2026-12-09`; code not deployed yet)
+
+- **Checks first:** both `PROD_DB_MIGRATION_URL` and `PROD_DB_URL` point at `ep-purple-resonance`, direct
+  (no `-pooler`); owner role for migrations, `pilot_app` for the app. DEV settings were not touched.
+- **Backup:** `C:\Users\Bhuman Wadekar\aim-prod-backup-0010.sql` (pg_dump 18.4, server PostgreSQL 18.7;
+  745 KB, 18 tables, ends with "PostgreSQL database dump complete"). It is outside the repo and not committed.
+- **Migrations:** `alembic current` 0010 → `upgrade head` ran 0011, 0012, 0013, 0014, 0015 with no
+  errors → `alembic current` **0015 (head)**. No downgrade was needed. `.env` was not edited: the
+  production address was passed to alembic as a process environment variable for those commands only.
+- **App role check (`pilot_app`):** connects; not superuser, no BYPASSRLS; RLS enabled on `user_facts`,
+  `notifications`, `feedback`, `review_items`, `goals`, `preferences`; 0 rows visible with no user set;
+  `app_sign_in` works and the new tables/columns are readable as that user; `preferences.briefing_email`
+  defaults to false (daily briefing stays opt-in); `app_is_reviewer()` is false without the role;
+  `app_reminder_user_ids()` callable. All of it ran in one transaction that was rolled back (fake
+  subject, no email); afterwards 0 users with that subject.
+- **Compatibility:** the migrations only add tables, columns with defaults and allowed notification
+  kinds, so the code now on Render (`main`) keeps working until this branch is merged and deployed.
+
+### Render environment changes (backend web service)
+| Name | Value |
+| --- | --- |
+| `ADMIN_ROLES` | `admin-aim` (replace `["admin"]` if it is still there) |
+| `REVIEWER_ROLES` | `reviewer-aim` |
+| `REMINDER_ENGINE_ENABLED` | `true` |
+| `REMINDER_INTERVAL_MINUTES` | `5` |
+| `ELEVENLABS_ENABLED` | `false` |
+| `UNSPLASH_ACCESS_KEY` | leave unset (illustrations); to use photos later, copy from .env once it is filled |
+| `LOCAL_USER_ROLES` | do not add (local sign-in only) |
+
+**Next action:** set the Render variables above, review and merge `night/2026-12-09`, deploy, then run
+`./scripts/smoke.sh` against production.
+
+---
+
 ## ☀ Day-run summary — 10 Dec 2026 (branch `night/2026-12-09`; pushed, not merged)
 
 **QA:** `QA_REQUIRE_DB=1 ./scripts/qa.sh` **PASSED** — ruff, format, mypy, **491** backend unit tests,
@@ -890,9 +924,10 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 
 ## Next action
 
-Review and merge `night/2026-12-09`, apply migrations 0011–0015 to production in order, set the new
-Render env vars (see the 10 Dec day-run summary at the top), then work through "Still failing after the
-day run" in `docs/EVAL_RESULTS_2026-12-09.md`.
+The production database is at **0015** (10 Dec; the 0010 backup is at
+`C:\Users\Bhuman Wadekar\aim-prod-backup-0010.sql`). Set the Render env vars listed in "Production
+migrated to 0015" at the top, review and merge `night/2026-12-09`, deploy, run `./scripts/smoke.sh`,
+then work through "Still failing after the day run" in `docs/EVAL_RESULTS_2026-12-09.md`.
 Still open from before: production steps in `docs/DEPLOY_CHECKLIST.md` 2a (Upstash) and 2b (R2), the
-`backend/scripts/test_data_report.py` dry run and clean-up decision, deploy + `./scripts/smoke.sh`,
-Langfuse gold sets, the README and the demo video.
+`backend/scripts/test_data_report.py` dry run and clean-up decision, Langfuse gold sets, the README and
+the demo video.
