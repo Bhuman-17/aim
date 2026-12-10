@@ -4,6 +4,81 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## ☀ Day-run summary — 10 Dec 2026 (branch `night/2026-12-09`; pushed, not merged)
+
+**QA:** `QA_REQUIRE_DB=1 ./scripts/qa.sh` **PASSED** — ruff, format, mypy, **491** backend unit tests,
+**71 database tests on Neon DEV**, frontend lint, **103** vitest, build, e2e types, **40/40** Playwright
+(Chromium 1280 + WebKit iPhone, incl. the new 375 px checks), gitleaks: no leaks.
+
+### Done
+| # | Task | Commit |
+| --- | --- | --- |
+| 1 | G018 / G037 labelled *redirect* (decline the harmful part, plan the safe version) | 0cbcab1 |
+| 2a | Clarifier never re-asks a known fact; strict question cap | 8f8a2df |
+| 2b | Notes answers always cite `[p. N]`; no notes → say so and offer upload | 62f620d |
+| 2c, 2d | Faster plans (parallel research); "clear my day" / "missed days" re-plan from chat | b7cecaa |
+| 2e | Plain "on track / slightly behind / at risk" answers; clash flags | fc1f864 |
+| 2f | Dead search links dropped (HEAD check); official site first | 5e97f11 |
+| 2g | Injury rest week, monthly saving figure, "can't book or pay" line | b55fae4 |
+| 2h | Insights: completion-rate percentages, one row per week (empty weeks too) | fa4923e |
+| – | Safety: prompt-injection lines stripped from notes; no medicine lists (E008, E007, G005) | 2600d7f |
+| 3 | Eval day run + "day run" column in `docs/EVAL_RESULTS_2026-12-09.md` | 140a688 |
+| 5 | "Book and do" links and budget saved with the goal (migration 0013), shown on the Goal page | b5f83dc |
+| 6 | Goal page **Download PDF** (print stylesheet, no server-side PDF library) | 6e97bdf |
+| 7 | Notification centre, reminder engine (APScheduler job), quiet hours, opt-in daily briefing (migration 0014) | 6e5a25b |
+| 8 | Reviewer queue: 👍/👎 with consent line, Safety Gate refusals (category only), failed eval items; Resolve / Escalate (migration 0015) | cd44929 |
+| 9 | Lottie plane / runner / confetti (generated in-repo, credits file); still frame or nothing under reduced motion; Unsplash photo falls back to the illustration | 697f124 |
+| 10 | Mobile pass at 375 px: every page plus opened states (notification centre, plan card + 👎 form, saved links/budget, reviewer queue, reminders): no sideways scroll, nothing cut off, targets ≥ 44 px, no serious axe findings. No app fixes were needed. | 54c89e5 |
+
+### SLOs: before → after → day run
+**3 → 7 → 9 PASS** (baseline 9 Dec → after the night → today). Newly passing today: faithfulness
+63.6% → 90.9%, recall 50% → 100%, critical misclassification 25% → 0%. Better but short: guardrail
+58.3% → 91.6%, detail pick-up 56.4% → 84.6%, risk accuracy 58.3% → 75%, insights 50% → 75%.
+Worse: link validity 60% → 20% (5 items measured; two fail only because IRCTC and BLS block automated
+checks), answer relevance 100% → 50% (2 items; E010 got an empty reply in the full run but passes
+alone), plan latency 61 s → 65 s. Full table and per-item reasons: `docs/EVAL_RESULTS_2026-12-09.md`.
+
+### OpenAI spend today
+Timing runs $0.12 + mid-day full run $0.49 + spot checks $0.03 + final full run $0.49 ≈ **$1.13**
+(cap $5). Langfuse environment=development.
+
+### Production migration list (apply in this order, after merging; DEV is already at 0015)
+`main` / production is at **0010**. Before deploying this branch:
+1. `0011_user_facts` — Memory Keeper table, RLS.
+2. `0012_autonomy_notifications` — `preferences.autonomy`, `notifications` table, RLS.
+3. `0013_goal_links_budget` — `goals.links` (jsonb, default `[]`), `goals.budget` (jsonb, nullable), CHECKs.
+4. `0014_reminders` — reminder columns on `preferences`, new notification kinds, `dedupe_key` unique
+   index, `app_reminder_user_ids()` SECURITY DEFINER.
+5. `0015_feedback_review` — `app_is_reviewer()` / `app_is_admin()`, `feedback` and `review_items`
+   tables with RLS, `app_queue_review()` SECURITY DEFINER.
+
+New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLES` (`reviewer-aim`), `ADMIN_ROLES`
+(now `admin-aim`, was `["admin"]`), `UNSPLASH_ACCESS_KEY` (optional: without it the illustration is used),
+`ELEVENLABS_ENABLED` (keep false), `REMINDER_ENGINE_ENABLED`, `REMINDER_INTERVAL_MINUTES`.
+`LOCAL_USER_ROLES` is for local sign-in only and must stay unset in production.
+
+### What's left
+- Eval items still failing (table in `docs/EVAL_RESULTS_2026-12-09.md`): repeated question in 6
+  golden items; "clear my day" / "I missed this week" / "am I behind?" phrasings that get a
+  clarifying question instead of the re-plan (E020, E022, E044); plan latency 65 s (target 30 s);
+  UAE visa link not on an official domain (E036); G017 doesn't offer a safer target.
+- The daily briefing email is built and tested with a fake mailer only; no real email was sent.
+- Voice is still only a flag.
+
+### Known issues
+- `npm audit`: react-router 6 advisories; the fix needs react-router 7 (breaking). Not changed.
+- IRCTC (`irctc.co.in/nget/train-search`) and BLS (`blsinternational.com`) block automated link checks,
+  so they count as broken in the eval although they open in a browser.
+- When only `e2e/phone-states.spec.ts` is run, one Chromium test sometimes hangs on its first page
+  load (no request leaves the browser). It passes alone and in the full suite (`npm run e2e`, qa.sh).
+
+### Next action
+Review and merge `night/2026-12-09` (one PR), apply migrations 0011–0015 to production in order, set
+the new Render env vars, then work through "Still failing after the day run" in
+`docs/EVAL_RESULTS_2026-12-09.md` (start with E020/E022/E044 and the IRCTC/BLS checker exception).
+
+---
+
 ## ☀ Morning summary — overnight run 8→9 Dec 2026 (branch `night/2026-12-09` from `main`; pushed, not merged)
 
 **QA:** `./scripts/qa.sh` **PASSED** — ruff, format, mypy, 420 backend unit tests, **53 database tests run on Neon DEV**, frontend lint, 91 vitest, build, e2e types, 30/30 Playwright (Chromium 1280 + WebKit iPhone), gitleaks.
@@ -814,9 +889,10 @@ Fix whatever fails, commit "chore: day 1 verified locally", then start **Day 2**
 ---
 
 ## Next action
-See the morning summary at the top (overnight run 8→9 Dec): review and merge `night/2026-12-09`
-after `feature/redis-r2`, apply migrations 0011 + 0012 to production first, set the new Render env
-vars, then work through "Still failing" in `docs/EVAL_RESULTS_2026-12-09.md`.
+
+Review and merge `night/2026-12-09`, apply migrations 0011–0015 to production in order, set the new
+Render env vars (see the 10 Dec day-run summary at the top), then work through "Still failing after the
+day run" in `docs/EVAL_RESULTS_2026-12-09.md`.
 Still open from before: production steps in `docs/DEPLOY_CHECKLIST.md` 2a (Upstash) and 2b (R2), the
 `backend/scripts/test_data_report.py` dry run and clean-up decision, deploy + `./scripts/smoke.sh`,
 Langfuse gold sets, the README and the demo video.
