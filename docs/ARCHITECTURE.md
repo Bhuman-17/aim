@@ -11,6 +11,7 @@ frontend (React)             pages -> components -> hooks -> api/*.ts
 backend
   api/routes/*_routes.py     HTTP only: parse input, call one service, return output
   api/deps.py                who is asking + their database session (UserContext)
+  jobs/reminders.py          timer entry point (APScheduler): per user, under RLS, calls reminder_service
   services/*_service.py      business rules: what happens, in what order
   agents/                    LangGraph planner: safety gate, router, clarifier, curriculum, critic
   skills/                    pure, tested calculators: no database, no model, no network

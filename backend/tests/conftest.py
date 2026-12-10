@@ -6,9 +6,9 @@ Calls:     core/usage_limit.py, integrations/redis_store.py, integrations/object
 Tested in: (itself a fixture); tests/unit/integrations/test_no_real_services.py checks the guard
 
 No real Redis (Upstash) or R2 in tests, ever: the developer's .env may hold real REDIS_URL and R2_*
-values, so REDIS_ENABLED and R2_ENABLED are forced to "false" here, before any settings are read
-(real environment variables win over the .env file). Tests that need Redis or R2 build a fake
-(fakeredis, moto) and pass it in explicitly.
+values, so REDIS_ENABLED, R2_ENABLED and REMINDER_ENGINE_ENABLED are forced to "false" here, before
+any settings are read (real environment variables win over the .env file). Tests that need Redis or
+R2 build a fake (fakeredis, moto) and pass it in explicitly.
 
 `fresh_cost_guard`: the daily AI budget (core/usage_limit.get_budget) is one object per process.
 Each test starts with a new one, so the counts of one test never use up another test's calls
@@ -20,6 +20,7 @@ import os
 
 os.environ["REDIS_ENABLED"] = "false"
 os.environ["R2_ENABLED"] = "false"
+os.environ["REMINDER_ENGINE_ENABLED"] = "false"  # no background job in tests; they call it directly
 
 import pytest  # noqa: E402
 

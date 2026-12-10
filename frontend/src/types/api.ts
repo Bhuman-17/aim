@@ -45,6 +45,15 @@ export interface Preferences {
   max_sessions_per_day: number;
   approval_mode: "ask" | "auto";
   autonomy: Autonomy;
+  // Reminders (migration 0014, backend jobs/reminders.py)
+  reminders_on: boolean;
+  reminder_minutes: number; // 5 | 10 | 15 | 30 | 60
+  deadline_days: number; // 1-14
+  at_risk_alerts: boolean;
+  quiet_start: string | null; // "22:00"; both or neither
+  quiet_end: string | null;
+  briefing_email: boolean; // opt-in daily email
+  briefing_hour: number; // 0-23, local time
 }
 
 /** How much AIm may do on its own (skills/autonomy.py). */
@@ -52,9 +61,10 @@ export type Autonomy = "assistant" | "copilot" | "autopilot";
 
 export interface AppNotification {
   id: string;
-  kind: "autopilot_moved" | "plan_change" | "info";
+  kind: "autopilot_moved" | "plan_change" | "info" | "session_soon" | "deadline_soon" | "goal_at_risk";
   title: string;
   body: string;
+  link?: string | null; // where it opens in the app
   plan_change_id: string | null;
   read_at: string | null;
   created_at: string;

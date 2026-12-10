@@ -60,6 +60,9 @@ def update_preferences(ctx: UserContext, changes: PreferencesUpdate) -> Preferen
     if preferences is None:
         raise NotFoundError("Preferences")
     values = changes.model_dump(exclude_none=True)
+    for key in ("quiet_start", "quiet_end"):  # null is meaningful here: quiet hours off
+        if key in changes.model_fields_set:
+            values[key] = getattr(changes, key)
     if "autonomy" in values:  # keep the old setting in step for the previous app version
         values["approval_mode"] = approval_mode_for(values["autonomy"])
     elif "approval_mode" in values:

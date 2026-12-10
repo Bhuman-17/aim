@@ -124,6 +124,12 @@ class Settings(BaseSettings):
     application_email: str = ""
     support_email: str = ""
 
+    # ===== Reminders (jobs/reminders.py) =====
+    # An in-process job (APScheduler) every few minutes: "15 min before", "deadline in 3 days",
+    # "goal at risk" and the opt-in daily briefing email. Safe on several instances (unique keys).
+    reminder_engine_enabled: bool = True
+    reminder_interval_minutes: int = Field(default=5, ge=1, le=60)
+
     # ===== Redis (optional; Upstash-compatible rediss://) =====
     # Shares the daily AI limits and per-minute limits across restarts and servers, and caches web
     # searches for 24 h. Empty REDIS_URL (or REDIS_ENABLED=false) = in-memory, exactly as before.

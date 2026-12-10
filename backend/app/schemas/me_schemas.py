@@ -37,6 +37,14 @@ class PreferencesOut(BaseModel):
     max_sessions_per_day: int
     approval_mode: str
     autonomy: str = "copilot"  # assistant | copilot | autopilot
+    reminders_on: bool = True
+    reminder_minutes: int = 15
+    deadline_days: int = 3
+    at_risk_alerts: bool = True
+    quiet_start: time | None = None
+    quiet_end: time | None = None
+    briefing_email: bool = False
+    briefing_hour: int = 7
 
 
 class PreferencesUpdate(BaseModel):
@@ -47,9 +55,20 @@ class PreferencesUpdate(BaseModel):
     max_sessions_per_day: int | None = Field(default=None, ge=1, le=8)
     approval_mode: ApprovalMode | None = None
     autonomy: Autonomy | None = None
+    reminders_on: bool | None = None
+    reminder_minutes: Literal[5, 10, 15, 30, 60] | None = None
+    deadline_days: int | None = Field(default=None, ge=1, le=14)
+    at_risk_alerts: bool | None = None
+    quiet_start: time | None = None  # send both, or both null to turn quiet hours off
+    quiet_end: time | None = None
+    briefing_email: bool | None = None
+    briefing_hour: int | None = Field(default=None, ge=0, le=23)
 
     @model_validator(mode="after")
     def valid_values(self) -> PreferencesUpdate:
+        quiet = {"quiet_start", "quiet_end"} & self.model_fields_set
+        if quiet and (len(quiet) == 1 or (self.quiet_start is None) != (self.quiet_end is None)):
+            raise ValueError("Quiet hours need both a start and an end (or both empty to turn them off).")
         if self.work_weekdays is not None and any(d not in range(7) for d in self.work_weekdays):
             raise ValueError("Weekdays must be numbers from 0 (Monday) to 6 (Sunday).")
         if self.day_start and self.day_end and self.day_end <= self.day_start:
@@ -114,9 +133,10 @@ class NotificationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    kind: str  # autopilot_moved | plan_change | info
+    kind: str  # autopilot_moved | plan_change | info | session_soon | deadline_soon | goal_at_risk
     title: str
     body: str
+    link: str | None = None  # where it opens in the app
     plan_change_id: uuid.UUID | None  # Undo works on this change
     read_at: datetime | None
     created_at: datetime

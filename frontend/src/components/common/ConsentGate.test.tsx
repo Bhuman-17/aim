@@ -22,6 +22,14 @@ const me = (accepted: string | null): Me => ({
     max_sessions_per_day: 2,
     approval_mode: "ask",
     autonomy: "copilot",
+    reminders_on: true,
+    reminder_minutes: 15,
+    deadline_days: 3,
+    at_risk_alerts: true,
+    quiet_start: null,
+    quiet_end: null,
+    briefing_email: false,
+    briefing_hour: 7,
   },
 });
 

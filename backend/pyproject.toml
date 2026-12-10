@@ -27,6 +27,7 @@ dependencies = [
     "redis>=8.2",
     "boto3>=1.44",
     "icalendar>=7.3.3",
+    "apscheduler>=3.10,<4",
 ]
 
 [dependency-groups]

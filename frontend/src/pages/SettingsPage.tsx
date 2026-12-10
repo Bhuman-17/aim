@@ -1,5 +1,6 @@
 // SettingsPage.tsx — The "You" page: working hours, workdays, focus level, sessions per day (stored in
-// `preferences`), how much AIm does on its own (Assistant / Co-pilot / Autopilot), "What AIm remembers" (facts, each editable / deletable), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
+// `preferences`), how much AIm does on its own (Assistant / Co-pilot / Autopilot), reminders and quiet hours
+// (components/notifications/ReminderSettings.tsx), "What AIm remembers" (facts, each editable / deletable), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
 // At the bottom: Sign out (Auth0 mode) and "Delete my account" (components/account/DeleteAccountSection.tsx).
 // Called by: App.tsx (route /settings).  Calls: hooks/usePilotData.ts, auth/session.ts.
 // Tested in: components/account/DeleteAccountSection.test.tsx, by hand at 390 / 1280 px.
@@ -7,6 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { DeleteAccountSection } from "../components/account/DeleteAccountSection";
 import { MemorySection } from "../components/memory/MemorySection";
 import { NotesList } from "../components/notes/NotesList";
+import { ReminderSettings } from "../components/notifications/ReminderSettings";
 import { canSignOut, signOut } from "../auth/session";
 import { useMe, useUpdatePreferences } from "../hooks/usePilotData";
 import { AUTONOMY } from "../content/autonomy";
@@ -129,6 +131,8 @@ export function SettingsPage() {
           ))}
         </fieldset>
       </section>
+
+      <ReminderSettings draft={draft} set={set} />
 
       <button
         onClick={() => save.mutate(draft)}

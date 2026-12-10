@@ -1,8 +1,10 @@
-// NotificationsBell.tsx — A bell with the unread count; opens a list of what AIm did on its own,
-// each Autopilot move with an Undo button. Esc or the bell closes it.
+// NotificationsBell.tsx — The notification centre: a bell with the unread count; opens the latest
+// reminders ("in 15 min", "due in 3 days", "at risk") and what AIm did on its own (each Autopilot
+// move with Undo). New ones are marked; "Open" goes where the notification points. Esc closes it.
 // Called by: components/layout/AppLayout.tsx.  Calls: hooks/useNotifications.ts.
 // Tested in: components/notifications/NotificationsBell.test.tsx, by hand at 390 / 1280 px.
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useNotificationActions, useNotifications } from "../../hooks/useNotifications";
 
 function BellIcon() {
@@ -22,6 +24,7 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
   const { markRead, undo } = useNotificationActions();
   const [open, setOpen] = useState(false);
   const [undone, setUndone] = useState<Set<string>>(new Set());
+  const [seen, setSeen] = useState<Set<string>>(new Set());
   const unread = notes.data?.unread ?? 0;
 
   useEffect(() => {
@@ -33,6 +36,8 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
 
   const toggle = () => {
     const next = !open;
+    // What was already read before this opening; the rest is shown as new until the next opening.
+    if (next) setSeen(new Set((notes.data?.items ?? []).filter((n) => n.read_at).map((n) => n.id)));
     setOpen(next);
     if (next && unread > 0) markRead.mutate(undefined);
   };
@@ -59,15 +64,28 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
           aria-label="Notifications"
           className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-3 shadow-lg"
         >
-          <h2 className="mb-2 font-semibold">What AIm did</h2>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="font-semibold">Notifications</h2>
+            <Link to="/settings" onClick={() => setOpen(false)} className="flex min-h-11 items-center text-sm text-accent-ink underline">
+              Reminder settings
+            </Link>
+          </div>
           {notes.data?.items.length ? (
             <ul className="flex max-h-96 flex-col gap-2 overflow-y-auto">
               {notes.data.items.map((n) => (
-                <li key={n.id} className="rounded-xl border border-border p-3">
-                  <p className="font-medium">{n.title}</p>
+                <li key={n.id} className={`rounded-xl border p-3 ${seen.has(n.id) ? "border-border" : "border-accent bg-accent-soft"}`}>
+                  <p className="font-medium">
+                    {!seen.has(n.id) && <span className="sr-only">New: </span>}
+                    {n.title}
+                  </p>
                   {n.body && <p className="text-sm text-muted">{n.body}</p>}
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="text-xs text-muted">{when(n.created_at)}</span>
+                    {n.link && (
+                      <Link to={n.link} onClick={() => setOpen(false)} className="flex min-h-11 items-center rounded-xl border border-border px-3 text-sm font-medium">
+                        Open
+                      </Link>
+                    )}
                     {n.plan_change_id &&
                       (undone.has(n.id) ? (
                         <span className="text-sm text-muted">Undone</span>
@@ -90,7 +108,7 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted">Nothing yet. On Autopilot, AIm tells you here when it moves a session.</p>
+            <p className="text-sm text-muted">Nothing yet. Reminders before sessions and deadlines show up here, and so does anything AIm does on its own.</p>
           )}
           {undo.error && <p className="mt-2 text-sm text-care-ink">{undo.error.message}</p>}
         </div>

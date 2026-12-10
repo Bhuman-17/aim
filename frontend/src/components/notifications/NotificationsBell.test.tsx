@@ -41,3 +41,43 @@ test("shows the unread count, marks read on open, and undoes a move", async () =
   fireEvent.keyDown(window, { key: "Escape" });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+test("reminders are marked new and open where they point", async () => {
+  vi.spyOn(meApi, "notifications").mockResolvedValue({
+    unread: 1,
+    items: [
+      {
+        id: "r1",
+        kind: "deadline_soon",
+        title: "GATE mock tests is due in 3 days",
+        body: "Deadline: Sun 13 Dec.",
+        plan_change_id: null,
+        link: "/goals/g1",
+        read_at: null,
+        created_at: "2026-12-10T03:30:00Z",
+      },
+      {
+        id: "r0",
+        kind: "session_soon",
+        title: "In 15 min: Easy run",
+        body: "Starts at 07:00.",
+        plan_change_id: null,
+        link: "/calendar",
+        read_at: "2026-12-10T01:00:00Z",
+        created_at: "2026-12-10T01:15:00Z",
+      },
+    ],
+  });
+  vi.spyOn(meApi, "markRead").mockResolvedValue({ unread: 0, items: [] });
+  renderWithProviders(<NotificationsBell />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Notifications, 1 new" }));
+  expect(screen.getByText("New:")).toHaveClass("sr-only");
+  expect(screen.getByText("GATE mock tests is due in 3 days").closest("li")).toHaveClass("border-accent");
+  expect(screen.getByText("In 15 min: Easy run").closest("li")).not.toHaveClass("border-accent");
+  const open = screen.getAllByRole("link", { name: "Open" });
+  expect(open.map((a) => a.getAttribute("href"))).toEqual(["/goals/g1", "/calendar"]);
+  expect(screen.getByRole("link", { name: "Reminder settings" })).toHaveAttribute("href", "/settings");
+  fireEvent.click(open[0]);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});

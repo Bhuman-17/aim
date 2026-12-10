@@ -9,3 +9,4 @@ All SQL lives here (`<subject>_repository.py`). Functions take a database sessio
 - `health_repository.py`: `ping` (SELECT 1) for the readiness probe; reads no table.
 - `fact_repository.py`: `user_facts` list / upsert (one value per key) / delete / trim the oldest chat-learned facts.
 - `notification_repository.py`: add, latest, unread count, mark read (one or all).
+- `reminder_repository.py`: user ids for the reminder job (SECURITY DEFINER, ids only), a user's planned sessions in a window, insert-if-new on the unique dedupe key (migration 0014).

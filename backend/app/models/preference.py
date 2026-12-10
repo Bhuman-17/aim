@@ -13,10 +13,10 @@ The Clarifier also skips questions already answered here.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
 from enum import StrEnum
 
-from sqlalchemy import ARRAY, DateTime, ForeignKey, Integer, SmallInteger, String, Time, func
+from sqlalchemy import ARRAY, Boolean, Date, DateTime, ForeignKey, Integer, SmallInteger, String, Time, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -42,4 +42,14 @@ class Preference(Base):
     approval_mode: Mapped[str] = mapped_column(String(16), default=ApprovalMode.ASK)
     # assistant | copilot | autopilot (migration 0012, skills/autonomy.py); approval_mode follows it
     autonomy: Mapped[str] = mapped_column(String(16), default="copilot")
+    # Reminders and the daily briefing (migration 0014, skills/reminders.py, skills/briefing.py)
+    reminders_on: Mapped[bool] = mapped_column(Boolean, default=True)
+    reminder_minutes: Mapped[int] = mapped_column(SmallInteger, default=15)
+    deadline_days: Mapped[int] = mapped_column(SmallInteger, default=3)
+    at_risk_alerts: Mapped[bool] = mapped_column(Boolean, default=True)
+    quiet_start: Mapped[time | None] = mapped_column(Time, default=None)
+    quiet_end: Mapped[time | None] = mapped_column(Time, default=None)
+    briefing_email: Mapped[bool] = mapped_column(Boolean, default=False)
+    briefing_hour: Mapped[int] = mapped_column(SmallInteger, default=7)
+    briefing_sent_on: Mapped[date | None] = mapped_column(Date, default=None)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
