@@ -34,6 +34,7 @@ const PLAN: PlanPreview = {
   ends_on: "2027-01-31T18:30:00Z",
   care_area: "health",
   care_note: CARE_NOTES.health,
+  notes: ["AIm can't make bookings or payments for you."],
   disclaimer: PLAN_PREVIEW_LINE,
   flags: ["Step 2 has no source."],
 };
@@ -97,6 +98,7 @@ test("questions, then a plan with the disclaimer above Approve and add to calend
   expect(card.getByText("Drop the optional steps")).toBeInTheDocument();
   expect(card.getByRole("link", { name: /Source: Official syllabus/ })).toHaveAttribute("href", "https://example.org/syllabus");
   expect(card.getByText(CARE_NOTES.health)).toBeInTheDocument();
+  expect(within(card.getByRole("region", { name: "Good to know" })).getByText(/can't make bookings/)).toBeInTheDocument();
   const line = card.getByText(PLAN_PREVIEW_LINE);
   const add = card.getByRole("button", { name: "Approve and add to calendar" });
   expect(line.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

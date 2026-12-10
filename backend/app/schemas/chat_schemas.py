@@ -103,6 +103,7 @@ class PlanPreviewOut(BaseModel):
     ends_on: datetime  # the deadline / fixed date / end of the routine
     care_area: str | None = None
     care_note: str | None = None
+    notes: list[str] = Field(default_factory=list)  # fixed notes from skills/care_rules.py ("Good to know")
     disclaimer: str
     flags: list[str] = Field(default_factory=list)
     feasibility: FeasibilityOut | None = None

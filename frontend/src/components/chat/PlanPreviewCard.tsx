@@ -190,6 +190,16 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
           {plan.care_note}
         </p>
       )}
+      {plan.notes && plan.notes.length > 0 && (
+        <section aria-label="Good to know" className="rounded-lg border border-border px-3 py-2 text-sm">
+          <h3 className="font-medium">Good to know</h3>
+          <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
+            {plan.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {plan.flags.length > 0 && (
         <ul className="text-xs text-care-ink">
           {plan.flags.map((f) => (

@@ -286,6 +286,7 @@ export interface PlanPreview {
   ends_on: string;
   care_area: "health" | "money" | "legal" | null;
   care_note: string | null;
+  notes?: string[]; // fixed notes from the backend (injury rest, monthly saving, "can't book or pay")
   disclaimer: string;
   flags: string[];
   feasibility?: Feasibility | null;

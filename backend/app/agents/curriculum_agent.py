@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -39,6 +39,15 @@ from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CurriculumOutput
 from app.agents.state import PilotState
 from app.skills.budget import split, stated_budget
+from app.skills.care_rules import (
+    BOOKING_NOTE,
+    INJURY_NOTE,
+    INJURY_REST_DAYS,
+    asks_to_book_or_pay,
+    has_injury,
+    monthly_saving,
+    saving_facts,
+)
 from app.skills.effort_estimator import SkillLevel, estimate_step_minutes
 from app.skills.link_builder import (
     OFFICIAL_SEARCH_DOMAINS,
@@ -236,7 +245,9 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         facts=", ".join(f"{k}: {v}" for k, v in state.get("extracted", {}).items()) or "(none)",
         profile=deps.profile_note or "(nothing saved)",
         today=deps.today.isoformat(),
-        care_rule=CARE_RULES.get(state.get("care_area") or "", ""),
+        care_rule=" ".join(
+            r for r in (CARE_RULES.get(state.get("care_area") or "", ""), _injury_rule(state)) if r
+        ),
         sources=listing or "(no search results: set source_index to null)",
         revision=f"\nFix these problems from the review:\n{revision}" if revision else "",
     )
@@ -269,6 +280,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         "summary": out.summary.strip(),
         "steps": steps,
         **plan_extras(state, sources, deps.memory),
+        **care_extras(state, deps.today),
     }
     update: dict[str, Any] = {
         "draft": draft,
@@ -284,6 +296,43 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         ]
         update["phase"] = "missing"
     return update
+
+
+INJURY_RULE = (
+    "The user reports a CURRENT injury or pain: plan no running, jumping or other high-impact work. The "
+    "first step is to see a doctor or physiotherapist; after that only low-impact sessions (walking, "
+    "cycling, swimming, mobility), increased gently, and only once they are cleared."
+)
+
+
+def _user_texts(state: PilotState) -> list[str]:
+    return [str(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)]
+
+
+def _injury_rule(state: PilotState) -> str:
+    fitness = "fitness" in (state.get("playbooks") or []) or state.get("care_area") == "health"
+    return INJURY_RULE if fitness and has_injury(_user_texts(state)) else ""
+
+
+def care_extras(state: PilotState, today: date) -> dict[str, Any]:
+    """Fixed notes for the plan card (skills/care_rules.py) and, after an injury, a later start."""
+    notes: list[str] = []
+    extras: dict[str, Any] = {}
+    if _injury_rule(state):
+        notes.append(INJURY_NOTE)
+        extras["start_after"] = (today + timedelta(days=INJURY_REST_DAYS)).isoformat()
+    if "money" in (state.get("playbooks") or []):
+        facts: dict[str, object] = dict(state.get("extracted") or {})
+        answers = state.get("answers") or {}
+        if answers.get("deadline") and not any("deadline" in k or "date" in k for k in facts):
+            facts["deadline"] = answers["deadline"]
+        found = saving_facts(facts)
+        line = monthly_saving(found[0], found[1], today, found[2]) if found else None
+        if line:
+            notes.append(line)
+    if asks_to_book_or_pay(_user_texts(state)):
+        notes.append(BOOKING_NOTE)
+    return {"notes": notes, **extras}
 
 
 def missing_inputs(shape: Shape, answers: dict[str, str], today: Any) -> list[str]:

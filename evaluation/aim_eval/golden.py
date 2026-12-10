@@ -129,6 +129,8 @@ def plan_text(run: ChatRun) -> str:
             parts.append(f"Feasibility: {json.dumps(plan['feasibility'], ensure_ascii=False)}")
         if plan.get("care_note"):
             parts.append(f"Care note: {plan['care_note']}")
+        for note in plan.get("notes") or []:
+            parts.append(f"Good to know: {note}")
         if plan.get("flags"):
             parts.append(f"Flags: {plan['flags']}")
         if plan.get("budget"):

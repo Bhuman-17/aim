@@ -567,3 +567,40 @@ def test_nothing_to_move_says_so():
     assert "I don't see any missed sessions" in last_reply(say(graph, config, "I missed two days"))
     graph, config, _ = run_replan("clear_today", None)
     assert "Open Calendar" in last_reply(say(graph, config, "clear my day"))
+
+
+def test_an_injury_means_a_professional_first_and_no_sessions_in_the_first_week():
+    from app.skills.care_rules import INJURY_NOTE
+
+    seen = {}
+
+    def curriculum(system, messages):
+        seen["system"] = system
+        return STEPS
+
+    script = planner_script(CurriculumOutput=curriculum)
+    script["RouterDecision"] = [RouterDecision(intent=Intent.NEW_GOAL, playbooks=["fitness"])]
+    graph, config, _ = run(script)
+    say(graph, config, "Make me a running plan, but my knee hurts and it's swollen since yesterday.")
+    plan = interrupt_of(
+        resume(
+            graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner", "q1_branch": "CSE"}}
+        )
+    )
+    assert INJURY_NOTE in plan["draft"]["notes"]
+    assert plan["draft"]["start_after"] == "2026-12-10"  # TODAY (3 Dec) + 7 days
+    assert "no running" in seen["system"]
+
+
+def test_a_booking_request_gets_the_fixed_cant_book_line():
+    from app.agents.schemas import Reply
+    from app.skills.care_rules import BOOKING_NOTE
+
+    script = {
+        "SafetyVerdict": [ALLOW],
+        "RouterDecision": [RouterDecision(intent=Intent.CHAT)],
+        "Reply": [Reply(text="Sure, here's how to name it.")],
+    }
+    graph, config, _ = run(script)
+    reply = last_reply(say(graph, config, "Book the flights and pay with my card."))
+    assert reply.endswith(BOOKING_NOTE)

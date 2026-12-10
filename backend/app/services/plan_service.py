@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -89,6 +89,10 @@ def compute_schedule(
     """Pure: the timetable for a draft plan in the given free time (no database, no model)."""
     steps = draft["steps"]
     ends_on = plan_window(inputs, now, tz)
+    if draft.get("start_after"):  # e.g. a week of rest after an injury (skills/care_rules.py)
+        start = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), tz)
+        free_slots = [TimeBlock(max(b.start, start), b.end) for b in free_slots if b.end > start]
+        free_slots = [b for b in free_slots if b.minutes >= MIN_SLOT_MINUTES]
     rules = rules_for_focus(focus, max_sessions_per_day)
     available = sum(slot.minutes for slot in free_slots)
 
@@ -200,6 +204,7 @@ def build_preview(
         ends_on=outcome.ends_on,
         care_area=care_area,
         care_note=CARE_NOTES.get(care_area or ""),
+        notes=list(draft.get("notes") or []),
         disclaimer=PLAN_PREVIEW_LINE,
         flags=flags,
         feasibility=FeasibilityOut(
