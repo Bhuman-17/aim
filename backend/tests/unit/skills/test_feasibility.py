@@ -54,3 +54,26 @@ def test_wellbeing_warns_when_days_are_already_full():
 def test_worst():
     assert worst("realistic", None, "at_risk") == "at_risk"
     assert worst() == "realistic"
+
+
+def test_a_small_overrun_is_at_risk_with_a_fix_and_a_big_one_unrealistic():
+    from datetime import datetime, timedelta
+
+    from app.skills.feasibility import assess
+
+    now = datetime(2026, 12, 9, 10)
+    tight = assess(600, 540, 60, now, now + timedelta(days=4))  # G034: party this Sunday, 11% over
+    assert tight.label == "at_risk" and tight.fix and "tight, but doable" in tight.reasons[0]
+    assert assess(900, 540, 360, now, now + timedelta(days=4)).label == "unrealistic"
+
+
+def test_a_clash_is_named_and_makes_the_plan_at_risk():
+    from datetime import datetime, timedelta
+
+    from app.skills.feasibility import assess
+
+    now = datetime(2026, 12, 9, 10)
+    result = assess(
+        300, 3000, 0, now, now + timedelta(days=40), clashes=["Clash: your mock is every Saturday."]
+    )
+    assert result.label == "at_risk" and result.reasons[0].startswith("Clash:")

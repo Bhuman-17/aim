@@ -13,3 +13,5 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `memory_rules.py`: what the Memory Keeper may save (clean keys, no health details unless the user asked to remember them) and which questions saved facts already answer.
 - `autonomy.py`: assistant / co-pilot (default) / autopilot. Autopilot applies a re-plan only when every moved session is 30 min or less; otherwise it waits for the user.
 - `ics_export.py`: a goal's booked sessions as an .ics file (icalendar), stable UIDs (`<session id>@aim`, so re-importing updates), optional reminder 10/15/30/60 min before each session. Times come only from the database.
+- `standing.py`: "Am I on track?" in words (on track / ahead / slightly behind / at risk) from work done vs time gone, with a sessions-per-week fix.
+- `weekly_clashes.py`: a weekly commitment the user mentioned ("mock every Saturday") that falls inside a plan's fixed dates.

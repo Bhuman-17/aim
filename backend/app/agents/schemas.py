@@ -177,6 +177,7 @@ InsightQuery = Literal[
     "missed_sessions",
     "steps_status",
     "upcoming_sessions",
+    "pace",
     "none",
 ]
 InsightPeriod = Literal[

@@ -244,6 +244,7 @@ def _feasibility(ctx: UserContext, draft: dict[str, Any], outcome: ScheduleOutco
         scope_reason=hint.get("reason"),
         scope_fix=hint.get("fix"),
         busy_minutes_by_day=busy,
+        clashes=draft.get("clashes") or [],
     )
 
 

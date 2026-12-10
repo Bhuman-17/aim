@@ -56,3 +56,28 @@ def test_progress_for_planned_goals_only(monkeypatch):
     assert goal.burndown[0].actual == 300 and goal.burndown[-1].ideal == 0
     assert [(s.position, s.percent) for s in goal.steps] == [(1, 75), (2, 0)]
     assert sum(w.actual for w in out.weeks) == 90
+
+
+def test_standings_say_slightly_behind_with_a_fix(monkeypatch):
+    # E044: 30 days in of 60, 38% of the work done in 2-hour sessions
+    now = datetime.now(UTC)
+    goal = SimpleNamespace(
+        id=GOAL,
+        title="GATE CSE 2027",
+        status="planned",
+        deadline=now + timedelta(days=30),
+        created_at=now - timedelta(days=30),
+    )
+    monkeypatch.setattr(progress_service.goal_repository, "list_goals", lambda db: [goal])
+    monkeypatch.setattr(
+        progress_service.progress_repository, "list_steps", lambda db, ids: [StepRow(GOAL, 1, "Work", 6000)]
+    )
+    start = now - timedelta(days=29)
+    done = [
+        SessionRow(GOAL, 1, start + timedelta(days=i), start + timedelta(days=i, hours=2), "done", None)
+        for i in range(19)
+    ]
+    monkeypatch.setattr(progress_service.progress_repository, "list_sessions", lambda db, ids: done)
+    (line,) = progress_service.standings(UserContext(db=None, user_id=uuid.uuid4()))  # type: ignore[arg-type]
+    assert line.startswith("GATE CSE 2027: slightly behind. 38% of the work is done and 50% of the time")
+    assert "add 2 extra 2-hour sessions a week" in line

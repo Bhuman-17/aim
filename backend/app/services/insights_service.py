@@ -39,6 +39,7 @@ from app.guardrails.input_guard import (
 )
 from app.integrations.web_search import WebSearch
 from app.repositories import insights_repository, user_repository
+from app.services import progress_service
 from app.skills.periods import LABELS, Period, period_range
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
@@ -98,6 +99,13 @@ def _when(moment: datetime, tz: Any) -> str:
     return f"{local:%a} {local.day} {local:%b} at {local:%H:%M}"
 
 
+PACE = "pace"
+PACE_DESCRIPTION = (
+    "Am I on track / how am I doing / am I behind? Per goal: on track, ahead, slightly behind or at "
+    "risk (work done vs time gone), with a fix. Ignores the period."
+)
+
+
 class InsightsRunner:
     """What the Insights agent uses (agents/common.py InsightsLookup): one short transaction per query."""
 
@@ -105,10 +113,13 @@ class InsightsRunner:
         self._open_ctx = open_ctx
 
     def describe(self) -> list[tuple[str, str]]:
-        return insights_repository.describe()
+        return [*insights_repository.describe(), (PACE, PACE_DESCRIPTION)]
 
     def run(self, query: str, period: str) -> Facts:
         label = Period(period)
+        if query == PACE:  # not SQL: per goal, work done vs time gone, in words (skills/standing.py)
+            with self._open_ctx() as ctx:
+                return Facts("your goals so far", progress_service.standings(ctx))
         with self._open_ctx() as ctx:
             start, end = period_range(label, ctx.now())
             result = insights_repository.run_query(ctx.db, query, start, end, ctx.timezone)

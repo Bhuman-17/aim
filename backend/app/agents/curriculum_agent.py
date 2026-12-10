@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -56,6 +57,7 @@ from app.skills.plan_inputs import (
     parse_plan_inputs,
     scheduling_shape,
 )
+from app.skills.weekly_clashes import weekly_clashes
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +153,9 @@ def plan_extras(
         "budget": None,
         "playbook": playbooks[0].name if playbooks else None,
         "image_query": values.get("destination") or "",
+        "clashes": weekly_clashes(
+            state.get("extracted") or {}, _iso(values.get("fixed_date")), _iso(values.get("end_date"))
+        ),
     }
     stated = stated_budget(state.get("extracted") or {})
     shares = next((p.budget_split for p in playbooks if p.budget_split), None)
@@ -158,6 +163,13 @@ def plan_extras(
         budget = split(stated[0], shares, per_person=stated[1])
         extras["budget"] = budget.as_dict() if budget else None
     return extras
+
+
+def _iso(raw: str | None) -> date | None:
+    try:
+        return date.fromisoformat((raw or "")[:10])
+    except ValueError:
+        return None
 
 
 def note_sources(state: PilotState, deps: Any, question: str) -> list[dict[str, Any]]:

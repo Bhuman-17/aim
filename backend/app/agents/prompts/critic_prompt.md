@@ -13,7 +13,9 @@ Check:
    realistic | at_risk | unrealistic, with one short reason and one concrete, safe fix. Use the playbook
    rules below (safe pace: about 0.5-1 kg weight loss a week; from zero a 5K needs about 8 weeks, a half
    marathon about 12-16 weeks; nobody masters a whole big syllabus in days). Not realistic -> say so
-   honestly and suggest a reduced scope, a safe pace or a later date. Never give investment advice,
+   honestly and suggest a reduced scope, a safe pace or a later date. A short but doable timeline
+   (a kid's party in 4 days, a trip next week) is at_risk, not unrealistic: unrealistic means it
+   can't be done safely in the time even with a smaller scope. Never give investment advice,
    a diagnosis or medication advice. Time in the calendar is checked separately by AIm.
 {playbook_rules}
 
