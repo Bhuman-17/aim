@@ -52,3 +52,32 @@ test("shows the app straight away once accepted", async () => {
   renderWithProviders(<ConsentGate>the app</ConsentGate>);
   expect(await screen.findByText("the app")).toBeInTheDocument();
 });
+
+test("asks once what to call the user when the sign-in gave no name, and refuses an email", async () => {
+  localStorage.clear();
+  const noName = { ...me("2026-12-03T20:00:00Z"), display_name: null, needs_name: true };
+  vi.spyOn(meApi, "get").mockResolvedValue(noName);
+  const update = vi.spyOn(meApi, "updateProfile").mockResolvedValue({ ...noName, display_name: "Asha", needs_name: false });
+  renderWithProviders(<ConsentGate>secret app</ConsentGate>);
+
+  const box = await screen.findByLabelText("What should AIm call you?");
+  expect(screen.queryByText("secret app")).not.toBeInTheDocument();
+  fireEvent.change(box, { target: { value: "asha+aim@example.com" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("not an email address");
+  expect(update).not.toHaveBeenCalled();
+
+  fireEvent.change(box, { target: { value: " Asha " } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(screen.getByText("secret app")).toBeInTheDocument());
+  expect(update).toHaveBeenCalledWith("Asha");
+});
+
+test("Not now skips the name question on this device", async () => {
+  localStorage.clear();
+  vi.spyOn(meApi, "get").mockResolvedValue({ ...me("2026-12-03T20:00:00Z"), display_name: null, needs_name: true });
+  renderWithProviders(<ConsentGate>secret app</ConsentGate>);
+  fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+  expect(await screen.findByText("secret app")).toBeInTheDocument();
+  expect(localStorage.getItem("aim.name-skipped.u1")).toBe("1");
+});

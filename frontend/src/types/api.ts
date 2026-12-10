@@ -77,7 +77,8 @@ export interface Notifications {
 
 export interface Me {
   id: string;
-  display_name: string | null;
+  display_name: string | null; // never an email (backend skills/display_name.py)
+  needs_name?: boolean; // ask "What should AIm call you?" once
   email: string | null;
   timezone: string;
   terms_accepted_at: string | null; // null = show the consent screen first

@@ -28,6 +28,7 @@ import jwt
 
 from app.core.config import get_settings
 from app.core.errors import UnauthorizedError
+from app.skills.display_name import pick_name
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,11 @@ def verify_token(token: str) -> AuthClaims:
     if not isinstance(sub, str) or not sub.strip():
         raise UnauthorizedError("Your session is invalid or has expired. Sign in again.")
     return AuthClaims(
-        sub=sub, email=_verified_email(payload), name=_claim(payload, "name"), roles=_roles(payload)
+        sub=sub,
+        email=_verified_email(payload),
+        # Never an email as a name: name, then given_name, then nickname, else None (the app asks).
+        name=pick_name(_claim(payload, "name"), _claim(payload, "given_name"), _claim(payload, "nickname")),
+        roles=_roles(payload),
     )
 
 
@@ -99,7 +104,7 @@ def local_claims() -> AuthClaims:
     return AuthClaims(
         sub="local|developer",
         email=settings.local_user_email,
-        name=settings.local_user_name,
+        name=pick_name(settings.local_user_name),
         roles=tuple(sorted(set(settings.local_user_roles))),
     )
 

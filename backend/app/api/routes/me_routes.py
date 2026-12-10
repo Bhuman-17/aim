@@ -32,6 +32,7 @@ from app.schemas.me_schemas import (
     NotificationsOut,
     PreferencesOut,
     PreferencesUpdate,
+    ProfileUpdate,
 )
 from app.services import me_service, memory_service, notification_service
 
@@ -41,6 +42,11 @@ router = APIRouter(prefix="/me", tags=["me"])
 @router.get("", response_model=MeOut)
 def read_me(ctx: UserContext = Depends(get_user_context)) -> MeOut:
     return me_service.get_me(ctx)
+
+
+@router.patch("", response_model=MeOut)
+def update_me(data: ProfileUpdate, ctx: UserContext = Depends(get_user_context)) -> MeOut:
+    return me_service.update_profile(ctx, data)
 
 
 @router.put("/preferences", response_model=PreferencesOut)

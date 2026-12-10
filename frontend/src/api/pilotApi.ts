@@ -31,6 +31,8 @@ import { apiDownload, apiRequest } from "./apiClient";
 export const meApi = {
   get: () => apiRequest<Me>("/me"),
   acceptTerms: () => apiRequest<Me>("/me/accept-terms", { method: "POST" }),
+  /** The name AIm calls the user (never an email: the server refuses one). */
+  updateProfile: (display_name: string) => apiRequest<Me>("/me", { method: "PATCH", body: JSON.stringify({ display_name }) }),
   updatePreferences: (changes: Partial<Preferences>) =>
     apiRequest<Preferences>("/me/preferences", { method: "PUT", body: JSON.stringify(changes) }),
   /** Deletes the signed-in user and only their own data. `confirm` must be exactly "DELETE". */

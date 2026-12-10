@@ -47,6 +47,14 @@ def test_a_valid_token_works_and_only_a_verified_email_is_trusted(auth0):
     assert security.claims_from_header(bearer(no_email)) == security.AuthClaims("auth0|test-user", None, None)
 
 
+def test_an_email_is_never_used_as_the_name(auth0):
+    # Auth0 puts the email (or its "+tag" form) in `name` for email sign-ups: use given_name/nickname.
+    email_name = auth0.token(**{f"{NAMESPACE}/name": "asha+aim@example.com", "given_name": "Asha"})
+    assert security.claims_from_header(bearer(email_name)).name == "Asha"
+    only_email = auth0.token(**{f"{NAMESPACE}/name": "asha@example.com", "nickname": "asha+aim"})
+    assert security.claims_from_header(bearer(only_email)).name is None
+
+
 @pytest.mark.parametrize("verified", ["true", 1, "yes", None])
 def test_an_email_is_trusted_only_when_email_verified_is_exactly_true(auth0, verified):
     token = auth0.token(**{f"{NAMESPACE}/email_verified": verified})

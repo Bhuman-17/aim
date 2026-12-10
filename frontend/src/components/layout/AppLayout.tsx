@@ -63,7 +63,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const navigate = useNavigate();
   const chats = useSyncExternalStore(onRecentChatsChange, snapshot);
   const staff = me.data?.is_admin || me.data?.is_reviewer;
-  const name = me.data?.display_name || me.data?.email || "You";
+  const name = me.data?.display_name || "You"; // never the email (it may carry a +tag)
 
   return (
     <div className="flex h-full flex-col gap-1.5 px-3.5 py-5">

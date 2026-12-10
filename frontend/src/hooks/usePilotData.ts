@@ -15,6 +15,14 @@ export function useAcceptTerms() {
   });
 }
 
+export function useUpdateProfile() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => meApi.updateProfile(name),
+    onSuccess: (me) => client.setQueryData(["me"], me),
+  });
+}
+
 export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: goalsApi.list });
 export const useGoal = (goalId: string) =>
   useQuery({ queryKey: ["goals", goalId], queryFn: () => goalsApi.get(goalId) });

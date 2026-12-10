@@ -1,4 +1,4 @@
-// SettingsPage.tsx — The "You" page: working hours, workdays, focus level, sessions per day (stored in
+// SettingsPage.tsx — The "You" page: the name AIm calls you (components/account/NameForm.tsx), working hours, workdays, focus level, sessions per day (stored in
 // `preferences`), how much AIm does on its own (Assistant / Co-pilot / Autopilot), reminders and quiet hours
 // (components/notifications/ReminderSettings.tsx), "What AIm remembers" (facts, each editable / deletable), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
 // At the bottom: Sign out (Auth0 mode) and "Delete my account" (components/account/DeleteAccountSection.tsx).
@@ -6,6 +6,7 @@
 // Tested in: components/account/DeleteAccountSection.test.tsx, by hand at 390 / 1280 px.
 import { useEffect, useState, type ReactNode } from "react";
 import { DeleteAccountSection } from "../components/account/DeleteAccountSection";
+import { NameForm } from "../components/account/NameForm";
 import { MemorySection } from "../components/memory/MemorySection";
 import { NotesList } from "../components/notes/NotesList";
 import { ReminderSettings } from "../components/notifications/ReminderSettings";
@@ -55,8 +56,12 @@ export function SettingsPage() {
     <div className="mx-auto flex max-w-xl flex-col gap-4">
       <header>
         <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-sm text-muted">Signed in as {me.data?.display_name ?? me.data?.email}</p>
+        {me.data?.email && <p className="text-sm text-muted">Signed in with {me.data.email}</p>}
       </header>
+
+      <section aria-label="Your name" className="rounded-2xl border border-border bg-surface p-4">
+        <NameForm key={me.data?.display_name ?? ""} initial={me.data?.display_name ?? ""} />
+      </section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
         <Row label="Day starts">
