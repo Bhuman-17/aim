@@ -4,11 +4,12 @@
 //   * tap targets at least 44 x 44 px (buttons, links outside running text, fields, selects, summaries);
 //   * axe (WCAG 2.1 A and AA rules): no serious or critical problems. Minor and moderate findings are
 //     printed so they can be looked at, but don't fail the run.
-// Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, @axe-core/playwright.
-import AxeBuilder from "@axe-core/playwright";
+// The checks themselves live in e2e/phoneChecks.ts; e2e/phone-states.spec.ts runs them on opened states.
+// Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, e2e/phoneChecks.ts.
 import { expect, test, type Page } from "@playwright/test";
 import type { Goal, GoalProgress, TeamDetail } from "../src/types/api";
 import { installFakeApi } from "./fakeApi";
+import { checkPhonePage } from "./phoneChecks";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -60,30 +61,6 @@ const PAGES: { path: string; ready: (page: Page) => Promise<void> }[] = [
   { path: "/operations", ready: (p) => expect(p.getByRole("heading", { name: "Operations" })).toBeVisible({ timeout: 30_000 }) },
 ];
 
-interface Box { what: string; x: number; right: number; width: number; height: number }
-
-/** Every visible control on the page, with its box (in CSS px). Links inside running text are left out:
- * WCAG's target-size rule exempts them, and the text around them sets their height. */
-function controls(page: Page): Promise<Box[]> {
-  return page.evaluate(() => {
-    const selector = "button, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, summary";
-    return [...document.querySelectorAll<HTMLElement>(selector)]
-      .filter((el) => {
-        const style = getComputedStyle(el);
-        const r = el.getBoundingClientRect();
-        const hidden = style.visibility === "hidden" || style.display === "none" || r.width === 0 || r.height === 0;
-        const srOnly = r.width <= 1 && r.height <= 1;
-        const inText = el.tagName === "A" && el.closest("p") !== null;
-        return !hidden && !srOnly && !inText && !el.closest(".fc-view-harness"); // the grid itself: by hand
-      })
-      .map((el) => {
-        const r = el.getBoundingClientRect();
-        const name = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40);
-        return { what: `${el.tagName.toLowerCase()} "${name}"`, x: r.left, right: r.right, width: r.width, height: r.height };
-      });
-  });
-}
-
 for (const { path, ready } of PAGES) {
   test(`375 px and accessibility: ${path}`, async ({ page }) => {
     const errors: string[] = [];
@@ -101,24 +78,7 @@ for (const { path, ready } of PAGES) {
     await page.goto(path);
     await ready(page);
 
-    const width = await page.evaluate(() => window.innerWidth);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-
-    const boxes = await controls(page);
-    expect(boxes.length).toBeGreaterThan(0);
-    const cut = boxes.filter((b) => b.x < -0.5 || b.right > width + 0.5).map((b) => b.what);
-    expect(cut, "controls cut off at the screen edge").toEqual([]);
-    const small = boxes.filter((b) => b.height < 43.5 || b.width < 43.5).map((b) => `${b.what} ${Math.round(b.width)}x${Math.round(b.height)}`);
-    expect(small, "tap targets under 44 x 44 px").toEqual([]);
-
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-    const minor = results.violations.filter((v) => !serious.includes(v));
-    if (minor.length) console.log(`${path}: minor axe findings: ${minor.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`);
-    expect(
-      serious.map((v) => `${v.id}: ${v.help} -> ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`),
-      "serious or critical axe findings",
-    ).toEqual([]);
+    await checkPhonePage(page, path);
 
     expect(api.unknown).toEqual([]);
     expect(errors).toEqual([]);
