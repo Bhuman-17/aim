@@ -137,3 +137,23 @@ def test_exam_dumps_and_forums_are_never_sources():
         assert is_low_quality(url), url
     assert not is_low_quality("https://aws.amazon.com/certification/certified-solutions-architect-associate/")
     assert not is_low_quality("https://gate2027.iitr.ac.in/")
+
+
+def test_the_topics_own_site_is_official_and_comes_first():
+    from app.skills.link_builder import official_for, search_links
+
+    assert official_for("https://aws.amazon.com/certification/", "AWS Solutions Architect Associate")
+    assert official_for("https://gate2027.iitr.ac.in/", "GATE CSE 2027")
+    assert not official_for("https://gateatzeal.com/blog", "GATE CSE 2027")
+    q = "AWS SAA official syllabus exam guide"
+    results = [
+        {"query": q, "title": "SAA study tips", "url": "https://blog.example.com/saa"},
+        {
+            "query": q,
+            "title": "AWS Certified Solutions Architect",
+            "url": "https://aws.amazon.com/certification/x",
+        },
+    ]
+    (link,) = search_links(results, topic="AWS Solutions Architect Associate")
+    assert link.url == "https://aws.amazon.com/certification/x"
+    assert link.label == "Official: AWS Certified Solutions Architect"

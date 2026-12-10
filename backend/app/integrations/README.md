@@ -6,7 +6,9 @@ Outside services that are not the model. `web_search.py`: Tavily first, Exa as f
 
 `redis_store.py`: the optional shared Redis (REDIS_URL, Upstash-compatible `rediss://`; REDIS_ENABLED=false turns it off; keys start with REDIS_KEY_PREFIX). `get_redis_store()` is None without it, and every caller keeps its in-memory behaviour. `RedisStore.run(action, fallback)` answers from the fallback when Redis is down (one warning, then Redis is skipped for 30 s), so a Redis outage never reaches the user.
 
-`shared_limits.py`: `RedisDailyBudget` (the daily AI limits per user and overall, counted in Redis so they survive restarts; same messages as `core/usage_limit.DailyBudget`, which answers when Redis can't) and `SharedRateLimiter` (per-minute web-search limits per clock minute). `search_cache.py`: Tavily / Exa results kept 24 h in Redis (key = hash of the question); without Redis there is no cache.
+`shared_limits.py`: `RedisDailyBudget` (the daily AI limits per user and overall, counted in Redis so they survive restarts; same messages as `core/usage_limit.DailyBudget`, which answers when Redis can't) and `SharedRateLimiter` (per-minute web-search limits per clock minute). `search_cache.py`: Tavily / Exa results kept 24 h in Redis (key = hash of the question); without Redis, in this process's memory (`MemorySearchCache`).
+
+`link_check.py`: `LinkChecker.alive(urls)`: HEAD (then GET) every search link of a plan in parallel, 3 s each, cached; dead or refusing pages are never shown. Off in tests (`tests/conftest.py`).
 
 `object_storage.py`: the optional private R2 bucket (R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME; all four or none; R2_ENABLED=false turns it off). Uploaded PDFs are kept at `users/<user id>/documents/<document id>.pdf`; `signed_url` makes a 5-minute link; `delete_prefix` removes one user's folder ("delete my account"). Every failure is a `StorageError` with the S3 error code only.
 

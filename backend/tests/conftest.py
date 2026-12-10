@@ -13,6 +13,7 @@ values, so REDIS_ENABLED and R2_ENABLED are forced to "false" here, before any s
 `fresh_cost_guard`: the daily AI budget (core/usage_limit.get_budget) is one object per process.
 Each test starts with a new one, so the counts of one test never use up another test's calls
 (the chat tests all use the same fake user). The cached Redis store and R2 client are reset too.
+`no_link_checks`: the chat never checks links over the network in tests.
 """
 
 import os
@@ -25,6 +26,14 @@ import pytest  # noqa: E402
 from app.core.usage_limit import get_budget  # noqa: E402
 from app.integrations.object_storage import get_object_storage  # noqa: E402
 from app.integrations.redis_store import get_redis_store  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def no_link_checks(monkeypatch):
+    """No real HTTP from tests: the chat's dead-link check (integrations/link_check.py) is off."""
+    from app.services import chat_service
+
+    monkeypatch.setattr(chat_service, "default_links", lambda: None)
 
 
 @pytest.fixture(autouse=True)

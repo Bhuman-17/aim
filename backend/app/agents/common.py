@@ -13,7 +13,7 @@ its own short database transaction per search.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from functools import cache
@@ -57,6 +57,12 @@ class InsightFacts(Protocol):
     def lines(self) -> list[str]: ...  # facts written by code, e.g. "Biology: 3 h 20 min done"
 
 
+class LinkLookup(Protocol):
+    """Which links open a working page (integrations/link_check.py LinkChecker)."""
+
+    def alive(self, urls: Iterable[str]) -> set[str]: ...
+
+
 class ChatReplanner(Protocol):
     """Re-plans for the asking user (services/chat_service.py ChatReplanner): the change as JSON
     (PlanChangeOut), or None when there is nothing to move."""
@@ -82,6 +88,7 @@ class AgentDeps:
     memory: dict[str, str] = field(default_factory=dict)  # saved facts (key -> value), e.g. home_city
     notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
     insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
+    links: LinkLookup | None = None  # drops dead search links (None in tests: no network)
     replanner: ChatReplanner | None = None  # "clear my day" / "I missed two days" (None in most tests)
 
 

@@ -375,16 +375,22 @@ def query_kind(query: str) -> str:
     return "resource"
 
 
-def search_links(results: Iterable[Mapping[str, str]], per_kind: int = 1) -> list[Link]:
+def search_links(results: Iterable[Mapping[str, str]], per_kind: int = 1, topic: str = "") -> list[Link]:
     """Links from search results (each result carries 'query', 'title', 'url').
 
-    Visa links need an official domain; the rest take the first result of their query.
+    Visa links need an official domain; the rest take the first result of their query, the topic's
+    official site first (labelled "Official: ...").
     """
     links: list[Link] = []
     taken: dict[str, int] = {}
     seen: set[str] = set()
-    # a government page beats an official visa-application partner (VFS, BLS); order kept otherwise
-    for result in sorted(results, key=lambda r: _partner(r.get("url") or "")):
+    # a government page beats an official visa-application partner (VFS, BLS); the topic's own site
+    # beats a blog; order kept otherwise
+    ranked = sorted(
+        results,
+        key=lambda r: (_partner(r.get("url") or ""), not official_for(r.get("url") or "", topic)),
+    )
+    for result in ranked:
         query, url = result.get("query") or "", result.get("url") or ""
         if not query or not url or url in seen:
             continue
@@ -393,11 +399,52 @@ def search_links(results: Iterable[Mapping[str, str]], per_kind: int = 1) -> lis
             continue
         if kind == "visa" and not is_official(url):
             continue
-        title = (result.get("title") or url).strip()[:120]
+        title = (result.get("title") or url).strip()[:110]
+        if kind != "visa" and official_for(url, topic) and not title.lower().startswith("official"):
+            title = f"Official: {title}"
         links.append(Link(kind, title, url, f"search: {query}"))
         taken[kind] = taken.get(kind, 0) + 1
         seen.add(url)
     return links
+
+
+_TOPIC_STOP = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "exam",
+        "exams",
+        "official",
+        "guide",
+        "plan",
+        "with",
+        "test",
+        "prep",
+        "crack",
+        "clear",
+        "pass",
+        "associate",
+        "certification",
+        "certified",
+        "my",
+        "job",
+        "interview",
+    }
+)
+
+
+def official_for(url: str, topic: str) -> bool:
+    """A government page, or the topic's own site: a host label that IS a word of the topic
+    ("aws" -> aws.amazon.com, "ielts" -> ielts.org, "gate" -> gate2027.iitr.ac.in), not a blog that
+    merely contains it (gateatzeal.com)."""
+    if not url:
+        return False
+    if is_official(url):
+        return True
+    words = {w for w in re.findall(r"[a-z]+", topic.lower()) if len(w) >= 3 and w not in _TOPIC_STOP}
+    labels = (urlsplit(url).hostname or "").lower().split(".")[:-1]
+    return any(re.fullmatch(re.escape(w) + r"\d*", label) for w in words for label in labels)
 
 
 def _partner(url: str) -> bool:

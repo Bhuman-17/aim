@@ -45,6 +45,7 @@ from app.skills.link_builder import (
     fill_query,
     is_domestic,
     is_low_quality,
+    official_for,
     query_kind,
     search_links,
     template_links,
@@ -97,6 +98,10 @@ def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     # all searches at once (each is a network round trip); results are merged in query order
     with ThreadPoolExecutor(max_workers=len(queries)) as pool:
         found = list(pool.map(run, queries))
+    if deps.links is not None:  # a dead page is never a source or a link (checked in parallel)
+        urls = [r.url for results in found for r in results]
+        alive = deps.links.alive(urls)
+        found = [[r for r in results if r.url in alive] for results in found]
     by_url: dict[str, dict[str, Any]] = {}
     for (query, from_playbook, _count), results in zip(queries, found, strict=True):
         for r in results:
@@ -109,7 +114,16 @@ def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
                 sources.append(source)
             if from_playbook:
                 source.setdefault("query", query)
+    # the topic's own site (aws.amazon.com for AWS, a gate... site for GATE) or a government page first,
+    # so the Planner cites the official guide when there is one
+    topic = official_topic(state)
+    sources.sort(key=lambda s: not (s.get("kind") == "url" and official_for(s.get("url") or "", topic)))
     return {"sources": sources}
+
+
+def official_topic(state: PilotState) -> str:
+    extracted = state.get("extracted") or {}
+    return str(extracted.get("exam") or extracted.get("company") or state.get("goal_title") or "")
 
 
 def fact_values(state: PilotState, memory: dict[str, str] | None = None) -> dict[str, str]:
@@ -147,7 +161,7 @@ def plan_extras(
     values = fact_values(state, memory)
     links = template_links(kinds, values)
     found = [s for s in sources if s.get("query") and query_kind(s["query"]) in kinds]
-    links += search_links(found)
+    links += search_links(found, topic=official_topic(state))
     extras: dict[str, Any] = {
         "links": [link.as_dict() for link in links],
         "budget": None,

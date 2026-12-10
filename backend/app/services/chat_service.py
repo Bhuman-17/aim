@@ -9,7 +9,8 @@ Calls:     agents/graph.py, agents/llm.py, core/usage_limit.py (cost guard), int
            services/insights_service.py (InsightsRunner: allow-listed progress queries),
            guardrails/input_guard.py (every message, answer and change request is cleaned first),
            services/memory_service.py (saved facts for the agents; learning after each reply),
-           services/replan_service.py (ChatReplanner: "clear my day", "I missed two days")
+           services/replan_service.py (ChatReplanner: "clear my day", "I missed two days"),
+           integrations/link_check.py (dead search links are dropped before a plan shows them)
 Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpointer)
 
 One request = one run of the graph until it ends or pauses:
@@ -60,6 +61,7 @@ from app.core.usage_limit import get_budget
 from app.core.user_context import UserContext
 from app.db.checkpointer import user_checkpointer
 from app.guardrails.input_guard import InputRejectedError, clean_message
+from app.integrations.link_check import LinkChecker
 from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import goal_repository, user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
@@ -119,6 +121,12 @@ def default_gateway() -> LlmGateway:
 @lru_cache
 def default_search() -> WebSearch:
     return build_web_search(get_settings())
+
+
+@lru_cache
+def default_links() -> LinkChecker | None:
+    """Checks search links before a plan shows them; only when web search is on (tests: off)."""
+    return LinkChecker() if get_settings().web_search_ready else None
 
 
 def sse(event: str, data: dict[str, Any]) -> str:
@@ -185,6 +193,7 @@ def _run(
                 notes=notes(open_ctx),
                 insights=insights_service.InsightsRunner(open_ctx),
                 replanner=ChatReplanner(open_ctx),
+                links=default_links(),
             )
         # The checkpointer has its own autocommit connection: each checkpoint is written at once.
         text = clean_message(message or "") if resume is None else ""  # a refused message stops here
