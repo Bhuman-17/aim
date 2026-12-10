@@ -102,7 +102,7 @@ def local_claims() -> AuthClaims:
     """The development login (AUTH_MODE=local). Refused in production by api/deps.py."""
     settings = get_settings()
     return AuthClaims(
-        sub="local|developer",
+        sub=settings.local_user_sub or "local|developer",
         email=settings.local_user_email,
         name=pick_name(settings.local_user_name),
         roles=tuple(sorted(set(settings.local_user_roles))),

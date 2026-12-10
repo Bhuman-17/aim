@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     auth_mode: Literal["local", "auth0"] = "local"
     local_user_name: str = "Local Developer"
     local_user_email: str = "dev@aim.local"
+    # Who the local login is. Change it (for one process) to try AIm as a fresh user without touching yours.
+    local_user_sub: str = "local|developer"
     local_user_role: str = "admin"
     auth0_domain: str = ""
     api_audience: str = ""
