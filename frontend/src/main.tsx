@@ -7,6 +7,9 @@ import App from "./App";
 import { AuthGate } from "./auth/AuthGate";
 import { BootSplash } from "./components/brand/BootSplash";
 import "./styles/index.css";
+import { listenForStaleChunks } from "./utils/lazyWithReload";
+
+listenForStaleChunks(); // a stale tab after a deploy reloads once to get the new build
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } });
 

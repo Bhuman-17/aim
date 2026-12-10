@@ -11,7 +11,7 @@ React 18 + Vite + TypeScript + Tailwind + TanStack Query. Auth0 when `VITE_AUTH_
 | `src/api/` | `apiClient.ts` (the only place that talks HTTP) and one object per backend resource. |
 | `src/types/` | TypeScript shapes matching `backend/app/schemas/`. Same field names. |
 | `src/auth/` | Sign-in gate; hands the token to `apiClient`. |
-| `src/utils/` | Small display helpers. Scheduling maths lives in the backend, not here. |
+| `src/utils/` | Small display helpers, the chat transcript, and `lazyWithReload` (a stale tab after a deploy reloads once). Scheduling maths lives in the backend, not here. |
 
 Screens (docs/design/*.dc.html): signed out → `LandingPage`; signed in → `AppLayout` (sidebar with
 "New goal or chat", Home, Chat, Goals, Calendar, Progress, Teams, Notes, Operations for admin/reviewer

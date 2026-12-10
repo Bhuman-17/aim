@@ -1,10 +1,11 @@
 // App.tsx — Page routing. Every page sits inside the layout and its own ErrorBoundary,
 // behind the consent screen (ConsentGate) until the user has accepted it.
 // The heavy pages load on first visit (React.lazy): Progress and Team pull in Recharts, Calendar pulls
-// in FullCalendar. The first screens (Home, Chat) stay in the main bundle. A chunk that fails to load is
-// caught by the page's ErrorBoundary like any other error. WakeBanner sits above everything: it shows
+// in FullCalendar. The first screens (Home, Chat) stay in the main bundle. A chunk that fails to load (a stale
+// tab after a deploy) reloads the app once (utils/lazyWithReload.ts); a second failure is caught by
+// the page's ErrorBoundary like any other error. WakeBanner sits above everything: it shows
 // "Waking up the server…" while the API host starts after a quiet spell (api/wake.ts).
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { ConsentGate } from "./components/common/ConsentGate";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
@@ -18,20 +19,21 @@ import { JoinTeamPage } from "./pages/JoinTeamPage";
 import { NotesPage } from "./pages/NotesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TeamsPage } from "./pages/TeamsPage";
+import { lazyWithReload } from "./utils/lazyWithReload";
 
-const CalendarPage = lazy(() =>
+const CalendarPage = lazyWithReload(() =>
   import("./pages/CalendarPage").then((m) => ({ default: m.CalendarPage })),
 );
-const DashboardPage = lazy(() =>
+const DashboardPage = lazyWithReload(() =>
   import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
-const GoalDetailPage = lazy(() =>
+const GoalDetailPage = lazyWithReload(() =>
   import("./pages/GoalDetailPage").then((m) => ({ default: m.GoalDetailPage })),
 );
-const OperationsPage = lazy(() =>
+const OperationsPage = lazyWithReload(() =>
   import("./pages/OperationsPage").then((m) => ({ default: m.OperationsPage })),
 );
-const TeamPage = lazy(() =>
+const TeamPage = lazyWithReload(() =>
   import("./pages/TeamPage").then((m) => ({ default: m.TeamPage })),
 );
 
