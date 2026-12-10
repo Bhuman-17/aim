@@ -60,7 +60,7 @@ export function SettingsPage() {
       </header>
 
       <section aria-label="Your name" className="rounded-2xl border border-border bg-surface p-4">
-        <NameForm key={me.data?.display_name ?? ""} initial={me.data?.display_name ?? ""} />
+        <NameForm key={me.data?.display_name ?? ""} initial={me.data?.display_name ?? ""} submitLabel="Save name" />
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4">

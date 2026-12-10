@@ -9,6 +9,7 @@ import { useCreateGoal, useGoals } from "../hooks/usePilotData";
 import type { GoalType, Importance, Priority } from "../types/api";
 import { formatDay } from "../utils/time";
 import { SHAPE_TEXT, STATUS_TEXT, statusTone } from "./goalText";
+import { EmptyState } from "../components/common/EmptyState";
 
 const GOAL_TYPES: GoalType[] = ["study", "project", "work", "trip", "personal"];
 const field = "min-h-11 rounded-xl border border-border bg-surface px-3";
@@ -46,9 +47,9 @@ export function GoalsPage() {
 
       {goals.error && <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">Couldn't load your goals. Please refresh.</p>}
       {goals.data?.length === 0 && (
-        <p className="rounded-2xl border border-border bg-surface p-4 text-muted">
-          No goals yet. Tell AIm one in the Chat and it builds the plan with you.
-        </p>
+        <EmptyState title="No goals yet" action={{ to: "/chat", label: "Tell AIm a goal" }} animated>
+          Tell AIm one in the Chat, in your own words, and it builds the plan with you.
+        </EmptyState>
       )}
 
       <ul className="flex flex-col gap-2">

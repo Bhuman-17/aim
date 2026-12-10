@@ -33,7 +33,10 @@ const me = (accepted: string | null): Me => ({
   },
 });
 
-beforeEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  vi.restoreAllMocks();
+  localStorage.setItem("aim.welcomed.u1", "x"); // the first-run welcome has its own tests (onboarding/Welcome.test.tsx)
+});
 
 test("blocks the app until the user accepts", async () => {
   vi.spyOn(meApi, "get").mockResolvedValue(me(null));
@@ -54,7 +57,7 @@ test("shows the app straight away once accepted", async () => {
 });
 
 test("asks once what to call the user when the sign-in gave no name, and refuses an email", async () => {
-  localStorage.clear();
+  localStorage.removeItem("aim.name-skipped.u1");
   const noName = { ...me("2026-12-03T20:00:00Z"), display_name: null, needs_name: true };
   vi.spyOn(meApi, "get").mockResolvedValue(noName);
   const update = vi.spyOn(meApi, "updateProfile").mockResolvedValue({ ...noName, display_name: "Asha", needs_name: false });
@@ -74,7 +77,7 @@ test("asks once what to call the user when the sign-in gave no name, and refuses
 });
 
 test("Not now skips the name question on this device", async () => {
-  localStorage.clear();
+  localStorage.removeItem("aim.name-skipped.u1");
   vi.spyOn(meApi, "get").mockResolvedValue({ ...me("2026-12-03T20:00:00Z"), display_name: null, needs_name: true });
   renderWithProviders(<ConsentGate>secret app</ConsentGate>);
   fireEvent.click(await screen.findByRole("button", { name: "Not now" }));

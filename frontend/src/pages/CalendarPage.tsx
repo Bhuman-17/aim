@@ -9,6 +9,7 @@ import { ItemSheet } from "../components/calendar/ItemSheet";
 import { ReplanCard } from "../components/calendar/ReplanCard";
 import { ScopeSheet } from "../components/calendar/ScopeSheet";
 import { WeekCalendar } from "../components/calendar/WeekCalendar";
+import { EmptyState } from "../components/common/EmptyState";
 import {
   useCalendarRange,
   useCreateEvent,
@@ -182,6 +183,12 @@ export function CalendarPage() {
       )}
       {(items.error || freeSlots.error) && (
         <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">Couldn't load your calendar. Please refresh.</p>
+      )}
+
+      {items.isSuccess && items.data.length === 0 && (
+        <EmptyState title="Nothing on these days yet" action={{ to: "/chat", label: "Plan a goal" }}>
+          Approve a plan in the Chat and its sessions land in your free time here. Tap a free slot to add your own event.
+        </EmptyState>
       )}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

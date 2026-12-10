@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCreateTeam, useTeams } from "../hooks/useTeams";
+import { EmptyState } from "../components/common/EmptyState";
 
 const ROLE_TEXT = { owner: "Owner", lead: "Lead", member: "Member", viewer: "Viewer" } as const;
 
@@ -28,7 +29,11 @@ export function TeamsPage() {
           {teams.error.message}
         </p>
       )}
-      {teams.isSuccess && teams.data.length === 0 && <p className="text-muted">You're not in a team yet.</p>}
+      {teams.isSuccess && teams.data.length === 0 && (
+        <EmptyState title="You're not in a team yet">
+          Name a team below, invite people by email, then share a goal and split its steps.
+        </EmptyState>
+      )}
       <ul className="flex flex-col gap-2">
         {(teams.data ?? []).map((t) => (
           <li key={t.id}>

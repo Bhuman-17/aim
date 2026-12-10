@@ -58,7 +58,7 @@ const PAGES: { path: string; ready: (page: Page) => Promise<void> }[] = [
   { path: "/dashboard", ready: (p) => expect(p.locator("svg.recharts-surface").first()).toBeVisible({ timeout: 30_000 }) },
   { path: "/teams", ready: (p) => expect(p.getByRole("heading", { name: "Teams" })).toBeVisible() },
   { path: "/teams/t1", ready: (p) => expect(p.getByRole("heading", { name: "Running club" })).toBeVisible({ timeout: 30_000 }) },
-  { path: "/settings", ready: (p) => expect(p.getByRole("button", { name: "Save" })).toBeVisible() },
+  { path: "/settings", ready: (p) => expect(p.getByRole("button", { name: "Save", exact: true })).toBeVisible() },
   { path: "/operations", ready: (p) => expect(p.getByRole("heading", { name: "Operations" })).toBeVisible({ timeout: 30_000 }) },
 ];
 

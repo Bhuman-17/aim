@@ -1,6 +1,7 @@
 // ConsentGate.tsx — Blocks the app until the user accepts the consent screen (docs/DISCLAIMERS.md §1),
 // then asks once "What should AIm call you?" when the sign-in gave no usable name (NameStep; "Not now" is
-// remembered on this device and the name can be set later on the You page).
+// remembered on this device and the name can be set later on the You page), then the first-run welcome
+// (onboarding/Welcome.tsx).
 // Called by: App.tsx.  Calls: hooks/usePilotData (useMe, useAcceptTerms) → POST /me/accept-terms.
 // Tested in: components/common/ConsentGate.test.tsx. The backend also refuses chat until accepted.
 import { useState, type ReactNode } from "react";
@@ -8,6 +9,7 @@ import { CONSENT_BODY, CONSENT_BUTTON, CONSENT_TITLE } from "../../content/discl
 import { useAcceptTerms, useMe } from "../../hooks/usePilotData";
 import { AimMark } from "../brand/AimLogo";
 import { NameForm } from "../account/NameForm";
+import { WelcomeGate } from "../onboarding/Welcome";
 
 const skipKey = (userId: string) => `aim.name-skipped.${userId}`;
 
@@ -53,7 +55,11 @@ export function ConsentGate({ children }: { children: ReactNode }) {
   }
   if (me.data.terms_accepted_at) {
     const askName = me.data.needs_name && !nameDone && !localStorage.getItem(skipKey(me.data.id));
-    return askName ? <NameStep userId={me.data.id} onDone={() => setNameDone(true)} /> : <>{children}</>;
+    return askName ? (
+      <NameStep userId={me.data.id} onDone={() => setNameDone(true)} />
+    ) : (
+      <WelcomeGate userId={me.data.id}>{children}</WelcomeGate>
+    );
   }
 
   return (

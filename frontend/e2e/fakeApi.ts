@@ -35,6 +35,8 @@ export type ExtraHandler = (request: FakeRequest) => Reply | undefined;
 
 export interface FakeOptions {
   me?: Partial<Me>;
+  /** Show the first-run welcome (onboarding/Welcome.tsx). Off by default: other specs start in the app. */
+  welcome?: boolean;
 }
 
 export async function installFakeApi(page: Page, extra?: ExtraHandler, options: FakeOptions = {}): Promise<FakeApi> {
@@ -44,13 +46,16 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler, options: 
   midnight.setHours(0, 0, 0, 0);
   // Happening now (so "Busy now" clashes), and never before today's column (runs just after midnight).
   const sessionStart = new Date(Math.max(now.getTime() - 15 * MIN, midnight.getTime()));
-  const sessionEnd = new Date(sessionStart.getTime() + 90 * MIN);
+  // Ends by 23:59 so it stays one block in one day column (a session crossing midnight is drawn twice).
+  const lastMinute = new Date(midnight.getTime() + (24 * 60 - 1) * MIN);
+  const sessionEnd = new Date(Math.min(sessionStart.getTime() + 90 * MIN, lastMinute.getTime()));
   const movedStart = new Date(sessionStart.getTime() + 24 * 60 * MIN);
-  const movedEnd = new Date(movedStart.getTime() + 90 * MIN);
+  const movedEnd = new Date(sessionEnd.getTime() + 24 * 60 * MIN);
   const secondStart = new Date(sessionStart.getTime() + 48 * 60 * MIN);
 
   const state = { booked: false, sessionAt: [sessionStart, sessionEnd], events: [] as CalendarItem[], change: null as PlanChange | null };
   const api: FakeApi = { unknown: [], calls: [] };
+  if (!options.welcome) await page.addInitScript(() => localStorage.setItem("aim.welcomed.u1", "e2e"));
 
   const me: Me = {
     id: "u1",
