@@ -15,9 +15,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, CreatedAtMixin, IdMixin
@@ -63,6 +64,9 @@ class Goal(IdMixin, CreatedAtMixin, Base):
     importance: Mapped[str] = mapped_column(String(16), default="normal")
     priority_score: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16), default=GoalStatus.DRAFT)
+    # From the approved preview (migration 0013): "Book and do" links and the budget split.
+    links: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    budget: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # SQL NULL, not JSON null
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

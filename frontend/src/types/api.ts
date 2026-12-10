@@ -19,6 +19,8 @@ export interface Goal {
   priority_score: number | null;
   status: "draft" | "planned" | "done" | "archived";
   created_at: string;
+  links?: PlanLink[]; // "Book and do", saved with the goal when the plan was approved
+  budget?: PlanBudget | null;
 }
 
 export interface GoalCreate {

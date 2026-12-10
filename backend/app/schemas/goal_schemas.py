@@ -18,6 +18,7 @@ from typing import Any
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.models.goal import GoalType
+from app.schemas.chat_schemas import BudgetOut, LinkOut
 from app.skills.priority_score import Importance, Priority
 
 
@@ -45,6 +46,8 @@ class GoalOut(BaseModel):
     priority_score: int | None
     status: str
     created_at: datetime
+    links: list[LinkOut] = Field(default_factory=list)  # "Book and do", saved on approve
+    budget: BudgetOut | None = None
 
 
 class GoalStepOut(BaseModel):

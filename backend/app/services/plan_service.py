@@ -282,6 +282,8 @@ def approve_plan(
                 outcome.ends_on.date(), Priority.MEDIUM, Importance.NORMAL, ctx.now().date()
             ),
             status=GoalStatus.PLANNED,
+            links=[LinkOut(**link).model_dump() for link in draft.get("links", [])],
+            budget=BudgetOut(**draft["budget"]).model_dump() if draft.get("budget") else None,
         ),
     )
     labels = {

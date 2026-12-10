@@ -6,3 +6,4 @@ One file per table (or two closely related tables). Must match the migrations in
 - `invitation.py`: `invitations` (team invites: email, role, sha256 of the token, expiry, accepted). Day 6, migration 0005.
 - `user_fact.py`: `user_facts` (what AIm remembers about a user: one value per key, category, source chat/user). Memory Keeper, migration 0011.
 - `notification.py`: `notifications` (what AIm did on its own, linked to the plan change Undo reverses). Migration 0012, which also adds `preferences.autonomy`.
+- `goal.py`: `goals.links` / `goals.budget` (migration 0013) keep the approved plan's "Book and do" links and budget split.
