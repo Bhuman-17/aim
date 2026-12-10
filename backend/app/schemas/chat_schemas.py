@@ -37,6 +37,15 @@ class ResumeIn(BaseModel):
         return self
 
 
+class ImageOut(BaseModel):
+    url: str
+    alt: str
+    source: str  # unsplash | illustration
+    credit_name: str | None = None
+    fallback_url: str | None = None  # the illustration, if the photo doesn't load
+    credit_url: str | None = None
+
+
 class PreviewStep(BaseModel):
     position: int
     title: str
@@ -45,6 +54,7 @@ class PreviewStep(BaseModel):
     optional: bool
     source_ref: dict[str, Any] | None
     latest_by: datetime | None = None  # countdown plans
+    image: ImageOut | None = None  # an itinerary's day card photo (Unsplash), when there is one
 
 
 class PreviewSession(BaseModel):
@@ -78,15 +88,6 @@ class BudgetOut(BaseModel):
     total_inr: int  # the user's own number
     per_person: bool
     lines: list[BudgetLineOut]
-
-
-class ImageOut(BaseModel):
-    url: str
-    alt: str
-    source: str  # unsplash | illustration
-    credit_name: str | None = None
-    fallback_url: str | None = None  # the illustration, if the photo doesn't load
-    credit_url: str | None = None
 
 
 class PlanPreviewOut(BaseModel):

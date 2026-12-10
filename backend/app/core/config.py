@@ -110,6 +110,9 @@ class Settings(BaseSettings):
 
     # ===== Plan images (Unsplash; without a key, a built-in illustration per goal type) =====
     unsplash_access_key: str = ""
+    unsplash_requests_per_hour: int = Field(
+        default=40, ge=0
+    )  # the demo key allows 50; cached answers are free
 
     # ===== RAG =====
     retrieval_candidate_k: int = 24

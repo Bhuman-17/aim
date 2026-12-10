@@ -7,7 +7,7 @@
 // Every number here comes from the backend skills (plan_service), never from the model.
 import { useState } from "react";
 import { PLAN_PREVIEW_LINE } from "../../content/disclaimers";
-import type { PlanPreview } from "../../types/api";
+import type { PlanImage, PlanPreview } from "../../types/api";
 import { NoteCitation } from "../notes/NoteCitation";
 import { BookLinks, BudgetSplit } from "./BookAndBudget";
 import { FeedbackButtons } from "./FeedbackButtons";
@@ -52,11 +52,7 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
           />
           {!photoFailed && plan.image.credit_name && plan.image.credit_url && (
             <figcaption className="px-4 pt-1 text-[11px] text-muted sm:px-5">
-              Photo:{" "}
-              <a href={plan.image.credit_url} target="_blank" rel="noreferrer noopener" className="underline">
-                {plan.image.credit_name}
-              </a>{" "}
-              on Unsplash
+              <PhotoCredit name={plan.image.credit_name} url={plan.image.credit_url} />
             </figcaption>
           )}
         </figure>
@@ -114,7 +110,8 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
             <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-ink">
               {s.position}
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
+              {s.image && <DayPhoto image={s.image} />}
               <p className="font-medium">
                 {s.title}
                 {s.optional && <span className="ml-2 text-xs text-muted">(optional)</span>}
@@ -229,4 +226,38 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
 export function planExcerpt(plan: PlanPreview): string {
   const steps = plan.steps.map((s) => `${s.position}. ${s.title}`).join("\n");
   return [plan.title, plan.summary, steps].join("\n");
+}
+
+const UNSPLASH = "https://unsplash.com/?utm_source=aim&utm_medium=referral";
+
+/** Unsplash's attribution: "Photo by <photographer> on Unsplash", both linked. */
+export function PhotoCredit({ name, url }: { name: string; url: string }) {
+  return (
+    <>
+      Photo by{" "}
+      <a href={url} target="_blank" rel="noreferrer noopener" className="underline">
+        {name}
+      </a>{" "}
+      on{" "}
+      <a href={UNSPLASH} target="_blank" rel="noreferrer noopener" className="underline">
+        Unsplash
+      </a>
+    </>
+  );
+}
+
+/** A day card's photo; if it doesn't load it simply goes away (the step still reads fine). */
+function DayPhoto({ image }: { image: PlanImage }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <figure className="mb-2">
+      <img src={image.url} alt={image.alt} loading="lazy" className="h-24 w-full rounded-lg bg-routine object-cover" onError={() => setFailed(true)} />
+      {image.credit_name && image.credit_url && (
+        <figcaption className="pt-0.5 text-[11px] text-muted">
+          <PhotoCredit name={image.credit_name} url={image.credit_url} />
+        </figcaption>
+      )}
+    </figure>
+  );
 }

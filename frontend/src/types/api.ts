@@ -306,6 +306,7 @@ export interface PreviewStep {
   optional: boolean;
   source_ref: SourceRef | null;
   latest_by: string | null;
+  image?: PlanImage | null; // an itinerary's day card photo (Unsplash), when there is one
 }
 
 export interface PreviewSession {

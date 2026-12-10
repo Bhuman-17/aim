@@ -11,3 +11,4 @@ One file per table (or two closely related tables). Must match the migrations in
 - `goal.py`: `goals.links` / `goals.budget` (migration 0013) keep the approved plan's "Book and do" links and budget split.
 - `chat.py`: `chats` (one per conversation: title, `title_source` auto | user, booked `goal_id`) and `chat_items` (the transcript in order: messages, question cards, answers, plan cards, re-plans, booked). Migration 0016.
 - `goal_revision.py`: `goal_revisions`: one change to a booked plan (source page | chat, status proposed | applied | rejected | undone, summary lines, before/after snapshots). Migration 0017.
+- `photo_cache.py`: `photo_cache`: Unsplash answers shared by everyone, keyed by a sha256 of the search words (no user text). Migration 0018.

@@ -13,3 +13,4 @@ All SQL lives here (`<subject>_repository.py`). Functions take a database sessio
 - `review_repository.py`: `feedback` and `review_items` (migration 0015); a user's 👎 and refusal categories enter the queue through `app_queue_review()` (SECURITY DEFINER); reviewers read and update under RLS via `app.roles`.
 - `chat_repository.py`: past chats (migration 0016): get / create / list with search over titles and messages, add transcript items, items in order, delete.
 - `goal_revision_repository.py`: goal revisions (migration 0017): add / get / list / latest applied, plus the goal's sessions and the deletes an edit needs.
+- `photo_cache_repository.py`: the shared Unsplash cache (migration 0018): get, upsert.
