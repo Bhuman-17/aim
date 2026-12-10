@@ -2,7 +2,7 @@
 // sources, "Book and do" links, the budget split, first sessions, care note, then the AI-generated
 // line directly above "Approve and add to calendar". A picture (Unsplash, credited, or an
 // illustration) heads the card when the backend found one.
-// Called by: pages/ChatPage.tsx.  Calls: components/notes/NoteCitation.tsx, ./BookAndBudget.tsx (a kept PDF opens at the page).
+// Called by: pages/ChatPage.tsx.  Calls: components/notes/NoteCitation.tsx, ./BookAndBudget.tsx, ./FeedbackButtons.tsx (a kept PDF opens at the page).
 // Tested in: pages/ChatPage.test.tsx, components/chat/NotesPicker.test.tsx.
 // Every number here comes from the backend skills (plan_service), never from the model.
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { PLAN_PREVIEW_LINE } from "../../content/disclaimers";
 import type { PlanPreview } from "../../types/api";
 import { NoteCitation } from "../notes/NoteCitation";
 import { BookLinks, BudgetSplit } from "./BookAndBudget";
+import { FeedbackButtons } from "./FeedbackButtons";
 import { formatDay, formatTime } from "../../utils/time";
 
 interface Props {
@@ -212,6 +213,13 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
           </button>
         </div>
       )}
+      <FeedbackButtons kind="plan" excerpt={planExcerpt(plan)} />
     </article>
   );
+}
+
+/** What a 👎 shares with reviewers: the plan as the user saw it (title, summary, steps), no personal data. */
+export function planExcerpt(plan: PlanPreview): string {
+  const steps = plan.steps.map((s) => `${s.position}. ${s.title}`).join("\n");
+  return [plan.title, plan.summary, steps].join("\n");
 }

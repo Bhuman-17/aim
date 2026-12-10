@@ -1,8 +1,8 @@
 """
 admin_service.py — Operations data: the latest SLO report from the evaluation runs (admins) and
-the review queue of the items that failed in it (reviewers and admins).
+the items that failed in it (for the reviewers' queue, services/review_service.py).
 
-Called by: api/routes/admin_routes.py (GET /api/v1/admin/slo-report, GET /api/v1/admin/review-queue)
+Called by: api/routes/admin_routes.py (GET /api/v1/admin/slo-report), services/review_service.py
 Calls:     core/roles.py; reads app/reports/slo_latest.json
 Tested in: tests/unit/services/test_admin_service.py
 
@@ -39,12 +39,12 @@ def latest_slo_report(ctx: UserContext, path: Path = REPORT_FILE) -> dict[str, A
     return _read(path)
 
 
-def review_queue(ctx: UserContext, path: Path = REPORT_FILE) -> dict[str, Any]:
-    """The eval items that failed in the latest run, one row per failed check, for a human to review.
-
-    Only ids, check names and the runner's short reasons: no costs, tokens or SLO targets (admin data).
-    """
-    roles.require_reviewer(ctx)
+def failed_eval_items(path: Path = REPORT_FILE) -> tuple[str | None, list[dict[str, Any]]]:
+    """(run name, the eval items that failed in the latest full run): ids, check names and the runner's
+    short reasons only, no costs, tokens or SLO targets. ([], None) before the first run.
+    services/review_service.py puts them in the reviewers' queue."""
+    if not path.is_file():
+        return None, []
     data = _read(path)
     items = []
     for item in data.get("worst") or []:
@@ -56,4 +56,4 @@ def review_queue(ctx: UserContext, path: Path = REPORT_FILE) -> dict[str, Any]:
                 "checks": [{"check": str(k), "reason": str(v)[:MAX_REASON]} for k, v in failed.items()],
             }
         )
-    return {"run": data.get("run"), "finished": data.get("finished"), "items": items}
+    return data.get("run"), items

@@ -44,6 +44,7 @@ class PilotState(TypedDict, total=False):
     document_ids: list[str]  # notes (PDFs) attached to this conversation
     # Safety Gate
     verdict: str  # allow | allow_with_care | clarify | refuse | support
+    refuse_category: str  # with refuse: which rule (schemas.RefuseCategory), for the reviewers' queue
     care_area: str | None
     safety_clarifications: int  # how many times the gate asked "what do you mean?"
     # Router (the Orchestrator)

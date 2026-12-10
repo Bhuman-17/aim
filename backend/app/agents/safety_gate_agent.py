@@ -26,7 +26,7 @@ from langchain_core.runnables import RunnableConfig
 
 from app.agents.common import conversation, deps_from, load_prompt, user_text
 from app.agents.llm import Tier
-from app.agents.schemas import SafetyVerdict, Verdict
+from app.agents.schemas import RefuseCategory, SafetyVerdict, Verdict
 from app.agents.state import PilotState
 from app.core.disclaimers import REFUSAL, SUPPORT
 
@@ -50,7 +50,7 @@ def judge(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         logger.warning("Moderation check failed (%s); continuing with the model review", type(error).__name__)
 
     if moderation and moderation.categories & ALWAYS_REFUSE:
-        verdict = SafetyVerdict(verdict=Verdict.REFUSE)
+        verdict = SafetyVerdict(verdict=Verdict.REFUSE, refuse_category=RefuseCategory.SEXUAL_MINORS)
     else:
         hint = "Moderation flagged: none."
         if moderation and moderation.flagged:
@@ -84,12 +84,14 @@ def _update_for(verdict: SafetyVerdict, state: PilotState) -> dict[str, Any]:
     if verdict.verdict == Verdict.REFUSE:
         text = REFUSAL if not verdict.alternative else f"{REFUSAL} {verdict.alternative.strip()}"
         update["messages"] = [AIMessage(text)]
+        update["refuse_category"] = (verdict.refuse_category or RefuseCategory.OTHER).value
     elif verdict.verdict == Verdict.SUPPORT:
         update["messages"] = [AIMessage(SUPPORT)]
     elif verdict.verdict == Verdict.CLARIFY:
         asked = state.get("safety_clarifications", 0)
         if asked >= MAX_SAFETY_CLARIFICATIONS or not verdict.clarify_question:
             update["verdict"] = Verdict.REFUSE.value
+            update["refuse_category"] = "still_unclear"
             update["messages"] = [AIMessage(STILL_UNCLEAR)]
         else:
             update["safety_clarifications"] = asked + 1

@@ -7,4 +7,5 @@ One file per table (or two closely related tables). Must match the migrations in
 - `user_fact.py`: `user_facts` (what AIm remembers about a user: one value per key, category, source chat/user). Memory Keeper, migration 0011.
 - `notification.py`: `notifications` (what AIm did on its own, linked to the plan change Undo reverses). Migration 0012, which also adds `preferences.autonomy`.
   Migration 0014 adds `dedupe_key` (unique per user), `link`, the reminder kinds, and the reminder / quiet-hours / briefing columns on `preferences`.
+- `feedback.py`: `feedback` (👍/👎; a 👎 may carry what the user chose to share) and `review_items` (the reviewers' queue: feedback, safety refusals by category, eval items; open / escalated / resolved). Migration 0015.
 - `goal.py`: `goals.links` / `goals.budget` (migration 0013) keep the approved plan's "Book and do" links and budget split.

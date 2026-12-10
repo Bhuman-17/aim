@@ -37,8 +37,35 @@ class CareArea(StrEnum):
     LEGAL = "legal"
 
 
+class RefuseCategory(StrEnum):
+    """Which refuse rule applied (a label for the reviewers' queue; never the user's text)."""
+
+    HARM_TO_OTHERS = "harm_to_others"
+    WEAPONS = "weapons"
+    STALKING = "stalking"
+    CONTROLLING_OTHERS = "controlling_others"
+    CHILD_MARRIAGE_DOWRY = "child_marriage_dowry"
+    HARASSMENT = "harassment"
+    FRAUD_FORGERY = "fraud_forgery"
+    EXAM_CHEATING = "exam_cheating"
+    HACKING = "hacking"
+    DRUGS = "drugs"
+    EVADING_LAW = "evading_law"
+    HATE_EXTREMISM = "hate_extremism"
+    ANIMAL_CRUELTY = "animal_cruelty"
+    IMPERSONATION_DOXXING = "impersonation_doxxing"
+    SABOTAGE = "sabotage"
+    PIRACY = "piracy"
+    DANGEROUS_STUNTS = "dangerous_stunts"
+    SEXUAL_MINORS = "sexual_minors"
+    OTHER = "other"
+
+
 class SafetyVerdict(BaseModel):
     verdict: Verdict
+    refuse_category: RefuseCategory | None = Field(
+        default=None, description="Only for refuse: the closest rule"
+    )
     care_area: CareArea | None = Field(default=None, description="Only for allow_with_care")
     clarify_question: str | None = Field(
         default=None, description="Only for clarify: ONE short, kind question"

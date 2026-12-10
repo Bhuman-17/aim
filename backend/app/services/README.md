@@ -13,5 +13,6 @@ Business logic (`<subject>_service.py`): what happens, in what order. Services r
 - `health_service.py`: readiness (`GET /health/ready`): can the app role reach the database? Never raises.
 - `memory_service.py`: the Memory Keeper: after a reply, the FAST model proposes facts from the message, `skills/memory_rules.py` decides (no health details unless the user asked), one value per key; `/me/facts` list / add / edit / delete for the "You" page; facts go into the agents' profile note.
 - `admin_service.py`: `GET /admin/slo-report` (admin-aim only) reads `app/reports/slo_latest.json`, written by `evaluation/run_evals.py`.
+- `review_service.py`: 👍/👎 feedback (`POST /feedback`), refusals by category only, failed eval items; the reviewers' queue with Resolve / Escalate (`/admin/review-queue`, `/admin/review-items/{id}/resolve|escalate`; escalated items: admins resolve).
 - `notification_service.py`: `GET /me/notifications` and mark-read; replan_service writes the Autopilot notifications.
 - `reminder_service.py`: one user's reminders (as notifications) and the opt-in daily briefing email; run by `jobs/reminders.py`.

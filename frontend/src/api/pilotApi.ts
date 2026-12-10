@@ -3,6 +3,9 @@
 
 import type {
   ReviewQueue,
+  ReviewItem,
+  ReviewStatus,
+  FeedbackIn,
   SloReport,
   GoalStep,
   AccountDeleted,
@@ -93,5 +96,13 @@ export const planChangesApi = {
 
 export const adminApi = {
   sloReport: () => apiRequest<SloReport>("/admin/slo-report"),
-  reviewQueue: () => apiRequest<ReviewQueue>("/admin/review-queue"),
+  reviewQueue: (status?: ReviewStatus) =>
+    apiRequest<ReviewQueue>(`/admin/review-queue${status ? `?status=${status}` : ""}`),
+  act: (itemId: string, action: "resolve" | "escalate", note: string) =>
+    apiRequest<ReviewItem>(`/admin/review-items/${itemId}/${action}`, { method: "POST", body: JSON.stringify({ note }) }),
+};
+
+export const feedbackApi = {
+  send: (feedback: FeedbackIn) =>
+    apiRequest<{ id: string; rating: string }>("/feedback", { method: "POST", body: JSON.stringify(feedback) }),
 };

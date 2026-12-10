@@ -29,6 +29,7 @@ from app.api.routes import (
     chat_routes,
     document_routes,
     event_routes,
+    feedback_routes,
     goal_routes,
     health_routes,
     me_routes,
@@ -103,6 +104,7 @@ def create_app() -> FastAPI:
         progress_routes.router,
         team_routes.router,
         admin_routes.router,
+        feedback_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

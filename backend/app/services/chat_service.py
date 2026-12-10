@@ -65,7 +65,14 @@ from app.integrations.link_check import LinkChecker
 from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import goal_repository, user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
-from app.services import document_service, insights_service, memory_service, plan_service, replan_service
+from app.services import (
+    document_service,
+    insights_service,
+    memory_service,
+    plan_service,
+    replan_service,
+    review_service,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -217,6 +224,8 @@ def _run(
             yield sse("done", {"thread_id": thread, "goal_id": goal_id})
             if resume is None and _allowed(graph, config):
                 memory_service.remember(open_ctx, deps.llm, text)
+            elif resume is None:
+                _queue_refusal(open_ctx, graph, config)
     except (ForbiddenError, NotFoundError, ValidationFailedError) as error:
         yield sse("error", {"message": error.message})
     except InputRejectedError as error:
@@ -323,6 +332,14 @@ def picked_up(extracted: dict[str, Any]) -> list[dict[str, str]]:
     return [
         {"key": str(k), "value": str(v)} for k, v in list(extracted.items())[:MAX_PICKED_UP] if str(v).strip()
     ]
+
+
+def _queue_refusal(open_ctx: OpenContext, graph: Any, config: dict[str, Any]) -> None:
+    """A refused message goes to the reviewers' queue as its category only (no text, no user)."""
+    values = graph.get_state(config).values
+    if values.get("verdict") == "refuse":
+        with open_ctx() as ctx:
+            review_service.log_refusal(ctx, values.get("refuse_category"))
 
 
 def _allowed(graph: Any, config: dict[str, Any]) -> bool:

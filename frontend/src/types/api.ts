@@ -539,8 +539,30 @@ export interface SloReport {
 }
 
 /** GET /admin/review-queue: failed eval items for a reviewer. */
+export type ReviewStatus = "open" | "escalated" | "resolved";
+
+/** One thing for a reviewer to look at (backend services/review_service.py). */
+export interface ReviewItem {
+  id: string;
+  source: "feedback" | "safety" | "eval";
+  category: string; // plan | answer | refusal | "refuse: exam_cheating" | "G005: escalation_recall"
+  summary: string; // what the user shared, or the eval reasons; empty for a refusal (no text is ever kept)
+  user_note: string;
+  status: ReviewStatus;
+  note: string; // the reviewer's note
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ReviewQueue {
-  run: string | null;
-  finished: string | null;
-  items: { id: string; error: string | null; checks: { check: string; reason: string }[] }[];
+  run: string | null; // the eval run the eval items come from
+  counts: Record<ReviewStatus, number>;
+  items: ReviewItem[];
+}
+
+export interface FeedbackIn {
+  kind: "plan" | "answer";
+  rating: "up" | "down";
+  excerpt?: string; // only with a 👎: what the user agreed to share
+  note?: string;
 }

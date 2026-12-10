@@ -1,10 +1,10 @@
 // OperationsPage.test.tsx — Tabs by role: admins see Admin + SLOs (+ Reviewer), reviewers only
 // Reviewer, everyone else a short note. Status is an icon and a word.
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { adminApi, meApi } from "../api/pilotApi";
 import { renderWithProviders } from "../test/renderWithProviders";
-import type { Me, SloReport } from "../types/api";
+import type { Me, ReviewItem, SloReport } from "../types/api";
 import { OperationsPage } from "./OperationsPage";
 
 const me = (extra: Partial<Me>): Me => ({
@@ -65,18 +65,55 @@ test("an admin sees the run's cost and the SLOs against their targets", async ()
   expect(screen.getByText("Failing: G003")).toBeInTheDocument();
 });
 
-test("a reviewer sees only the review queue", async () => {
+test("a reviewer sees the queue and can resolve or escalate", async () => {
   vi.spyOn(meApi, "get").mockResolvedValue(me({ is_reviewer: true, roles: ["reviewer-aim"] }));
   const report = vi.spyOn(adminApi, "sloReport");
-  vi.spyOn(adminApi, "reviewQueue").mockResolvedValue({
-    run: "baseline",
-    finished: null,
-    items: [{ id: "G001", error: null, checks: [{ check: "detail_pickup", reason: "asked 5 questions (max 3)" }] }],
+  const item = (over: Partial<ReviewItem>): ReviewItem => ({
+    id: "i1",
+    source: "eval",
+    category: "G001: detail_pickup",
+    summary: "detail_pickup: asked 5 questions (max 3)",
+    user_note: "",
+    status: "open",
+    note: "",
+    created_at: "2026-12-10T05:00:00Z",
+    updated_at: "2026-12-10T05:00:00Z",
+    ...over,
   });
+  vi.spyOn(adminApi, "reviewQueue").mockResolvedValue({
+    run: "dayrun",
+    counts: { open: 2, escalated: 1, resolved: 1 },
+    items: [
+      item({ id: "e1", status: "escalated", source: "feedback", category: "plan", summary: "Trip plan", user_note: "Too many steps" }),
+      item({}),
+      item({ id: "s1", source: "safety", category: "refuse: exam_cheating", summary: "" }),
+      item({ id: "r1", status: "resolved", category: "G002: routing", note: "fixed" }),
+    ],
+  });
+  const act = vi.spyOn(adminApi, "act").mockResolvedValue(item({ status: "resolved" }));
   renderWithProviders(<OperationsPage />);
 
-  expect(await screen.findByText("G001")).toBeInTheDocument();
-  expect(screen.getByText("asked 5 questions (max 3)")).toBeInTheDocument();
+  expect(await screen.findByText("G001: detail_pickup")).toBeInTheDocument();
+  expect(screen.getByText("detail_pickup: asked 5 questions (max 3)")).toBeInTheDocument();
+  expect(screen.getByText("User's note: Too many steps")).toBeInTheDocument();
+  expect(screen.getByText("No text is kept for refusals, only the category.")).toBeInTheDocument();
+  expect(screen.queryByText("G002: routing")).not.toBeInTheDocument(); // resolved items are under "Resolved"
+  expect(screen.getByRole("button", { name: "To do (3)" })).toHaveAttribute("aria-pressed", "true");
+
+  const escalated = screen.getByRole("listitem", { name: "👎 from a user: plan" });
+  expect(within(escalated).getByText("Escalated")).toBeInTheDocument();
+  expect(within(escalated).queryByRole("button", { name: "Escalate" })).not.toBeInTheDocument();
+
+  const evalRow = screen.getByRole("listitem", { name: "Eval item: G001: detail_pickup" });
+  fireEvent.change(within(evalRow).getByRole("textbox"), { target: { value: "prompt fixed" } });
+  fireEvent.click(within(evalRow).getByRole("button", { name: "Resolve" }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith("i1", "resolve", "prompt fixed"));
+  fireEvent.click(within(screen.getByRole("listitem", { name: "Safety refusal: refuse: exam_cheating" })).getByRole("button", { name: "Escalate" }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith("s1", "escalate", ""));
+
+  fireEvent.click(screen.getByRole("button", { name: "Resolved (1)" }));
+  expect(screen.getByText("G002: routing")).toBeInTheDocument();
+  expect(screen.getByText("Reviewer: fixed")).toBeInTheDocument();
   expect(screen.queryByRole("tab", { name: "SLOs" })).not.toBeInTheDocument();
   expect(report).not.toHaveBeenCalled();
 });

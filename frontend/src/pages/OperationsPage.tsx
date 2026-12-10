@@ -1,17 +1,20 @@
 // OperationsPage.tsx — Operations for AIm staff, by role (the https://api.aim-app/roles claim):
 //   admin-aim    → Admin (latest eval run: models, cost, calls, tokens) and SLOs (every SLO vs target);
-//   reviewer-aim → Reviewer (the eval items that failed, with the runner's reasons).
+//   reviewer-aim → Reviewer: one queue of users' 👎 (what they chose to share), Safety Gate refusals
+//                  (category only) and failed eval items, each with Resolve / Escalate (escalated: admins resolve).
 // Everyone else sees a short "not for you" note; the backend refuses them anyway (403).
 // Called by: App.tsx (route "/operations"), linked from the sidebar for staff only.
-// Calls: hooks/usePilotData.ts (me), api/pilotApi.ts adminApi (GET /admin/slo-report, /admin/review-queue).
+// Calls: hooks/usePilotData.ts (me), api/pilotApi.ts adminApi (GET /admin/slo-report, /admin/review-queue,
+//        POST /admin/review-items/{id}/resolve|escalate).
 // Tested in: pages/OperationsPage.test.tsx.
-// Status always shows an icon AND a word (never colour alone). No user data is shown here.
-import { useQuery } from "@tanstack/react-query";
+// Status always shows an icon AND a word (never colour alone). User text appears only when the user
+// shared it with a 👎.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError } from "../api/apiClient";
 import { adminApi } from "../api/pilotApi";
 import { useMe } from "../hooks/usePilotData";
-import type { SloEntry, SloReport, SloStatus } from "../types/api";
+import type { ReviewItem, ReviewStatus, SloEntry, SloReport, SloStatus } from "../types/api";
 
 type Tab = "Admin" | "SLOs" | "Reviewer";
 
@@ -197,35 +200,113 @@ function SloTab({ report }: { report: SloReport }) {
   );
 }
 
+const SOURCE: Record<ReviewItem["source"], string> = {
+  feedback: "👎 from a user",
+  safety: "Safety refusal",
+  eval: "Eval item",
+};
+
+const REVIEW_STATUS: Record<ReviewStatus, { icon: string; word: string; tone: string }> = {
+  open: { icon: "○", word: "Open", tone: "bg-routine text-ink-soft" },
+  escalated: { icon: "↑", word: "Escalated", tone: "bg-warning-soft text-warning-ink" },
+  resolved: { icon: "✓", word: "Resolved", tone: "bg-success-soft text-success-ink" },
+};
+
 function ReviewerTab() {
-  const queue = useQuery({ queryKey: ["admin", "review-queue"], queryFn: adminApi.reviewQueue, retry: false });
+  const [view, setView] = useState<"todo" | "resolved">("todo");
+  const queue = useQuery({ queryKey: ["admin", "review-queue"], queryFn: () => adminApi.reviewQueue(), retry: false });
   if (queue.isPending) return <p role="status" className="text-muted">Loading the review queue…</p>;
   if (queue.error) return <p className={`${card} text-sm text-care-ink`}>{loadError(queue.error)}</p>;
-  const { items, run } = queue.data;
+  const { items, run, counts } = queue.data;
+  const shown = items.filter((i) => (view === "resolved" ? i.status === "resolved" : i.status !== "resolved"));
   return (
-    <section aria-labelledby="queue-title" className={card}>
-      <h2 id="queue-title" className="font-semibold">
-        To review {run ? <span className="font-normal text-muted">· run {run}</span> : null}
-      </h2>
-      {items.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">Nothing failed in the last run.</p>
+    <section aria-labelledby="queue-title" className={`${card} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="queue-title" className="font-semibold">
+          Review queue {run ? <span className="font-normal text-muted">· eval run {run}</span> : null}
+        </h2>
+        <div role="group" aria-label="Show" className="flex gap-1">
+          {(["todo", "resolved"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+              className={`min-h-11 rounded-xl border px-3 text-sm ${view === v ? "border-accent bg-accent-soft text-accent-ink" : "border-border"}`}
+            >
+              {v === "todo" ? `To do (${counts.open + counts.escalated})` : `Resolved (${counts.resolved})`}
+            </button>
+          ))}
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-muted">{view === "todo" ? "Nothing to review." : "Nothing resolved yet."}</p>
       ) : (
-        <ul className="mt-2 flex flex-col divide-y divide-border">
-          {items.map((item) => (
-            <li key={item.id} className="py-2">
-              <p className="text-sm font-semibold">{item.id}</p>
-              {item.error && <p className="text-xs text-care-ink">Error: {item.error}</p>}
-              <ul className="mt-1 flex flex-col gap-1">
-                {item.checks.map((c) => (
-                  <li key={c.check} className="text-xs">
-                    <span className="font-medium">{c.check}</span> <span className="break-words text-muted">{c.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            </li>
+        <ul className="flex flex-col divide-y divide-border">
+          {shown.map((item) => (
+            <ReviewRow key={item.id} item={item} />
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function ReviewRow({ item }: { item: ReviewItem }) {
+  const client = useQueryClient();
+  const [note, setNote] = useState("");
+  const act = useMutation({
+    mutationFn: (action: "resolve" | "escalate") => adminApi.act(item.id, action, note),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["admin", "review-queue"] }),
+  });
+  const status = REVIEW_STATUS[item.status];
+  return (
+    <li className="flex flex-col gap-2 py-3" aria-label={`${SOURCE[item.source]}: ${item.category}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.tone}`}>
+          <span aria-hidden="true">{status.icon}</span> {status.word}
+        </span>
+        <span className="text-xs text-muted">{SOURCE[item.source]}</span>
+        <span className="text-sm font-semibold break-words">{item.category}</span>
+      </div>
+      {item.summary ? (
+        <p className="whitespace-pre-wrap break-words text-sm text-ink-soft">{item.summary}</p>
+      ) : (
+        item.source === "safety" && <p className="text-xs text-muted">No text is kept for refusals, only the category.</p>
+      )}
+      {item.user_note && <p className="text-sm break-words">User's note: {item.user_note}</p>}
+      {item.note && <p className="text-sm text-muted break-words">Reviewer: {item.note}</p>}
+      {item.status !== "resolved" && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            aria-label={`Note for ${item.category}`}
+            placeholder="Note (optional)"
+            maxLength={1000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="min-h-11 flex-1 rounded-xl border border-border bg-surface px-3 text-sm"
+          />
+          <button
+            type="button"
+            disabled={act.isPending}
+            onClick={() => act.mutate("resolve")}
+            className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Resolve
+          </button>
+          {item.status === "open" && (
+            <button
+              type="button"
+              disabled={act.isPending}
+              onClick={() => act.mutate("escalate")}
+              className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium disabled:opacity-50"
+            >
+              Escalate
+            </button>
+          )}
+        </div>
+      )}
+      {act.error && <p role="alert" className="text-sm text-care-ink">{act.error.message}</p>}
+    </li>
   );
 }

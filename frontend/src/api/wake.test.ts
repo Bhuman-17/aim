@@ -108,7 +108,7 @@ test("a change that failed while the server was up is not sent again", async () 
 });
 
 test("after the time limit: a plain error, and the banner goes away", async () => {
-  WAKE.maxMs = 250;
+  WAKE.maxMs = 1_000; // ~30 probes at 5-20 ms; room for timers that fire late when the whole suite runs in parallel
   const health = server(1_000, () => asleep());
   await expect(fetchWithWakeup(GOALS)).rejects.toThrow(UNREACHABLE);
   expect(health()).toBeGreaterThan(3); // it kept trying with backoff

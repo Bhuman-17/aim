@@ -7,6 +7,7 @@ to compare the models with the real database.
 
 from app.models.document import Chunk, Document
 from app.models.event import Event
+from app.models.feedback import Feedback, ReviewItem
 from app.models.goal import Goal, GoalAnswer
 from app.models.invitation import Invitation
 from app.models.plan_change import PlanChange
@@ -20,11 +21,13 @@ __all__ = [
     "Chunk",
     "Document",
     "Event",
+    "Feedback",
     "Goal",
     "GoalAnswer",
     "Invitation",
     "Membership",
     "PlanChange",
+    "ReviewItem",
     "Preference",
     "Space",
     "Step",

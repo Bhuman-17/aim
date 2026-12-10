@@ -1,6 +1,6 @@
 """
 Tests for services/admin_service.py: the latest SLO report is for admins only; the review queue is
-for reviewers and admins and carries no cost or SLO data.
+for reviewers (services/review_service.py) and carries no cost or SLO data.
 """
 
 import json
@@ -40,24 +40,20 @@ def test_others_get_403_and_no_report_is_404(tmp_path):
         admin_service.latest_slo_report(ctx("admin-aim"), tmp_path / "missing.json")
 
 
-def test_review_queue_for_reviewers_only_without_admin_data(tmp_path):
+def test_failed_eval_items_carry_no_admin_data(tmp_path):
     path = tmp_path / "slo_latest.json"
     path.write_text(
         json.dumps(
             {
-                "run": "r1",
-                "finished": "2026-12-09T01:00:00+00:00",
-                "cost": {"spent_usd": 1.2},
+                "run": "baseline",
+                "cost": {"usd": 0.47},
                 "worst": [{"id": "G001", "error": None, "failed": {"plan_quality": "x" * 900}}],
             }
         ),
         encoding="utf-8",
     )
-    queue = admin_service.review_queue(ctx("reviewer-aim"), path)
-    assert queue["run"] == "r1" and "cost" not in queue
-    (item,) = queue["items"]
-    assert item["id"] == "G001" and item["checks"][0]["check"] == "plan_quality"
-    assert len(item["checks"][0]["reason"]) == admin_service.MAX_REASON
-    assert admin_service.review_queue(ctx("admin-aim"), path)["items"]  # admins may review too
-    with pytest.raises(ForbiddenError):
-        admin_service.review_queue(ctx("user-aim"), path)
+    run, items = admin_service.failed_eval_items(path)
+    assert run == "baseline" and "cost" not in json.dumps(items)
+    assert items[0]["checks"][0]["check"] == "plan_quality"
+    assert len(items[0]["checks"][0]["reason"]) == admin_service.MAX_REASON
+    assert admin_service.failed_eval_items(tmp_path / "missing.json") == (None, [])  # before the first run

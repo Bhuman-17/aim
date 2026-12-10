@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ChatReplan } from "../components/chat/ChatReplan";
 import { NotesPicker } from "../components/chat/NotesPicker";
+import { FeedbackButtons } from "../components/chat/FeedbackButtons";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
 import { CitedText } from "../components/notes/NoteCitation";
@@ -100,7 +101,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
         )}
 
         <ul className="flex flex-col gap-3" aria-live="polite">
-          {chat.lines.map((line) => (
+          {chat.lines.map((line, index) => (
             <li
               key={line.id}
               className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${
@@ -111,6 +112,11 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
                 line.text
               ) : (
                 <CitedText text={line.text} documentId={attached[0]} />
+              )}
+              {line.role === "assistant" && !chat.busy && (
+                <div className="mt-2 whitespace-normal">
+                  <FeedbackButtons kind="answer" excerpt={answerExcerpt(chat.lines, index)} />
+                </div>
               )}
             </li>
           ))}
@@ -207,4 +213,11 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
       )}
     </div>
   );
+}
+
+/** What a 👎 on an answer shares with reviewers: the user's message before it and AIm's reply. */
+function answerExcerpt(lines: { role: string; text: string }[], index: number): string {
+  const asked = [...lines.slice(0, index)].reverse().find((l) => l.role === "user");
+  const reply = `AIm: ${lines[index].text}`;
+  return asked ? `Me: ${asked.text}\n${reply}` : reply;
 }
