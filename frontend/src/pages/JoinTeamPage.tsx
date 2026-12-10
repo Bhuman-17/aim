@@ -2,7 +2,7 @@
 // only when the person taps "Join team" (a link preview or a prefetch never joins anyone).
 // Called by: App.tsx (route /join/:token).  Calls: hooks/useTeams.ts (POST /teams/invites/accept).
 // Tested in: pages/TeamPage.test.tsx.
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router";
 import { useAcceptInvite } from "../hooks/useTeams";
 
 export function JoinTeamPage() {

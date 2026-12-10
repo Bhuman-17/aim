@@ -2,7 +2,7 @@
 // Called by: App.tsx (route /teams; side navigation on laptops, a link on the Goals page on phones).
 // Calls: hooks/useTeams.ts.  Tested in: pages/TeamPage.test.tsx.
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { useCreateTeam, useTeams } from "../hooks/useTeams";
 import { EmptyState } from "../components/common/EmptyState";
 

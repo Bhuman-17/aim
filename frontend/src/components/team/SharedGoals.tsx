@@ -6,7 +6,7 @@
 // Assigning a step moves its future sessions into that person's calendar; if some now overlap their
 // busy time, the message says how many (their events stay private: only "busy").
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useGoals } from "../../hooks/usePilotData";
 import { useTeamActions, useTeams } from "../../hooks/useTeams";
 import type { StepAssigned, TeamDetail, TeamStep } from "../../types/api";

@@ -100,7 +100,7 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
 - Voice is still only a flag.
 
 ### Known issues
-- `npm audit`: react-router 6 advisories; the fix needs react-router 7 (breaking). Not changed.
+- `npm audit`: 0 vulnerabilities (10 Dec night: React Router 7, Vite 7, Vitest 4, plugin-react 5).
 - IRCTC (`irctc.co.in/nget/train-search`) and BLS (`blsinternational.com`) block automated link checks,
   so they count as broken in the eval although they open in a browser.
 - When only `e2e/phone-states.spec.ts` is run, one Chromium test sometimes hangs on its first page

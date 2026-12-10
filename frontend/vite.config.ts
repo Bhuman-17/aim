@@ -7,6 +7,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   envDir: "..", // the one .env in the project root; Vite exposes only VITE_* values to the browser
   server: { port: 5173 },
+  // Scan every page up front, lazy ones included, so the dev server never finds a new dependency mid-session
+  // and force-reloads the open tab (that aborted browser tests, and is jarring when developing).
+  optimizeDeps: { entries: ["index.html", "src/**/*.tsx", "!src/**/*.test.tsx", "!src/test/**"] },
   test: {
     environment: "jsdom",
     globals: true, // lets Testing Library clean up the DOM after every test automatically

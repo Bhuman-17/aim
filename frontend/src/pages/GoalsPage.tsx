@@ -4,7 +4,7 @@
 // Called by: App.tsx (route /goals).  Calls: hooks/usePilotData.ts, goalText.ts.
 // Tested in: pages/GoalDetailPage.test.tsx (the link), by hand at 390 / 1280 px.
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useCreateGoal, useGoals } from "../hooks/usePilotData";
 import type { GoalType, Importance, Priority } from "../types/api";
 import { formatDay } from "../utils/time";

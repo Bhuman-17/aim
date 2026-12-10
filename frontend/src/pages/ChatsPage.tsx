@@ -5,7 +5,7 @@
 // hooks/usePilotData.ts (useChats).  Tested in: pages/ChatsPage.test.tsx.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { chatApi } from "../api/chatApi";
 import { useChats } from "../hooks/usePilotData";
 import type { ChatSummary } from "../types/api";

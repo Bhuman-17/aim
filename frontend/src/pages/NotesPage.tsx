@@ -2,7 +2,7 @@
 // back to the chat to ask about them ("Explain X from my notes").
 // Called by: App.tsx (route "/notes").  Calls: components/notes/NotesList.tsx.
 // Tested in: e2e/phone-a11y.spec.ts (page renders at 390 px and 1280 px).
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { NotesList } from "../components/notes/NotesList";
 
 export function NotesPage() {

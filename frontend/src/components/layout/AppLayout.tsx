@@ -6,7 +6,7 @@
 // Called by: App.tsx.  Calls: hooks/usePilotData.ts (me, chats), auth/session.ts,
 // components/notifications/NotificationsBell.tsx.  Tested in: components/layout/AppLayout.test.tsx.
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { canSignOut, signOut } from "../../auth/session";
 import { useChats, useMe } from "../../hooks/usePilotData";
 import { AimMark, AimWordmark } from "../brand/AimLogo";

@@ -10,7 +10,7 @@
 //        components/progress/ProgressCards + StepProgressList + BurndownChart, components/chat/BookAndBudget.
 // Tested in: pages/GoalDetailPage.test.tsx.
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { ApiError } from "../api/apiClient";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { goalsApi } from "../api/pilotApi";

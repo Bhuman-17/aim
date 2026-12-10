@@ -5,7 +5,7 @@
 // Called by: components/common/ConsentGate.tsx.  Calls: hooks/usePilotData.ts (useGoals).
 // Tested in: components/onboarding/Welcome.test.tsx, e2e/onboarding.spec.ts.
 import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useGoals } from "../../hooks/usePilotData";
 import { AimMark } from "../brand/AimLogo";
 

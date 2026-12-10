@@ -6,7 +6,7 @@
 // the page's ErrorBoundary like any other error. WakeBanner sits above everything: it shows
 // "Waking up the server…" while the API host starts after a quiet spell (api/wake.ts).
 import { Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router";
 import { ConsentGate } from "./components/common/ConsentGate";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { WakeBanner } from "./components/common/WakeBanner";

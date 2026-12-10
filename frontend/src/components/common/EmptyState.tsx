@@ -3,7 +3,7 @@
 // Called by: pages (Goals, Calendar, Progress, Teams, Notes, Chats).  Calls: common/Animation.tsx.
 // Tested in: components/onboarding/Welcome.test.tsx (with the onboarding), e2e/onboarding.spec.ts.
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Animation } from "./Animation";
 
 interface Props {

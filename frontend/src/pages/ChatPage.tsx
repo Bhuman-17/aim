@@ -7,7 +7,7 @@
 // ?new=... starts a new one; a message handed over from the Home
 // composer (router state) is sent once. "Here's what I picked up" shows what AIm understood.
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ChatReplan } from "../components/chat/ChatReplan";
 import { NotesPicker } from "../components/chat/NotesPicker";
 import { FeedbackButtons } from "../components/chat/FeedbackButtons";
