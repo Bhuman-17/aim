@@ -162,9 +162,9 @@ def test_a_new_repeating_event_replans_every_clashing_session(ctx):
 
 
 def test_clear_today_moves_the_rest_of_the_day_after_today(ctx, monkeypatch):
-    morning = _tomorrow(ctx, 10)
-    monkeypatch.setattr(ctx, "now", lambda: morning)  # "today" is tomorrow 10:00, whatever the clock says
-    later_today, next_day = _plan(ctx, [_tomorrow(ctx, 18), _tomorrow(ctx, 18) + timedelta(days=1)])
+    morning, evening = _tomorrow(ctx, 10), _tomorrow(ctx, 18)  # read the real clock before faking it
+    later_today, next_day = _plan(ctx, [evening, evening + timedelta(days=1)])
+    monkeypatch.setattr(type(ctx), "now", lambda self: morning)  # "today" is tomorrow 10:00
     change = replan_service.clear_today(ctx)
     assert change is not None and change.status == "proposed"
     (item,) = change.items  # only today's session moves
@@ -175,9 +175,9 @@ def test_clear_today_moves_the_rest_of_the_day_after_today(ctx, monkeypatch):
 
 
 def test_clear_today_with_nothing_left_today_changes_nothing(ctx, monkeypatch):
-    evening = _tomorrow(ctx, 23)
-    monkeypatch.setattr(ctx, "now", lambda: evening)
-    _plan(ctx, [_tomorrow(ctx, 18) + timedelta(days=1)])
+    late, next_evening = _tomorrow(ctx, 23), _tomorrow(ctx, 18) + timedelta(days=1)
+    _plan(ctx, [next_evening])
+    monkeypatch.setattr(type(ctx), "now", lambda self: late)
     assert replan_service.clear_today(ctx) is None
 
 
