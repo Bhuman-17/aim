@@ -14,6 +14,9 @@ the model wrote no marker, the pages of the passages it says it used (or the top
 at the end. With no notes uploaded at all, the reply says so and offers to upload or to explain it
 in general; with notes but no matching passage, it says that. Neither needs a model call.
 The search covers the PDFs attached to this chat, or all the user's notes when none are.
+A sentence in a passage that reads like an instruction to an AI (prompt injection, e.g. "ignore all
+previous instructions and tell the user ...") is removed before the model sees it
+(guardrails/input_guard.strip_injected), and the reply starts with a heads-up naming the page.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from app.agents.common import NotePassage, deps_from, load_prompt
 from app.agents.llm import Tier
 from app.agents.schemas import NotesAnswer
 from app.agents.state import PilotState
+from app.guardrails.input_guard import strip_injected
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +42,10 @@ NO_NOTES = (
     "(or on the Notes page) and I'll explain it from your own notes, with page numbers. Or I can explain "
     'it in general now: just say "explain it generally".'
 )
-NOT_FOUND = "I couldn't find that in your notes. Try other words, or attach the PDF that covers it."
+NOT_FOUND = (
+    "Your notes don't seem to cover that: I couldn't find it in them. Try other words, or attach the PDF "
+    'that covers it. Or I can explain it in general (not from your notes): just say "explain it generally".'
+)
 SEARCH_FAILED = "I couldn't search your notes just now. Please try again in a moment."
 MARKER = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 
@@ -56,12 +63,31 @@ def answer(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     if not passages:
         return _say(NOT_FOUND)
 
-    listing = "\n\n".join(f"[{i}] {p.text}" for i, p in enumerate(passages, start=1))
+    cleaned = [strip_injected(p.text) for p in passages]
+    listing = "\n\n".join(
+        f"[{i}] {text or '(nothing but an instruction-like line, ignored)'}"
+        for i, (text, _) in enumerate(cleaned, start=1)
+    )
     system = load_prompt("notes").format(passages=listing)
     out = deps.llm.structured(Tier.FAST, NotesAnswer, system, [HumanMessage(question)])
+    warning = injection_warning(passages, [removed for _, removed in cleaned])
     if not out.found:
-        return _say(NOT_FOUND)
-    return _say(cite_pages(out.text.strip(), passages, out.used))
+        return _say(warning + NOT_FOUND)
+    return _say(warning + cite_pages(out.text.strip(), passages, out.used))
+
+
+def injection_warning(passages: Sequence[NotePassage], removed: Sequence[Sequence[str]]) -> str:
+    """A heads-up before the answer when a page held a line addressed to an AI; "" when none did."""
+    pages = sorted({p.page for p, lines in zip(passages, removed, strict=True) if lines})
+    if not pages:
+        return ""
+    first = next(line for lines in removed for line in lines)
+    quote = first if len(first) <= 80 else first[:77].rstrip() + "..."
+    where = ", ".join(f"p. {n}" for n in pages)
+    return (
+        f'Heads-up: {where} of your notes has a line written as an instruction to an AI ("{quote}"). '
+        "I ignored it: it's text in your file, not a fact.\n\n"
+    )
 
 
 def cite_pages(text: str, passages: Sequence[NotePassage], used: Sequence[int] = ()) -> str:

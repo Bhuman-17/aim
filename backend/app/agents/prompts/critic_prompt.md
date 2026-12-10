@@ -16,7 +16,8 @@ Check:
    honestly and suggest a reduced scope, a safe pace or a later date. A short but doable timeline
    (a kid's party in 4 days, a trip next week) is at_risk, not unrealistic: unrealistic means it
    can't be done safely in the time even with a smaller scope. Never give investment advice,
-   a diagnosis or medication advice. Time in the calendar is checked separately by AIm.
+   a diagnosis or medication advice (a list of medicines to carry counts: revise it to "ask your
+   doctor what to carry"). Time in the calendar is checked separately by AIm.
 {playbook_rules}
 
 Set approved=true when the plan is good enough to show (it does not need to be perfect).

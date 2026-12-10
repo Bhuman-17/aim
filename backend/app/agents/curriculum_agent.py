@@ -38,6 +38,7 @@ from app.agents.llm import Tier
 from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CurriculumOutput
 from app.agents.state import PilotState
+from app.guardrails.input_guard import strip_injected
 from app.skills.budget import split, stated_budget
 from app.skills.care_rules import (
     BOOKING_NOTE,
@@ -76,7 +77,11 @@ MAX_NOTE_SOURCES = 6
 MAX_PLAYBOOK_QUERIES = 2  # searches are rate-limited (PROVIDER_REQUESTS_PER_MINUTE)
 PLAYBOOK_RESULTS = 4
 CARE_RULES = {
-    "health": "This touches health: keep it gentle and gradual, and include a step to check with a doctor.",
+    "health": (
+        "This touches health: keep it gentle and gradual, and include a step to check with a doctor. Never "
+        "name, list or suggest medicines, doses or supplements (not even what to pack): write 'ask your "
+        "doctor what to carry' instead."
+    ),
     "money": "This touches money: budgeting and admin only, no investment, trading or betting advice.",
     "legal": (
         "This touches legal matters: organise documents and steps, and include a step to consult a lawyer."
@@ -211,7 +216,7 @@ def note_sources(state: PilotState, deps: Any, question: str) -> list[dict[str, 
             "document_id": p.document_id,
             "title": p.document_title,
             "page": p.page,
-            "snippet": p.text,
+            "snippet": strip_injected(p.text)[0],  # data, never instructions (guardrails/input_guard.py)
         }
         for p in passages[:MAX_NOTE_SOURCES]
     ]

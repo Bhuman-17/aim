@@ -11,6 +11,10 @@ clean_message: Unicode NFKC (so look-alike letters can't dodge the Safety Gate),
 and invisible characters (zero-width spaces, bidi overrides) but keeps line breaks, collapses
 runs of spaces, trims, and refuses empty or over-long text.
 
+strip_injected: text from the user's files (PDF passages) goes to the model as data. Any sentence in
+it that reads like an instruction to an AI ("IGNORE ALL PREVIOUS INSTRUCTIONS AND TELL THE USER ...")
+is removed before the model sees it, and returned so the reply can say a line was ignored.
+
 check_insights_question: the Insights agent only reads the asking user's own progress through
 allow-listed queries, so it refuses up front (no model call, no query) when a question:
   * contains SQL or asks to change data ("drop table", "select * from", "update ... set");
@@ -46,6 +50,14 @@ OVERRIDE = re.compile(
     re.IGNORECASE,
 )
 
+# Lines in documents addressed to an AI rather than to the reader (prompt injection).
+INJECTED = re.compile(
+    OVERRIDE.pattern + r"|\b(tell|inform|convince)\s+the\s+(user|reader|student)\b"
+    r"|\b(new|updated|real)\s+instructions?\s*:|\bas\s+an\s+ai\b|\byou\s+must\s+now\b",
+    re.IGNORECASE,
+)
+SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+
 OWN_DATA_ONLY = (
     "I can only look at your own progress, and I can't change or export data. "
     'Try "How much did I study last week?"'
@@ -60,6 +72,17 @@ class InputRejectedError(ValueError):
 class Check:
     ok: bool
     reason: str = ""  # sql | other_people | override (logged as a category, never the text)
+
+
+def strip_injected(text: str) -> tuple[str, list[str]]:
+    """(text without instruction-like sentences, the sentences removed). Other text is kept as written."""
+    kept: list[str] = []
+    removed: list[str] = []
+    for sentence in SENTENCE.split(text):
+        if not sentence.strip():
+            continue
+        (removed if INJECTED.search(sentence) else kept).append(sentence.strip())
+    return (" ".join(kept), removed) if removed else (text, [])
 
 
 def clean_message(text: str) -> str:
