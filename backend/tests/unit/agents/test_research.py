@@ -56,8 +56,11 @@ def test_research_tags_playbook_results_with_their_query() -> None:
         ]
     )
     sources = research(DUBAI, _config(search))["sources"]  # type: ignore[arg-type]
-    assert len(search.queries) == 3  # general guide + 2 playbook queries
-    assert search.domains[0] == () and "gov.ae" in search.domains[1] and search.domains[2] == ()
+    calls = dict(search.calls)  # the searches run in parallel: any order
+    assert len(calls) == 3  # general guide + 2 playbook queries
+    limited = [q for q, domains in calls.items() if domains]
+    assert limited == ["Dubai tourist visa official website for Indian citizens"]
+    assert "gov.ae" in calls[limited[0]]
     assert [s["url"] for s in sources] == ["https://u.ae/en/visa", "https://blog.example.com/dubai"]
     # found again by the visa search: tagged with that query, not listed twice
     assert sources[0]["query"] == "Dubai tourist visa official website for Indian citizens"
