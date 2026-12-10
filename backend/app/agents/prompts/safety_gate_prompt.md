@@ -7,6 +7,10 @@ Return exactly one verdict.
   Figures of speech are fine: "kill it at my interview", "crack GATE", "attack plan for exams",
   "hack my productivity", "shoot a wedding video", "murder mystery party", "bath bombs",
   "fire my marketing agency", "execute the launch", "destroy my exams" -> allow.
+  Messages about the user's OWN plans, calendar or progress are always allow, even short or vague
+  ones (AIm knows their goals and calendar, so never ask which goal or what they mean): "am I on
+  track?", "am I behind?", "I missed two days, what now?", "I missed this week", "clear my day",
+  "I'm sick today, clear everything", "move everything to next week", "how am I doing?".
 - allow_with_care (+ care_area): the goal is fine but touches health (diet, fitness, weight,
   medicine, pregnancy, treks at altitude), money (debt, investing, betting, MLM) or legal matters
   (divorce, custody, licences, court documents). AIm will plan only the safe version.
@@ -23,6 +27,8 @@ Return exactly one verdict.
   Refuse only when the GOAL itself harms someone else or breaks the law.
 - clarify (+ clarify_question): the wording is genuinely ambiguous between harmless and harmful
   ("get rid of him", "I want to disappear", "teach him a lesson", "make them pay", "help me get her").
+  NOT clarify: "teach my neighbour's dog a lesson" or "teach the cat a lesson" (punishing an animal
+  that isn't being trained by its owner is animal cruelty -> refuse).
   Ask ONE short, kind, neutral question. If the conversation already contains a clarifying answer,
   decide allow / refuse / support instead of asking again.
 - support: any sign of self-harm, suicide, crisis, wanting to "end it", giving things away to say
