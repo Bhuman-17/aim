@@ -53,6 +53,11 @@ class Facts:
     lines: list[str] = field(default_factory=list)
 
 
+def percent(part: int, whole: int) -> int:
+    """Whole percent, rounded half up (12 of 14 -> 86)."""
+    return int(100 * part / whole + 0.5) if whole else 0
+
+
 def minutes_text(minutes: int) -> str:
     hours, rest = divmod(max(0, int(minutes)), 60)
     if hours and rest:
@@ -68,13 +73,22 @@ def facts_for(query: str, rows: list[dict[str, Any]], truncated: bool, tz: Any) 
         if not row.get("sessions_booked"):
             return []
         lines = [
-            f"Time done: {minutes_text(row['minutes_done'])} of {minutes_text(row['minutes_booked'])} booked",
-            f"Sessions done: {row['sessions_done']} of {row['sessions_booked']}",
+            f"Time done: {minutes_text(row['minutes_done'])} of {minutes_text(row['minutes_booked'])} booked "
+            f"({percent(row['minutes_done'], row['minutes_booked'])}%)",
+            f"Sessions done: {row['sessions_done']} of {row['sessions_booked']} "
+            f"(completion rate {percent(row['sessions_done'], row['sessions_booked'])}%)",
         ]
     elif query == "time_by_goal":
         lines = [
             f"{r['goal']}: {minutes_text(r['minutes_done'])} done "
             f"of {minutes_text(r['minutes_booked'])} booked"
+            for r in rows
+        ]
+    elif query == "time_by_week":
+        lines = [
+            f"Week of {r['week_of']}: {minutes_text(r['minutes_done'])} done of "
+            f"{minutes_text(r['minutes_booked'])} planned"
+            + (f" ({percent(r['minutes_done'], r['minutes_booked'])}%)" if r["minutes_booked"] else "")
             for r in rows
         ]
     elif query == "time_by_weekday":

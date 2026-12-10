@@ -35,7 +35,10 @@ MINE = "ws.user_id = app_current_user_id() AND ws.starts_at >= :start AND ws.sta
 QUERIES = sql_guard.registry(
     GuardedQuery(
         name="time_done",
-        description="How much time I worked in the period, over all goals (minutes and sessions).",
+        description=(
+            "How much time I worked in the period, over all goals (minutes and sessions), and my "
+            "completion rate (share of booked sessions done)."
+        ),
         sql=f"""SELECT COALESCE(sum({DONE_MINUTES}), 0)::int AS minutes_done,
                 count(*) FILTER (WHERE ws.status IN ('done', 'partial'))::int AS sessions_done,
                 COALESCE(sum({BOOKED_MINUTES}), 0)::int AS minutes_booked,
@@ -54,6 +57,25 @@ QUERIES = sql_guard.registry(
             GROUP BY g.title ORDER BY minutes_done DESC, g.title""",
         params=PERIOD,
         max_rows=20,
+    ),
+    GuardedQuery(
+        name="time_by_week",
+        description="Planned vs done hours per week (one row per week, also weeks with nothing booked).",
+        sql=f"""WITH weeks AS (
+                SELECT generate_series(
+                    date_trunc('week', CAST(:start AS timestamptz) AT TIME ZONE :zone),
+                    date_trunc('week', (CAST(:end AS timestamptz) - interval '1 second') AT TIME ZONE :zone),
+                    interval '1 week') AS week)
+            SELECT to_char(w.week, 'FMDD Mon') AS week_of,
+                COALESCE(sum({BOOKED_MINUTES}), 0)::int AS minutes_booked,
+                COALESCE(sum({DONE_MINUTES}) FILTER (WHERE ws.id IS NOT NULL), 0)::int AS minutes_done
+            FROM weeks w
+            LEFT JOIN work_sessions ws
+              ON ws.user_id = app_current_user_id() AND ws.starts_at >= :start AND ws.starts_at < :end
+             AND date_trunc('week', ws.starts_at AT TIME ZONE :zone) = w.week
+            GROUP BY w.week ORDER BY w.week""",
+        params={**PERIOD, "zone": Param("timezone")},
+        max_rows=10,
     ),
     GuardedQuery(
         name="time_by_weekday",

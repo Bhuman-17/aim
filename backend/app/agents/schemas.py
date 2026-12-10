@@ -177,6 +177,7 @@ InsightQuery = Literal[
     "missed_sessions",
     "steps_status",
     "upcoming_sessions",
+    "time_by_week",
     "pace",
     "none",
 ]
@@ -189,6 +190,7 @@ InsightPeriod = Literal[
     "this_month",
     "last_month",
     "last_30_days",
+    "last_4_weeks",
     "next_7_days",
     "all_time",
 ]
