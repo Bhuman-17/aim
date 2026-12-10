@@ -7,6 +7,7 @@
 // composer (router state) is sent once. "Here's what I picked up" shows what AIm understood.
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ChatReplan } from "../components/chat/ChatReplan";
 import { NotesPicker } from "../components/chat/NotesPicker";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
@@ -160,6 +161,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
             Booked. <Link to="/calendar" className="underline">See it in your calendar</Link>
           </p>
         )}
+        {chat.replan && <ChatReplan key={chat.replan.id} change={chat.replan} onClose={chat.closeReplan} />}
         {chat.questions && <QuestionCard questions={chat.questions} disabled={chat.busy} onSubmit={chat.answer} />}
         {chat.plan && (
           <div className="lg:hidden">

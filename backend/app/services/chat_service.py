@@ -8,7 +8,8 @@ Calls:     agents/graph.py, agents/llm.py, core/usage_limit.py (cost guard), int
            (NotesSearcher: the agents read the user's notes through it, one short transaction each),
            services/insights_service.py (InsightsRunner: allow-listed progress queries),
            guardrails/input_guard.py (every message, answer and change request is cleaned first),
-           services/memory_service.py (saved facts for the agents; learning after each reply)
+           services/memory_service.py (saved facts for the agents; learning after each reply),
+           services/replan_service.py (ChatReplanner: "clear my day", "I missed two days")
 Tested in: tests/unit/services/test_chat_service.py (fake LLM, in-memory checkpointer)
 
 One request = one run of the graph until it ends or pauses:
@@ -29,6 +30,7 @@ Events (each is "event: <name>" + one JSON "data:" line):
   questions {"questions": [...], "round": n}      tap-option questions (resume with answers)
   plan      {PlanPreviewOut}                      the preview card (resume with approve/feedback)
   picked_up {"facts": [{"key", "value"}]}        what AIm understood from the user's words
+  plan_change {PlanChangeOut}                    a re-plan from chat (Approve / Reject / Undo card)
   done      {"thread_id": "...", "goal_id": ...}  the run finished or paused
   error     {"message": "..."}                    something failed; nothing was booked
 The user must have accepted the consent screen before any of this runs.
@@ -61,7 +63,7 @@ from app.guardrails.input_guard import InputRejectedError, clean_message
 from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import goal_repository, user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
-from app.services import document_service, insights_service, memory_service, plan_service
+from app.services import document_service, insights_service, memory_service, plan_service, replan_service
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +78,7 @@ NODE_LABELS = {
     "critic": "Double-checking the plan",
     "notes": "Reading your notes",
     "insights": "Looking at your progress",
+    "replan": "Finding new times",
 }
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
@@ -181,6 +184,7 @@ def _run(
                 memory=memory,
                 notes=notes(open_ctx),
                 insights=insights_service.InsightsRunner(open_ctx),
+                replanner=ChatReplanner(open_ctx),
             )
         # The checkpointer has its own autocommit connection: each checkpoint is written at once.
         text = clean_message(message or "") if resume is None else ""  # a refused message stops here
@@ -351,6 +355,26 @@ def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[st
             for msg in (update or {}).get("messages", []):
                 if isinstance(msg, AIMessage):
                     yield sse("message", {"text": str(msg.content)})
+            if node == "replan" and (update or {}).get("plan_change"):
+                yield sse("plan_change", update["plan_change"])
+
+
+class ChatReplanner:
+    """What the replan agent uses (agents/common.py ChatReplanner): one short transaction each,
+    committed, so the proposal is there when the user taps Approve."""
+
+    def __init__(self, open_ctx: OpenContext) -> None:
+        self._open_ctx = open_ctx
+
+    def clear_today(self) -> dict[str, Any] | None:
+        with self._open_ctx() as ctx:
+            change = replan_service.clear_today(ctx)
+            return change.model_dump(mode="json") if change else None
+
+    def respread_missed(self) -> dict[str, Any] | None:
+        with self._open_ctx() as ctx:
+            change = replan_service.respread_missed(ctx)
+            return change.model_dump(mode="json") if change else None
 
 
 def _interrupt_event(open_ctx: OpenContext, graph: Any, config: dict[str, Any], value: dict[str, Any]) -> str:

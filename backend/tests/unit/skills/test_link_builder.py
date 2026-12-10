@@ -123,3 +123,17 @@ def test_government_page_beats_a_visa_partner() -> None:
     ]
     (link,) = search_links(results)
     assert link.url == "https://www.moet.gov.ae/en/entry-requirements"
+
+
+def test_exam_dumps_and_forums_are_never_sources():
+    from app.skills.link_builder import is_low_quality
+
+    for url in (
+        "https://www.originaldumps.com/aws-saa",
+        "https://certstud.com/x",
+        "https://www.quora.com/How-to-crack-GATE",
+        "https://www.scribd.com/doc/1",
+    ):
+        assert is_low_quality(url), url
+    assert not is_low_quality("https://aws.amazon.com/certification/certified-solutions-architect-associate/")
+    assert not is_low_quality("https://gate2027.iitr.ac.in/")

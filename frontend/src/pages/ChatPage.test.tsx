@@ -5,7 +5,7 @@ import { chatApi } from "../api/chatApi";
 import { documentsApi } from "../api/documentsApi";
 import { CARE_NOTES, PLAN_PREVIEW_LINE } from "../content/disclaimers";
 import { renderWithProviders } from "../test/renderWithProviders";
-import type { ChatEvent, PlanPreview } from "../types/api";
+import type { ChatEvent, PlanChange, PlanPreview } from "../types/api";
 import { ChatPage } from "./ChatPage";
 
 const PLAN: PlanPreview = {
@@ -241,4 +241,44 @@ test("multi-select questions send every picked option; picked-up facts and Book 
 
   // the finished conversation is listed under Recent chats
   expect(JSON.parse(localStorage.getItem("aim.chat.recent") ?? "[]")[0]).toMatchObject({ id: "u1:t9" });
+});
+
+test("'clear my day' shows the proposed moves with Approve, and approving applies them", async () => {
+  const { planChangesApi } = await import("../api/pilotApi");
+  const change: PlanChange = {
+    id: "c1",
+    status: "proposed",
+    reason: "You cleared the rest of today",
+    fits: true,
+    leftover_minutes: 0,
+    items: [
+      {
+        session_id: "s1",
+        title: "GATE study",
+        action: "move",
+        before: { starts_at: "2026-12-09T12:30:00Z", ends_at: "2026-12-09T14:00:00Z" },
+        kept: null,
+        new: [{ starts_at: "2026-12-10T14:00:00Z", ends_at: "2026-12-10T15:30:00Z" }],
+        minutes_done: 0,
+        unplaced_minutes: 0,
+        order_relaxed: false,
+      },
+    ],
+  };
+  vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "message", data: { text: "Here's how I'd move the rest of today's sessions:" } },
+      { event: "plan_change", data: change },
+      { event: "done", data: { thread_id: "u1:t2", goal_id: null } },
+    ]),
+  );
+  const act = vi.spyOn(planChangesApi, "act").mockResolvedValue({ ...change, status: "applied" });
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "I'm sick today, clear everything" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const card = within(await screen.findByRole("region", { name: "Re-plan" }));
+  expect(card.getByText("1 session to move")).toBeInTheDocument();
+  fireEvent.click(card.getByRole("button", { name: /Move them/ }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith("c1", "approve"));
+  expect(await card.findByText("Moved 1 session")).toBeInTheDocument();
 });

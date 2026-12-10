@@ -176,3 +176,32 @@ def test_no_domain_filter_by_default():
 
     TavilyExaSearch(settings(), client(handler)).search("Goa trip")
     assert "include_domains" not in bodies[0]
+
+
+def test_without_redis_results_are_cached_in_memory():
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(200, json={"results": [{"title": "T", "url": "https://a.org", "content": "c"}]})
+
+    search = TavilyExaSearch(settings(), client(handler))
+    first = search.search("GATE CSE guide", max_results=4)
+    assert search.search("gate  cse GUIDE", max_results=4) == first  # same question, normalised
+    assert len(calls) == 1
+    search.search("GATE CSE guide", max_results=4, domains=("gov.in",))  # another filter is another search
+    assert len(calls) == 2
+
+
+def test_memory_cache_expires_and_drops_the_oldest():
+    from app.integrations.search_cache import TTL_SECONDS, MemorySearchCache
+
+    now = [0.0]
+    cache = MemorySearchCache(clock=lambda: now[0], entries=2)
+    row = [{"title": "T", "url": "https://a.org", "snippet": ""}]
+    cache.put("a", 4, row)
+    cache.put("b", 4, row)
+    cache.put("c", 4, row)
+    assert cache.get("a", 4) is None and cache.get("c", 4) == row
+    now[0] = TTL_SECONDS
+    assert cache.get("c", 4) is None

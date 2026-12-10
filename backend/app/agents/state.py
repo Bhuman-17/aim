@@ -58,12 +58,17 @@ class PilotState(TypedDict, total=False):
     clarifier_ready: bool
     pending_questions: list[dict[str, Any]]
     questions_asked: list[dict[str, Any]]  # every question shown, to save in goal_answers
+    free_text_answers: bool  # the last answers include typed text (not only taps): re-judge them
+    model_round_needed: bool  # round 1 asked about a contradiction / past date: the model looks again
     answers: dict[str, str]
     extracted: dict[str, str]  # facts the user already gave (destination, start_date, budget_inr, ...)
     # Research + Curriculum + Critic
     sources: list[dict[str, Any]]  # web results ("kind": "url") and note passages ("kind": "document")
     draft: PlanDraft | None
     revision_note: str
+    replan_kind: str  # intent replan: clear_today | missed
+    plan_change: dict[str, Any] | None  # the change the replan node proposed or applied
+    revision_reasons: list[str]  # why the Critic asked for each revision (evals and traces; not shown)
     revisions: int
     critic_flags: list[str]
     # Approval

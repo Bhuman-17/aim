@@ -57,6 +57,14 @@ class InsightFacts(Protocol):
     def lines(self) -> list[str]: ...  # facts written by code, e.g. "Biology: 3 h 20 min done"
 
 
+class ChatReplanner(Protocol):
+    """Re-plans for the asking user (services/chat_service.py ChatReplanner): the change as JSON
+    (PlanChangeOut), or None when there is nothing to move."""
+
+    def clear_today(self) -> dict[str, Any] | None: ...
+    def respread_missed(self) -> dict[str, Any] | None: ...
+
+
 class InsightsLookup(Protocol):
     """Runs ONE allow-listed progress query for the asking user (services/insights_service.py)."""
 
@@ -74,6 +82,7 @@ class AgentDeps:
     memory: dict[str, str] = field(default_factory=dict)  # saved facts (key -> value), e.g. home_city
     notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
     insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
+    replanner: ChatReplanner | None = None  # "clear my day" / "I missed two days" (None in most tests)
 
 
 def deps_from(config: RunnableConfig) -> AgentDeps:

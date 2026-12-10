@@ -25,6 +25,7 @@ The code turns them into numbers and links:
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -42,6 +43,7 @@ from app.skills.link_builder import (
     OFFICIAL_SEARCH_DOMAINS,
     fill_query,
     is_domestic,
+    is_low_quality,
     query_kind,
     search_links,
     template_links,
@@ -71,24 +73,33 @@ CARE_RULES = {
 
 
 def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
-    """The Researcher: notes first, then a general guide search, then the playbooks' own queries
-    (visa pages, official exam guides...) filled with the facts the user gave. Each web result keeps
-    the query that found it, so the link builder knows what it is for."""
+    """The Researcher: notes first, then a general guide search and the playbooks' own queries
+    (visa pages, official exam guides...) filled with the facts the user gave, run in parallel.
+    Each web result keeps the query that found it, so the link builder knows what it is for."""
     deps = deps_from(config)
     topic = state.get("goal_title") or "my goal"
     sources: list[dict[str, Any]] = note_sources(state, deps, f"{topic} {state.get('domain', '')}")
     queries = [(f"{topic} ({state.get('domain', '')}): step-by-step guide", False, MAX_SOURCES)]
     queries += [(q, True, PLAYBOOK_RESULTS) for q in playbook_queries(state)]
-    by_url: dict[str, dict[str, Any]] = {}
-    for query, from_playbook, count in queries:
+
+    def run(job: tuple[str, bool, int]) -> list[Any]:
+        query, from_playbook, count = job
         # visa/entry searches look only at government sites, so the "official" link is official
         domains = OFFICIAL_SEARCH_DOMAINS if from_playbook and query_kind(query) == "visa" else ()
         try:
-            results = deps.search.search(query, max_results=count, domains=domains)
+            return list(deps.search.search(query, max_results=count, domains=domains))
         except Exception as error:  # noqa: BLE001 - planning goes on without sources; the Critic flags it
             logger.warning("Research failed (%s)", type(error).__name__)
-            continue
+            return []
+
+    # all searches at once (each is a network round trip); results are merged in query order
+    with ThreadPoolExecutor(max_workers=len(queries)) as pool:
+        found = list(pool.map(run, queries))
+    by_url: dict[str, dict[str, Any]] = {}
+    for (query, from_playbook, _count), results in zip(queries, found, strict=True):
         for r in results:
+            if is_low_quality(r.url):  # exam dumps, document dumps, Q&A forums: never a source
+                continue
             source = by_url.get(r.url)
             if source is None:
                 source = {"kind": "url", "title": r.title, "url": r.url, "snippet": r.snippet}

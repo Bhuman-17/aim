@@ -22,6 +22,7 @@ node, so resuming never calls the model a second time.
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict
 from typing import Any
 
@@ -57,7 +58,10 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     model_questions: list[dict[str, Any]] = []
     shape = Shape(state.get("plan_shape") or (playbooks[0].default_shape if playbooks else Shape.EFFORT))
 
-    if rounds < MAX_CLARIFY_ROUNDS and not state.get("clarifier_ready"):
+    # The model asks its context questions in round 1; it looks again in round 2 only when round 1
+    # had to sort out a contradiction or a past date (each model round costs seconds of waiting).
+    model_round = rounds == 0 or (rounds < MAX_CLARIFY_ROUNDS and state.get("model_round_needed"))
+    if model_round and not state.get("clarifier_ready"):
         system = load_prompt("clarifier").format(
             max_questions=MAX_QUESTIONS_PER_ROUND,
             preferences=deps.preferences_note,
@@ -93,6 +97,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             domain=out.domain.strip(),
             plan_shape=shape.value,
             clarifier_ready=out.ready and not first,
+            model_round_needed=bool(first),
             clarify_rounds=rounds + 1,
             extracted=extracted,
             answers=answers,
@@ -138,14 +143,28 @@ def ask_questions(state: PilotState) -> dict[str, Any]:
     given = (reply or {}).get("answers", {}) if isinstance(reply, dict) else {}
     ids = {q["id"] for q in pending}
     new_answers = {k: str(v).strip()[:300] for k, v in given.items() if k in ids and str(v).strip()}
+    tapped = all(is_tap(q, new_answers[q["id"]]) for q in pending if q["id"] in new_answers)
     answers = {**state.get("answers", {}), **new_answers}
     summary = answers_text(pending, new_answers) or "(no answers)"
     return {
         "answers": answers,
         "pending_questions": [],
         "questions_asked": [*state.get("questions_asked", []), *pending],
+        "free_text_answers": not tapped,
         "messages": [HumanMessage(f"My answers:\n{summary}")],
     }
+
+
+ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def is_tap(question: dict[str, Any], value: str) -> bool:
+    """The answer is one (or, multi-select, several) of the options AIm offered, or a picked date."""
+    offered = {str(o.get("value", "")).strip().lower() for o in question.get("options") or []}
+    if question.get("kind") == QuestionKind.DATE.value and ISO_DAY.match(value):
+        return True
+    parts = [p.strip().lower() for p in value.split(",")] if question.get("multi_select") else [value.lower()]
+    return bool(parts) and all(p in offered for p in parts)
 
 
 def question_dict(question: Any) -> dict[str, Any]:

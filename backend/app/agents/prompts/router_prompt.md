@@ -10,6 +10,9 @@ using the conversation for context.
   "which goal did I spend most time on?", "what's coming up this week?", "did I miss sessions?").
 - notes_question: ask about, or to explain, something from their own uploaded notes or documents
   ("explain osmosis from my notes", "what does my PDF say about deadlines?", "summarise chapter 2").
+- replan: their day fell apart or they fell behind and the plan must move. Set replan_kind:
+  clear_today ("I'm sick today, clear everything", "cancel the rest of today", "can't do anything
+  today") or missed ("I missed two days, what now?", "I skipped this week's sessions, catch me up").
 - chat: anything else: greetings, thanks, general questions, or requests that are not plans
   (write my essay, diagnose my rash, which stock to buy).
 

@@ -12,8 +12,8 @@ Rules:
     When the limit is reached, search returns nothing and the plan is built without sources
     (the Critic then flags the steps) instead of making the user wait. With Redis, the limits are
     shared by every server process; without it (or while it's down) they are per process.
-  * With Redis, results are cached for 24 h (search_cache.py): a repeat question costs no search
-    and uses no per-minute slot.
+  * Results are cached for 24 h (search_cache.py; in Redis when set, else in this process): a repeat
+    question costs no search and uses no per-minute slot.
   * Any provider error falls through to the next provider, then to "no results": a search
     problem never breaks planning.
   * MCP transport (MCP_ENABLED) is not wired yet; the direct APIs are used either way
@@ -29,7 +29,7 @@ from typing import Any, Protocol
 import httpx
 
 from app.integrations.redis_store import RedisStore, get_redis_store
-from app.integrations.search_cache import RedisSearchCache, SearchCache
+from app.integrations.search_cache import MemorySearchCache, RedisSearchCache, SearchCache
 from app.integrations.shared_limits import build_rate_limiter
 
 logger = logging.getLogger(__name__)
@@ -71,17 +71,16 @@ class TavilyExaSearch:
         self._client = client or httpx.Client(timeout=TIMEOUT_SECONDS)
         self._searches = build_rate_limiter(store, "web-search", settings.open_web_searches_per_minute)
         self._requests = build_rate_limiter(store, "web-provider", settings.provider_requests_per_minute)
-        self._cache: SearchCache | None = RedisSearchCache(store) if store is not None else None
+        self._cache: SearchCache = RedisSearchCache(store) if store is not None else MemorySearchCache()
 
     def search(self, query: str, max_results: int = 6, domains: tuple[str, ...] = ()) -> list[SearchResult]:
         """`domains`: only results on these domains (and their subdomains), e.g. government sites."""
         cache_key = f"{query} |domains: {','.join(domains)}" if domains else query
-        if self._cache is not None:
-            cached = self._cache.get(cache_key, max_results)
-            if cached is not None:
-                return [SearchResult(i["title"], i["url"], i["snippet"]) for i in cached][:max_results]
+        cached = self._cache.get(cache_key, max_results)
+        if cached is not None:
+            return [SearchResult(i["title"], i["url"], i["snippet"]) for i in cached][:max_results]
         results = self._search(query, max_results, domains)
-        if self._cache is not None and results:
+        if results:
             self._cache.put(
                 cache_key,
                 max_results,

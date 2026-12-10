@@ -344,6 +344,7 @@ export type ChatEvent =
   | { event: "questions"; data: { questions: Question[]; round: number } }
   | { event: "plan"; data: PlanPreview }
   | { event: "picked_up"; data: { facts: PickedUpFact[] } }
+  | { event: "plan_change"; data: PlanChange }
   | { event: "done"; data: { thread_id: string; goal_id: string | null } }
   | { event: "error"; data: { message: string } };
 

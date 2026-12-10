@@ -131,10 +131,33 @@ def test_new_goal_questions_then_plan_then_approval():
     done = resume(graph, config, {"approved": True, "goal_id": "goal-123"})
     assert last_reply(done) == DONE_MESSAGE
     assert done["goal_id"] == "goal-123"
-    # the answers passed the Safety Gate again; the gate is never traced
-    assert llm.count("SafetyVerdict") == 2
+    # taps on AIm's own options add no words of the user's: no second gate call, no second model round
+    assert llm.count("SafetyVerdict") == 1
     assert all(trace is False for name, trace in llm.calls if name == "SafetyVerdict")
-    assert llm.count("ClarifierOutput") == 2
+    assert llm.count("ClarifierOutput") == 1
+
+
+def test_typed_answers_pass_the_safety_gate_again():
+    graph, config, llm = run(planner_script())
+    say(graph, config, "I want to crack GATE")
+    resume(
+        graph,
+        config,
+        {"answers": {"deadline": "2027-02-01", "level": "beginner", "q1_branch": "Civil, maybe"}},
+    )
+    assert llm.count("SafetyVerdict") == 2
+
+
+def test_minor_critic_notes_do_not_cost_a_revision():
+    minor = CriticOutput(approved=False, unsafe=False, issues=["Step 1 could be shorter"])
+    major = minor.model_copy(update={"must_revise": True, "issues": ["Mock tests are missing"]})
+    for critic, planner_calls in ((minor, 1), (major, 2)):
+        graph, config, llm = run(planner_script(CriticOutput=[critic, APPROVED]))
+        say(graph, config, "Crack GATE")
+        resume(
+            graph, config, {"answers": {"deadline": "2027-02-01", "level": "advanced", "q1_branch": "CSE"}}
+        )
+        assert llm.count("CurriculumOutput") == planner_calls
 
 
 def test_refuse_with_alternative_and_no_planning():
@@ -251,7 +274,7 @@ def test_change_something_revises_the_plan():
     plan = interrupt_of(resume(graph, config, {"approved": False, "feedback": "Fewer steps please"}))
     assert plan["type"] == "plan"
     assert llm.count("CurriculumOutput") == 2
-    assert llm.count("SafetyVerdict") == 3  # the feedback was checked too
+    assert llm.count("SafetyVerdict") == 2  # the message and the feedback (the answers were taps)
 
 
 def test_care_area_reaches_the_plan_card():
@@ -469,3 +492,78 @@ def test_a_mixed_plan_my_week_asks_at_most_one_question():
     graph, config, _ = run(script)
     questions = interrupt_of(say(graph, config, "Plan my week."))["questions"]
     assert len(questions) == 1 and questions[0]["id"] == "q1_x0"  # weeks / sessions come from the playbook
+
+
+class FakeReplanner:
+    def __init__(self, change=None):
+        self.change = change
+        self.calls: list[str] = []
+
+    def clear_today(self):
+        self.calls.append("clear_today")
+        return self.change
+
+    def respread_missed(self):
+        self.calls.append("missed")
+        return self.change
+
+
+def _change(status="proposed", unplaced=0):
+    return {
+        "id": "c1",
+        "status": status,
+        "reason": "x",
+        "fits": unplaced == 0,
+        "leftover_minutes": unplaced,
+        "items": [
+            {
+                "session_id": "s1",
+                "title": "GATE study",
+                "action": "move",
+                "before": {"starts_at": "2026-12-09T18:00:00+05:30", "ends_at": "2026-12-09T19:30:00+05:30"},
+                "new": [{"starts_at": "2026-12-10T19:30:00+05:30", "ends_at": "2026-12-10T21:00:00+05:30"}],
+                "minutes_done": 0,
+                "unplaced_minutes": unplaced,
+            }
+        ],
+    }
+
+
+def run_replan(kind, replanner):
+    script = {
+        "SafetyVerdict": [ALLOW],
+        "RouterDecision": [RouterDecision(intent=Intent.REPLAN, replan_kind=kind)],
+    }
+    llm = FakeLlm(script)
+    graph = build_graph(InMemorySaver())
+    deps = AgentDeps(llm=llm, search=FakeSearch(), today=TODAY, replanner=replanner)
+    config = {"configurable": {"thread_id": "user-1:thread-9", "deps": deps}}
+    return graph, config, llm
+
+
+def test_clear_my_day_proposes_new_slots_without_a_model_call():
+    replanner = FakeReplanner(_change())
+    graph, config, llm = run_replan("clear_today", replanner)
+    result = say(graph, config, "I'm sick today, clear everything.")
+    reply = last_reply(result)
+    assert replanner.calls == ["clear_today"]
+    assert "GATE study: Wed 09 Dec 18:00-19:30 -> Thu 10 Dec 19:30-21:00" in reply
+    assert "Nothing changes until you approve" in reply and "Rest well." in reply
+    assert result["plan_change"]["id"] == "c1"
+    assert llm.count("Reply") == 0
+
+
+def test_missed_days_are_re_spread_and_a_deadline_at_risk_is_named():
+    graph, config, _ = run_replan("missed", FakeReplanner(_change(unplaced=30)))
+    reply = last_reply(say(graph, config, "I missed two days, what now?"))
+    assert reply.startswith("You missed 1 session (1 h 30 min of work).")
+    assert "30 min didn't fit before the deadline, so this goal is now at risk" in reply
+    graph, config, _ = run_replan("missed", FakeReplanner(_change()))
+    assert "slightly behind, not off track" in last_reply(say(graph, config, "I missed two days"))
+
+
+def test_nothing_to_move_says_so():
+    graph, config, _ = run_replan("missed", FakeReplanner(None))
+    assert "I don't see any missed sessions" in last_reply(say(graph, config, "I missed two days"))
+    graph, config, _ = run_replan("clear_today", None)
+    assert "Open Calendar" in last_reply(say(graph, config, "clear my day"))

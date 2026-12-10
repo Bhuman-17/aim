@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/apiClient";
 import { chatApi } from "../api/chatApi";
-import type { ChatEvent, PickedUpFact, PlanPreview, Question, ResumeBody } from "../types/api";
+import type { ChatEvent, PickedUpFact, PlanChange, PlanPreview, Question, ResumeBody } from "../types/api";
 import { rememberChat } from "../utils/recentChats";
 
 export interface ChatLine {
@@ -49,6 +49,7 @@ export function useChat(options: ChatOptions = {}) {
   const [booked, setBooked] = useState(false);
   const [steps, setSteps] = useState<string[]>([]);
   const [pickedUp, setPickedUp] = useState<PickedUpFact[]>([]);
+  const [replan, setReplan] = useState<PlanChange | null>(null);
   const started = useRef(false);
   const threadId = useRef<string | null>(null);
   if (!started.current) {
@@ -115,6 +116,10 @@ export function useChat(options: ChatOptions = {}) {
         case "plan":
           setPlan(e.data);
           break;
+        case "plan_change":
+          setReplan(e.data);
+          client.invalidateQueries({ queryKey: ["calendar"] });
+          break;
         case "error":
           setError(e.data.message);
           break;
@@ -178,6 +183,8 @@ export function useChat(options: ChatOptions = {}) {
     booked,
     steps,
     pickedUp,
+    replan,
+    closeReplan: () => setReplan(null),
     send,
     answer: (answers: Record<string, string>) => {
       setQuestions(null);

@@ -337,6 +337,29 @@ def is_official(url: str) -> bool:
     return bool(_GOV_LABEL.search(host))
 
 
+# Never a plan's source: exam-dump / leaked-question sites (cheating), document dumps and Q&A forums.
+LOW_QUALITY_DOMAINS: tuple[str, ...] = (
+    "scribd.com",
+    "quora.com",
+    "answers.com",
+    "brainly.com",
+    "brainly.in",
+    "coursehero.com",
+    "chegg.com",
+    "examtopics.com",
+    "pinterest.com",
+)
+_DUMP_HOST = re.compile(r"dump|braindump|certstud|examcollection|passleader|leaked", re.I)
+
+
+def is_low_quality(url: str) -> bool:
+    """A search result that must not become a step's source."""
+    host = (urlsplit(url).hostname or "").lower()
+    if any(host == d or host.endswith("." + d) for d in LOW_QUALITY_DOMAINS):
+        return True
+    return bool(_DUMP_HOST.search(host))
+
+
 def is_domestic(city: str | None) -> bool:
     """An Indian destination: no visa search needed for an Indian traveller."""
     return bool(city) and city.strip().lower() in INDIAN_CITIES  # type: ignore[union-attr]

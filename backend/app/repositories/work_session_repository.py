@@ -100,6 +100,25 @@ def list_open_sessions_in_plans(db: Session, user_id: uuid.UUID, after: datetime
     return [SessionInPlan(*row) for row in db.execute(query).all()]
 
 
+def list_missed_sessions_in_plans(
+    db: Session, user_id: uuid.UUID, since: datetime, until: datetime
+) -> list[SessionInPlan]:
+    """This user's sessions marked missed or partly done that started between `since` and `until`."""
+    query = (
+        select(WorkSession, Step.title, Step.position, Goal.id, Goal.deadline)
+        .join(Step, Step.id == WorkSession.step_id)
+        .join(Goal, Goal.id == Step.goal_id)
+        .where(
+            WorkSession.user_id == user_id,
+            WorkSession.status.in_([WorkSessionStatus.MISSED, WorkSessionStatus.PARTIAL]),
+            WorkSession.starts_at >= since,
+            WorkSession.starts_at < until,
+        )
+        .order_by(WorkSession.starts_at)
+    )
+    return [SessionInPlan(*row) for row in db.execute(query).all()]
+
+
 def get_session_in_plan(db: Session, session_id: uuid.UUID) -> SessionInPlan | None:
     query = (
         select(WorkSession, Step.title, Step.position, Goal.id, Goal.deadline)

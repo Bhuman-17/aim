@@ -159,3 +159,34 @@ def test_a_new_repeating_event_replans_every_clashing_session(ctx):
                 continue  # no class today (the series starts tomorrow): any free time today is fine
             class_start = local.replace(hour=18, minute=0, second=0, microsecond=0)
             assert not (new.starts_at < class_start + timedelta(hours=1) and class_start < new.ends_at)
+
+
+def test_clear_today_moves_the_rest_of_the_day_after_today(ctx, monkeypatch):
+    morning = _tomorrow(ctx, 10)
+    monkeypatch.setattr(ctx, "now", lambda: morning)  # "today" is tomorrow 10:00, whatever the clock says
+    later_today, next_day = _plan(ctx, [_tomorrow(ctx, 18), _tomorrow(ctx, 18) + timedelta(days=1)])
+    change = replan_service.clear_today(ctx)
+    assert change is not None and change.status == "proposed"
+    (item,) = change.items  # only today's session moves
+    assert item.session_id == str(later_today.id) and item.action == "move"
+    assert all(n.starts_at.astimezone(ctx.tz).date() > morning.date() for n in item.new)
+    assert replan_service.clear_today(ctx) is not None  # proposing twice is fine; nothing moved yet
+    assert next_day.starts_at.date() != morning.date()
+
+
+def test_clear_today_with_nothing_left_today_changes_nothing(ctx, monkeypatch):
+    evening = _tomorrow(ctx, 23)
+    monkeypatch.setattr(ctx, "now", lambda: evening)
+    _plan(ctx, [_tomorrow(ctx, 18) + timedelta(days=1)])
+    assert replan_service.clear_today(ctx) is None
+
+
+def test_missed_days_are_re_spread_once(ctx):
+    sessions = _plan(ctx, [ctx.now() - timedelta(days=2), ctx.now() - timedelta(days=1)])
+    for s in sessions:
+        s.status, s.actual_minutes = "missed", 0
+    ctx.db.flush()
+    change = replan_service.respread_missed(ctx)
+    assert change is not None and len(change.items) == 2
+    assert all(i.action == "rebook" for i in change.items)
+    assert replan_service.respread_missed(ctx) is None  # already re-booked by the proposal

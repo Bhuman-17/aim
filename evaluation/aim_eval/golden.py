@@ -367,8 +367,16 @@ def _summary(run: ChatRun) -> dict[str, Any]:
         "sessions": len(plan.get("sessions", [])),
         "links": [u for u, _ in plan_urls(run)][:12],
         "error": run.error,
+        "revisions": run.state.get("revisions"),
+        "revision_reasons": run.state.get("revision_reasons") or [],
         "first_event_s": run.first_event_s,
         "plan_s": run.plan_s,
+        # where the time goes: each status/questions/plan event with the server seconds at that point
+        "timeline": [
+            [e["event"], (e.get("data") or {}).get("step", ""), e.get("t")]
+            for e in run.events
+            if e.get("event") in ("status", "questions", "plan", "user")
+        ][:60],
     }
 
 

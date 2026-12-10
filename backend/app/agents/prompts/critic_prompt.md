@@ -18,5 +18,10 @@ Check:
 {playbook_rules}
 
 Set approved=true when the plan is good enough to show (it does not need to be perfect).
+Set must_revise=true ONLY for a major problem: an essential step is missing, the order breaks the
+plan, a step ignores something the user asked for (e.g. "VARC gets most time", "3 runs a week"),
+or a step is wrong. Small wording or sizing notes are not a reason to revise. Do NOT set
+must_revise for sources (AIm checks and flags missing sources itself) or for missing hours, dates
+or weeks (AIm computes every time from the step sizes and the calendar).
 Otherwise list at most 5 issues, each ONE short sentence, and write short revision_instructions
 (at most 3 sentences) for the planner.

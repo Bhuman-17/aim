@@ -45,6 +45,8 @@ def route(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     system = load_prompt("router").format(playbooks=router_menu())
     decision = deps.llm.structured(Tier.FAST, RouterDecision, system, conversation(state))
     update: dict[str, Any] = {"intent": decision.intent.value}
+    if decision.intent == Intent.REPLAN:
+        update["replan_kind"] = decision.replan_kind or "clear_today"
     playbooks = list(dict.fromkeys(p.value for p in decision.playbooks))
     if PlaybookName.CLARIFY.value in playbooks:
         playbooks = [PlaybookName.CLARIFY.value]  # "too vague" never mixes with a real playbook

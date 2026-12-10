@@ -55,6 +55,7 @@ class Intent(StrEnum):
     CHECK_IN = "check_in"
     PROGRESS_QUESTION = "progress_question"
     NOTES_QUESTION = "notes_question"
+    REPLAN = "replan"
     CHAT = "chat"
 
 
@@ -62,6 +63,9 @@ class RouterDecision(BaseModel):
     intent: Intent
     playbooks: list[PlaybookName] = Field(
         default_factory=list, max_length=2, description="the goal's playbooks (new_goal), see the list"
+    )
+    replan_kind: Literal["clear_today", "missed"] | None = Field(
+        default=None, description="intent replan: clear the rest of today, or re-spread missed sessions"
     )
 
 
@@ -136,6 +140,11 @@ class CurriculumOutput(BaseModel):
 
 class CriticOutput(BaseModel):
     approved: bool
+    must_revise: bool = Field(
+        default=False,
+        description="true ONLY for a major problem: an essential step missing, wrong order that breaks "
+        "the plan, a step that ignores what the user asked, or a step that is wrong",
+    )
     unsafe: bool = Field(description="true if any step breaks the safety rules")
     issues: list[str] = Field(default_factory=list)
     revision_instructions: str = ""

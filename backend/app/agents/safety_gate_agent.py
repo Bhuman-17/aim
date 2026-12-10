@@ -70,6 +70,15 @@ def judge(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     return _update_for(verdict, state)
 
 
+def recheck(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
+    """After answers: answers that are only taps on AIm's own options (or a picked date) add no words
+    of the user's, so the verdict stands without a model call; typed text, or feedback on a plan, is
+    judged again over the whole conversation."""
+    if state.get("phase") != "revise" and not state.get("free_text_answers", True) and is_allowed(state):
+        return {"verdict": state.get("verdict")}
+    return judge(state, config)
+
+
 def _update_for(verdict: SafetyVerdict, state: PilotState) -> dict[str, Any]:
     update: dict[str, Any] = {"verdict": verdict.verdict.value}
     if verdict.verdict == Verdict.REFUSE:
