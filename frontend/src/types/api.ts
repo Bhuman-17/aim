@@ -333,6 +333,7 @@ export interface PlanImage {
   source: string; // unsplash | illustration
   credit_name: string | null;
   credit_url: string | null;
+  fallback_url?: string | null; // illustration to show if the photo fails to load
 }
 
 export interface PickedUpFact {

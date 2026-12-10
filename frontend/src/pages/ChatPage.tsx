@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { ChatReplan } from "../components/chat/ChatReplan";
 import { NotesPicker } from "../components/chat/NotesPicker";
 import { FeedbackButtons } from "../components/chat/FeedbackButtons";
+import { Animation, Celebration } from "../components/common/Animation";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
 import { CitedText } from "../components/notes/NoteCitation";
@@ -153,10 +154,12 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
           </ol>
         )}
         {chat.status && (
-          <p role="status" className="text-sm text-muted">
+          <p role="status" className="flex items-center gap-2 text-sm text-muted">
+            <Animation name="plane" className="h-10 w-10 flex-none" />
             {chat.status}…
           </p>
         )}
+        <Celebration burst={chat.celebrate} />
         {chat.error && (
           <p role="alert" className="rounded-lg bg-care px-3 py-2 text-sm text-care-ink">
             {chat.error}

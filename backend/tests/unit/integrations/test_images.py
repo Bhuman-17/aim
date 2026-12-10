@@ -51,6 +51,7 @@ def test_photo_has_credit_and_is_cached_per_query() -> None:
     assert first.credit_url and "utm_source=aim" in first.credit_url
     assert second == first and len(calls) == 1
     assert calls[0].headers["Authorization"] == "Client-ID key"
+    assert first.fallback_url == "/illustrations/travel.svg"  # shown if the photo doesn't load
 
 
 def test_errors_fall_back_to_the_illustration() -> None:

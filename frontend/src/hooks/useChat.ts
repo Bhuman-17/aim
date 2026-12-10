@@ -47,6 +47,7 @@ export function useChat(options: ChatOptions = {}) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState(false);
+  const [celebrate, setCelebrate] = useState(0); // goes up when a plan is booked now (not on reload)
   const [steps, setSteps] = useState<string[]>([]);
   const [pickedUp, setPickedUp] = useState<PickedUpFact[]>([]);
   const [replan, setReplan] = useState<PlanChange | null>(null);
@@ -129,6 +130,7 @@ export function useChat(options: ChatOptions = {}) {
           if (firstMessage.current) rememberChat(e.data.thread_id, firstMessage.current);
           if (e.data.goal_id) {
             setBooked(true);
+            setCelebrate((n) => n + 1);
             setPlan(null);
             client.invalidateQueries({ queryKey: ["calendar"] });
             client.invalidateQueries({ queryKey: ["free-slots"] });
@@ -181,6 +183,7 @@ export function useChat(options: ChatOptions = {}) {
     error,
     busy,
     booked,
+    celebrate,
     steps,
     pickedUp,
     replan,

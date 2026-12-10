@@ -11,14 +11,15 @@ Rules:
     the `utm_source` parameters Unsplash asks for.
   * Results are cached per query in this process (a repeat plan for "Dubai" costs no call).
   * The key goes in the Authorization header only and is never logged.
-  * Illustrations are static files in frontend/public/illustrations/<playbook>.svg.
+  * Illustrations are static files in frontend/public/illustrations/<playbook>.svg. A photo also
+    names its illustration (fallback_url), which the card shows if the photo fails to load.
 """
 
 from __future__ import annotations
 
 import logging
 from collections import OrderedDict
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from threading import Lock
 
 import httpx
@@ -41,6 +42,7 @@ class PlanImage:
     source: str  # unsplash | illustration
     credit_name: str | None = None
     credit_url: str | None = None
+    fallback_url: str | None = None  # with a photo: the illustration to show if the photo doesn't load
 
     def as_dict(self) -> dict[str, str | None]:
         return asdict(self)
@@ -61,7 +63,8 @@ class ImageFinder:
     def for_plan(self, query: str, playbook: str | None) -> PlanImage:
         alt = query.strip()[:120] or "Your plan"
         photo = self._photo(query.strip().lower()) if self._key and query.strip() else None
-        return photo or illustration(playbook, alt)
+        drawn = illustration(playbook, alt)
+        return replace(photo, fallback_url=drawn.url) if photo else drawn
 
     def _photo(self, query: str) -> PlanImage | None:
         with self._lock:

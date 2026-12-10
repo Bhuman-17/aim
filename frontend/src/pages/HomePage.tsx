@@ -6,6 +6,7 @@
 // Every number here comes from the backend (progress, calendar, free slots); briefing.ts only counts.
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Animation } from "../components/common/Animation";
 import { useNotifications } from "../hooks/useNotifications";
 import { useCalendarRange, useMe } from "../hooks/usePilotData";
 import { useProgress } from "../hooks/useProgress";
@@ -194,7 +195,10 @@ export function HomePage() {
               Am I on track?
             </h2>
             {track.length === 0 ? (
-              <p className="mt-3 text-sm text-muted">No active goals yet. Tell AIm what you're aiming for.</p>
+              <div className="mt-3 flex items-center gap-3">
+                <Animation name="runner" className="h-16 w-16 flex-none" />
+                <p className="text-sm text-muted">No active goals yet. Tell AIm what you're aiming for.</p>
+              </div>
             ) : (
               <ul className="mt-3 flex flex-col gap-1">
                 {track.map((t) => (

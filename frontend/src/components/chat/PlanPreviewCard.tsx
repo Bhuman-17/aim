@@ -34,6 +34,7 @@ const OPTION_TEXT: Record<string, string> = {
 export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [photoFailed, setPhotoFailed] = useState(false);
   const share = plan.available_minutes ? Math.min(1, plan.needed_minutes / plan.available_minutes) : 1;
   const feas = plan.feasibility && plan.feasibility.label !== "realistic" ? plan.feasibility : null;
   const links = plan.links ?? [];
@@ -42,8 +43,14 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
     <article aria-label="Plan preview" className="flex flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
       {plan.image && (
         <figure className="-mx-4 -mt-4 sm:-mx-5 sm:-mt-5">
-          <img src={plan.image.url} alt={plan.image.alt} loading="lazy" className="h-36 w-full bg-routine object-cover" />
-          {plan.image.credit_name && plan.image.credit_url && (
+          <img
+            src={photoFailed && plan.image.fallback_url ? plan.image.fallback_url : plan.image.url}
+            alt={plan.image.alt}
+            loading="lazy"
+            className="h-36 w-full bg-routine object-cover"
+            onError={() => setPhotoFailed(true)}
+          />
+          {!photoFailed && plan.image.credit_name && plan.image.credit_url && (
             <figcaption className="px-4 pt-1 text-[11px] text-muted sm:px-5">
               Photo:{" "}
               <a href={plan.image.credit_url} target="_blank" rel="noreferrer noopener" className="underline">

@@ -85,6 +85,7 @@ class ImageOut(BaseModel):
     alt: str
     source: str  # unsplash | illustration
     credit_name: str | None = None
+    fallback_url: str | None = None  # the illustration, if the photo doesn't load
     credit_url: str | None = None
 
 

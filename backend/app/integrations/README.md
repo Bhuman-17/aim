@@ -14,4 +14,4 @@ Outside services that are not the model. `web_search.py`: Tavily first, Exa as f
 
 Tests never reach Redis or R2: `tests/conftest.py` forces REDIS_ENABLED and R2_ENABLED to false, and the tests use fakeredis and moto.
 
-`images.py`: one picture per plan card. Unsplash (`UNSPLASH_ACCESS_KEY`, photographer credit + UTM link, cached per query in the process) or, without a key or on any error, the playbook's illustration from `frontend/public/illustrations/<playbook>.svg`.
+`images.py`: one picture per plan card. Unsplash (`UNSPLASH_ACCESS_KEY`, photographer credit + UTM link, cached per query in the process) or, without a key or on any error, the playbook's illustration from `frontend/public/illustrations/<playbook>.svg`. A photo also carries `fallback_url` (that illustration), which the card shows if the photo fails to load.
