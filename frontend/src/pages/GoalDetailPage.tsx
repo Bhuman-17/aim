@@ -18,13 +18,7 @@ import { ProgressCards } from "../components/progress/ProgressCards";
 import { StepProgressList } from "../components/progress/StepProgressList";
 import { minutesText } from "../components/progress/format";
 import { AUTONOMY } from "../content/autonomy";
-import {
-  useCalendarRange,
-  useGoal,
-  useGoalSteps,
-  useMe,
-  useUpdatePreferences,
-} from "../hooks/usePilotData";
+import { useCalendarRange, useGoal, useGoalSteps, useMe, useUpdatePreferences } from "../hooks/usePilotData";
 import { useProgress } from "../hooks/useProgress";
 import type { CalendarItem, GoalStep } from "../types/api";
 import { addDays, formatDay, formatTime } from "../utils/time";
@@ -41,23 +35,16 @@ export function GoalDetailPage() {
   const goal = useGoal(goalId);
   const progress = useProgress();
   // Fixed once per visit, so the calendar query key doesn't change on every render.
-  const [range] = useState(() => ({
-    start: new Date(),
-    end: addDays(new Date(), UPCOMING_DAYS),
-  }));
+  const [range] = useState(() => ({ start: new Date(), end: addDays(new Date(), UPCOMING_DAYS) }));
   const { items } = useCalendarRange(range.start, range.end);
 
   if (goal.error) {
-    const missing =
-      goal.error instanceof ApiError &&
-      (goal.error.status === 404 || goal.error.status === 403);
+    const missing = goal.error instanceof ApiError && (goal.error.status === 404 || goal.error.status === 403);
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <BackLink />
         <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">
-          {missing
-            ? "This goal doesn't exist or isn't yours."
-            : "Couldn't load this goal. Please refresh."}
+          {missing ? "This goal doesn't exist or isn't yours." : "Couldn't load this goal. Please refresh."}
         </p>
       </div>
     );
@@ -73,12 +60,7 @@ export function GoalDetailPage() {
   const g = goal.data;
   const goalProgress = progress.data?.goals.find((p) => p.goal_id === g.id);
   const upcoming = (items.data ?? [])
-    .filter(
-      (i) =>
-        i.item_type === "work_session" &&
-        i.goal_id === g.id &&
-        i.status === "planned",
-    )
+    .filter((i) => i.item_type === "work_session" && i.goal_id === g.id && i.status === "planned")
     .filter((i) => new Date(i.ends_at) > range.start)
     .slice(0, UPCOMING_MAX);
 
@@ -89,20 +71,12 @@ export function GoalDetailPage() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold break-words">{g.title}</h1>
           <p className="text-sm text-muted">
-            {[
-              g.domain,
-              SHAPE_TEXT[g.plan_shape],
-              `due ${formatDay(g.deadline)}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {[g.domain, SHAPE_TEXT[g.plan_shape], `due ${formatDay(g.deadline)}`].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {goalProgress && <CompletionRing percent={goalProgress.percent} />}
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${statusTone(g.status)}`}
-          >
+          <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusTone(g.status)}`}>
             {STATUS_TEXT[g.status]}
           </span>
         </div>
@@ -114,9 +88,7 @@ export function GoalDetailPage() {
         </p>
       )}
       {progress.error && (
-        <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">
-          Couldn't load the progress. Please refresh.
-        </p>
+        <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">Couldn't load the progress. Please refresh.</p>
       )}
       {progress.data && !goalProgress && (
         <p className={`${card} text-muted`}>
@@ -161,27 +133,18 @@ export function GoalDetailPage() {
           <h2 id="upcoming-title" className="font-semibold">
             Upcoming sessions
           </h2>
-          <Link
-            to="/calendar"
-            className="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline"
-          >
+          <Link to="/calendar" className="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline">
             Open the calendar
           </Link>
         </div>
-        {items.error && (
-          <p className="text-sm text-care-ink">
-            Couldn't load your sessions. Please refresh.
-          </p>
-        )}
+        {items.error && <p className="text-sm text-care-ink">Couldn't load your sessions. Please refresh.</p>}
         {items.isPending && (
           <p role="status" className="text-sm text-muted">
             Loading…
           </p>
         )}
         {items.data && upcoming.length === 0 && (
-          <p className="text-sm text-muted">
-            No sessions booked in the next {UPCOMING_DAYS} days.
-          </p>
+          <p className="text-sm text-muted">No sessions booked in the next {UPCOMING_DAYS} days.</p>
         )}
         {upcoming.length > 0 && (
           <ul className="mt-2 flex flex-col divide-y divide-border">
@@ -204,24 +167,9 @@ export function CompletionRing({ percent }: { percent: number }) {
   const r = 22;
   const length = 2 * Math.PI * r;
   return (
-    <div
-      className="relative h-14 w-14"
-      role="img"
-      aria-label={`${value}% done`}
-    >
-      <svg
-        viewBox="0 0 56 56"
-        className="h-14 w-14 -rotate-90"
-        aria-hidden="true"
-      >
-        <circle
-          cx="28"
-          cy="28"
-          r={r}
-          fill="none"
-          stroke="var(--color-routine)"
-          strokeWidth="6"
-        />
+    <div className="relative h-14 w-14" role="img" aria-label={`${value}% done`}>
+      <svg viewBox="0 0 56 56" className="h-14 w-14 -rotate-90" aria-hidden="true">
+        <circle cx="28" cy="28" r={r} fill="none" stroke="var(--color-routine)" strokeWidth="6" />
         <circle
           cx="28"
           cy="28"
@@ -234,35 +182,23 @@ export function CompletionRing({ percent }: { percent: number }) {
           strokeDashoffset={length * (1 - value / 100)}
         />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold tabular-nums">
-        {value}%
-      </span>
+      <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold tabular-nums">{value}%</span>
     </div>
   );
 }
 
-const STEP_STATUS: Record<string, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-};
+const STEP_STATUS: Record<string, string> = { todo: "To do", in_progress: "In progress", done: "Done" };
 
 function StepSource({ step }: { step: GoalStep }) {
   const ref = step.source_ref;
   if (ref?.kind === "url" && ref.url) {
     return (
-      <a
-        href={ref.url}
-        target="_blank"
-        rel="noreferrer noopener"
-        className="inline-flex min-h-11 items-center text-accent-ink underline"
-      >
+      <a href={ref.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center text-accent-ink underline">
         Source{ref.title ? `: ${ref.title.slice(0, 50)}` : ""} ↗
       </a>
     );
   }
-  if (ref?.kind === "document")
-    return <span>Your notes{ref.page ? `, p. ${ref.page}` : ""}</span>;
+  if (ref?.kind === "document") return <span>Your notes{ref.page ? `, p. ${ref.page}` : ""}</span>;
   return <span className="text-care-ink">No source</span>;
 }
 
@@ -282,9 +218,7 @@ function PlanSteps({ goalId }: { goalId: string }) {
             </span>
             <div className="min-w-0 flex-1">
               <p className="break-words font-medium">{s.title}</p>
-              {s.description && (
-                <p className="text-sm text-muted">{s.description}</p>
-              )}
+              {s.description && <p className="text-sm text-muted">{s.description}</p>}
               <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
                 <span>{minutesText(s.est_minutes)}</span>
                 <span>{STEP_STATUS[s.status] ?? s.status}</span>
@@ -332,8 +266,8 @@ function ExportSection({ goalId }: { goalId: string }) {
         Reminders on your phone
       </h2>
       <p className="text-sm text-muted">
-        Download your upcoming sessions as a calendar file (.ics) and open it on
-        your phone or laptop. Importing it again updates the same events.
+        Download your upcoming sessions as a calendar file (.ics) and open it on your phone or laptop. Importing it again updates
+        the same events.
       </p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
         <label htmlFor="reminder" className="text-sm">
@@ -378,21 +312,14 @@ function AutonomySection() {
       <h2 id="autonomy-title" className="font-semibold">
         When plans change
       </h2>
-      <p className="text-sm text-muted">
-        How much AIm may do on its own. This applies to all your goals.
-      </p>
-      <fieldset
-        className="mt-2 flex flex-col gap-2"
-        disabled={!me.data || update.isPending}
-      >
+      <p className="text-sm text-muted">How much AIm may do on its own. This applies to all your goals.</p>
+      <fieldset className="mt-2 flex flex-col gap-2" disabled={!me.data || update.isPending}>
         <legend className="sr-only">How much AIm may do on its own</legend>
         {AUTONOMY.map((o) => (
           <label
             key={o.value}
             className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${
-              current === o.value
-                ? "border-accent bg-accent-soft"
-                : "border-border"
+              current === o.value ? "border-accent bg-accent-soft" : "border-border"
             }`}
           >
             <input
@@ -419,16 +346,12 @@ function AutonomySection() {
 }
 
 function SessionRow({ session }: { session: CalendarItem }) {
-  const minutes =
-    (new Date(session.ends_at).getTime() -
-      new Date(session.starts_at).getTime()) /
-    60000;
+  const minutes = (new Date(session.ends_at).getTime() - new Date(session.starts_at).getTime()) / 60000;
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-sm">
       <span className="min-w-0 break-words">{session.title}</span>
       <span className="shrink-0 tabular-nums text-muted">
-        {formatDay(session.starts_at)}, {formatTime(session.starts_at)} ·{" "}
-        {minutesText(minutes)}
+        {formatDay(session.starts_at)}, {formatTime(session.starts_at)} · {minutesText(minutes)}
       </span>
     </li>
   );
@@ -436,10 +359,7 @@ function SessionRow({ session }: { session: CalendarItem }) {
 
 function BackLink() {
   return (
-    <Link
-      to="/goals"
-      className="inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-accent-ink"
-    >
+    <Link to="/goals" className="inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-accent-ink">
       <span aria-hidden="true">←</span> All goals
     </Link>
   );
