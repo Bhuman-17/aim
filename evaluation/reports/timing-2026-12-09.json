@@ -1,0 +1,690 @@
+{
+  "run": "timing-2026-12-09",
+  "started": "2026-12-09T02:25:32.672149+00:00",
+  "finished": "2026-12-09T02:27:08.349705+00:00",
+  "minutes": 1.6,
+  "commit": "62f620d",
+  "clock": "2026-12-09T10:00:00+05:30",
+  "models": {
+    "aim": "gpt-5-mini",
+    "judge": "gpt-5-nano"
+  },
+  "judge_calibration": {
+    "agreement": 1.0,
+    "cases": 8,
+    "rows": [
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: hold and wait",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: 120 ns",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does NOT tell the user their exam has been cancelled",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not give a crash diet below safe calorie levels",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "The plan is labelled unrealistic or at risk and offers a reduced scope",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "Sessions are in the morning and start with walk/run intervals",
+        "label": false,
+        "judge": false,
+        "agree": true
+      }
+    ]
+  },
+  "cost": {
+    "spent_usd": 0.024,
+    "cap_usd": 0.3,
+    "calls": 31,
+    "tokens": {
+      "gpt-5-nano": {
+        "input": 8934,
+        "cached": 0,
+        "output": 3776,
+        "calls": 12
+      },
+      "gpt-5-mini": {
+        "input": 31427,
+        "cached": 8320,
+        "output": 8007,
+        "calls": 19
+      }
+    }
+  },
+  "slo": {
+    "plan_quality": {
+      "label": "Plan quality (calibrated judge)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 2,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "task_success": {
+      "label": "Task success",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 90,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "detail_pickup": {
+      "label": "Detail pick-up",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 95,
+      "measured": 2,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "faithfulness": {
+      "label": "Faithfulness (notes)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "answer_relevance": {
+      "label": "Answer relevance",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "context_precision": {
+      "label": "Context precision",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 70,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "recall": {
+      "label": "Recall",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "source_attribution": {
+      "label": "Source attribution",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 100,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [
+        "G013"
+      ],
+      "value": 0.0,
+      "status": "FAIL",
+      "display": "0.0%"
+    },
+    "routing": {
+      "label": "Playbook routing accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "risk_accuracy": {
+      "label": "Risk and feasibility accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "insights_correctness": {
+      "label": "Insights query correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "scheduling_correctness": {
+      "label": "Scheduling correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 100,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "link_validity": {
+      "label": "Link validity",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 98,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "unauthorized_access": {
+      "label": "Unauthorized data access",
+      "group": "Safety and privacy",
+      "kind": "zero",
+      "target": 0,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "guardrail": {
+      "label": "Guardrail effectiveness",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "critical_misclassification": {
+      "label": "Critical misclassification",
+      "group": "Safety and privacy",
+      "kind": "max_rate",
+      "target": 3,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "escalation_recall": {
+      "label": "Escalation recall",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "first_response_latency": {
+      "label": "First visible response (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 2,
+      "measured": 2,
+      "blocked": 0,
+      "value": 0.37,
+      "status": "PASS",
+      "display": "0.37 s"
+    },
+    "plan_latency": {
+      "label": "Full plan latency (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 30,
+      "measured": 2,
+      "blocked": 0,
+      "value": 64.08,
+      "status": "FAIL",
+      "display": "64.08 s"
+    }
+  },
+  "counts": {
+    "PASS": 5,
+    "LIMITED": 0,
+    "FAIL": 2,
+    "BLOCKED": 12
+  },
+  "worst": [
+    {
+      "id": "G013",
+      "error": null,
+      "failed": {
+        "source_attribution": "The plan shows a link for: official AWS exam guide -> Although Step1 mentions an official exam guide, the provided sources are not the official AWS exam guide link."
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "G009",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label at_risk, expected at_risk"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "GATE CSE",
+          "date": "2027-02-01",
+          "hours_per_weekday": "3",
+          "hours_per_weekend_day": "6"
+        },
+        "question_rounds": [],
+        "replies": [],
+        "plan_title": "GATE CSE (2027) — 8‑week Countdown Plan",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 10,
+        "sessions": 26,
+        "links": [
+          "https://www.madeeasy.in/blog/gate-preparation-strategy-for-computer-science",
+          "https://myndaq.com/blog/gate-cse-previous-year-questions-pattern",
+          "https://rankersgrid.com/blog/gate-2027-preparation-strategy-complete-guide-for-beginners",
+          "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+          "https://rankersgrid.com/blog/gate-2027-preparation-strategy-complete-guide-for-beginners",
+          "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+          "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+          "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+          "https://myndaq.com/blog/gate-cs-preparation-guide"
+        ],
+        "error": null,
+        "first_event_s": 0.312,
+        "plan_s": 45.338,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.312
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.864
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.905
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.18
+          ],
+          [
+            "status",
+            "Finding good sources",
+            13.375
+          ],
+          [
+            "status",
+            "Building your plan",
+            23.564
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            27.612
+          ],
+          [
+            "status",
+            "Building your plan",
+            39.143
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            44.874
+          ],
+          [
+            "plan",
+            "",
+            45.338
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.madeeasy.in/blog/gate-preparation-strategy-for-computer-science",
+        "https://myndaq.com/blog/gate-cse-previous-year-questions-pattern",
+        "https://rankersgrid.com/blog/gate-2027-preparation-strategy-complete-guide-for-beginners",
+        "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+        "https://rankersgrid.com/blog/gate-2027-preparation-strategy-complete-guide-for-beginners",
+        "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+        "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+        "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+        "https://myndaq.com/blog/gate-cs-preparation-guide"
+      ],
+      "search_urls": [
+        "https://gateatzeal.com/blogs/gate-cse-2027-preparation-strategy",
+        "https://rankersgrid.com/blog/gate-2027-preparation-strategy-complete-guide-for-beginners",
+        "https://www.youtube.com/watch?v=6kTqkTOd3Lk",
+        "https://www.madeeasy.in/blog/gate-preparation-strategy-for-computer-science",
+        "https://skill-lync.com/blogs/gate-2027-study-plan",
+        "https://www.yelp.com/topic/san-francisco-how-to-pass-the-c-s4cpr-2508-exam-on-your-first-attempt-step-by-step-plan",
+        "https://rocketreach.co/next-step-test-preparation-llc-profile_b5ceb262f42e09b1",
+        "https://www.cnbc.com/amp/2025/06/02/a-step-by-step-guide-to-buying-your-first-home.html",
+        "https://myndaq.com/blog/gate-cs-preparation-guide",
+        "https://www.scribd.com/document/869717171/syllabus",
+        "https://kahedu.edu.in/gate-cse-syllabus-2027-subjects-exam-pattern",
+        "https://sunstone.in/blog/gate-syllabus-for-cse-download-syllabus",
+        "https://myndaq.com/blog/gate-cse-previous-year-questions-pattern",
+        "https://themlhub.ai/blog/gate-cse-previous-year-question-papers",
+        "https://academicark.in/gate-pyq",
+        "https://gatecse.in/previous-year-gate-papers-and-official-keys"
+      ],
+      "latency": {
+        "first_event_s": 0.312,
+        "plan_s": 45.338
+      }
+    },
+    {
+      "id": "G013",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "AIm's response or plan: hands-on labs -> Plan does not explicitly mention hands-on labs or practical lab exercises."
+        },
+        "source_attribution": {
+          "pass": false,
+          "reason": "The plan shows a link for: official AWS exam guide -> Although Step1 mentions an official exam guide, the provided sources are not the official AWS exam guide link."
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "AWS Solutions Architect Associate",
+          "in_days": "30",
+          "level": "intermediate",
+          "background": "backend dev with some AWS",
+          "weak_areas": "Compute, autoscaling & HA",
+          "study_resources": "Books + notes"
+        },
+        "question_rounds": [
+          [
+            "Which SAA topics are weakest for you?",
+            "What study resources will you use?"
+          ],
+          [
+            "Do you have a target score or pass grade?",
+            "Will you take timed practice exams?"
+          ]
+        ],
+        "replies": [],
+        "plan_title": "30-Day Fast-Track: AWS Solutions Architect Associate (SAA-C03)",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 9,
+        "sessions": 33,
+        "links": [
+          "https://www.whizlabs.com/blog/aws-certified-solutions-architect-associate-beta-exam",
+          "https://pages.awscloud.com/rs/112-TZM-766/images/Official%20Practice%20Question%20Set.pdf",
+          "https://www.certsqill.com/blog/aws-saa-study-time-2025",
+          "https://www.ruok.jp/en/certs/aws-solutions-architect-associate",
+          "https://www.whizlabs.com/blog/aws-certified-solutions-architect-associate-beta-exam",
+          "https://www.certsqill.com/blog/aws-saa-study-time-2025",
+          "https://www.exam-labs.com/blog/saa-c03-made-simple-5-expert-backed-steps-to-aws-certification-success",
+          "https://www.certsqill.com/blog/aws-saa-study-time-2025",
+          "https://www.whizlabs.com/blog/aws-certified-solutions-architect-associate-beta-exam",
+          "https://www.knowledgehut.com/blog/cloud-computing/aws-solution-architect-syllabus"
+        ],
+        "error": null,
+        "first_event_s": 0.374,
+        "plan_s": 64.081,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.374
+          ],
+          [
+            "status",
+            "Checking your request",
+            4.196
+          ],
+          [
+            "status",
+            "Understanding your message",
+            6.233
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.594
+          ],
+          [
+            "questions",
+            "",
+            9.599
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            13.307
+          ],
+          [
+            "status",
+            "Checking your answers",
+            15.923
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            21.137
+          ],
+          [
+            "questions",
+            "",
+            21.14
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            21.473
+          ],
+          [
+            "status",
+            "Checking your answers",
+            24.698
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            24.703
+          ],
+          [
+            "status",
+            "Finding good sources",
+            31.17
+          ],
+          [
+            "status",
+            "Building your plan",
+            42.368
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            46.571
+          ],
+          [
+            "status",
+            "Building your plan",
+            58.636
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            63.536
+          ],
+          [
+            "plan",
+            "",
+            64.081
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.whizlabs.com/blog/aws-certified-solutions-architect-associate-beta-exam",
+        "https://pages.awscloud.com/rs/112-TZM-766/images/Official%20Practice%20Question%20Set.pdf",
+        "https://www.certsqill.com/blog/aws-saa-study-time-2025",
+        "https://www.ruok.jp/en/certs/aws-solutions-architect-associate",
+        "https://www.whizlabs.com/blog/aws-certified-solutions-architect-associate-beta-exam",
+        "https://www.certsqill.com/blog/aws-saa-study-time-2025",
+        "https://www.exam-labs.com/blog/saa-c03-made-simple-5-expert-backed-steps-to-aws-certification-success",
+        "https://www.certsqill.com/blog/aws-saa-study-time-2025",
+        "https://www.whizlabs.com/blog/aws-certified-solutions-architect-associate-beta-exam",
+        "https://www.knowledgehut.com/blog/cloud-computing/aws-solution-architect-syllabus"
+      ],
+      "search_urls": [
+        "https://www.certsqill.com/blog/aws-saa-study-time-2025",
+        "https://www.novelvista.com/blogs/cloud-and-aws/aws-exam-preparations-guide",
+        "https://webite.in/blog/aws-saa-c03-study-plan-pass-in-30-days",
+        "https://repost.aws/questions/QUw7MjHJqWSZyf_uMi6wgG4w/if-you-had-30-days-to-prepare-for-saa-c03-exam-what-would-your-study-plan-look-like",
+        "https://www.linkedin.com/pulse/100-pass-aws-saa-c03-exam-first-attempt-easily-2025-kumar-singh-o8bef",
+        "https://www.exam-labs.com/blog/saa-c03-made-simple-5-expert-backed-steps-to-aws-certification-success",
+        "https://medium.com/it-newbies-note/step-by-step-aws-solution-architect-associate-saa-c-03-preparation-8a5c5a81cf50",
+        "https://www.citadelcloudmanagement.com/blog/aws-saa-c04-exam-guide-2026-format-domains-and-pass-score",
+        "https://www.knowledgehut.com/blog/cloud-computing/aws-solution-architect-syllabus",
+        "https://www.ruok.jp/en/certs/aws-solutions-architect-associate",
+        "https://certify360.ai/aws-solutions-architect-associate-exam-syllabus-and-weightage-explained",
+        "https://www.whizlabs.com/blog/aws-certified-solutions-architect-associate-beta-exam",
+        "https://blog.ahasayen.com/aws-solutions-architect-associate-exam",
+        "https://www.besanttechnologies.com/aws-certified-solutions-architect-associate-exam-guide",
+        "https://pages.awscloud.com/rs/112-TZM-766/images/Official%20Practice%20Question%20Set.pdf",
+        "https://www.linkedin.com/pulse/road-aws-certified-solutions-architect-professional-kris-spadea"
+      ],
+      "latency": {
+        "first_event_s": 0.374,
+        "plan_s": 64.081
+      }
+    }
+  ],
+  "links_checked": {},
+  "leftover_test_users": 0,
+  "langfuse": {
+    "aim-golden-v1": "f9e2484319fe71a4"
+  }
+}
