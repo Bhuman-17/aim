@@ -162,6 +162,10 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler, options: 
     if (method === "GET" && path === "/me/facts") return json(route, []);
     if (method === "GET" && /^\/goals\/[^/]+\/steps$/.test(path)) return json(route, []);
     if (method === "GET" && path === "/me/notifications") return json(route, { unread: 0, items: [] });
+    if (method === "GET" && path === "/chats") {
+      const at = iso(now);
+      return json(route, state.booked ? [{ thread_id: "u1:t1", title: "Run 5 km", title_source: "auto", goal_id: "g1", created_at: at, updated_at: at }] : []);
+    }
     if (method === "GET" && path === "/progress") return json(route, { goals: [], weeks: [] });
 
     if (method === "POST" && path === "/chat") {

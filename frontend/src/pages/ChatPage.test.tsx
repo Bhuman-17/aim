@@ -142,6 +142,45 @@ test("after a page refresh the conversation and the waiting plan are shown again
   expect(history).toHaveBeenCalledWith("u1:t1");
 });
 
+test("a past chat reopens with its title, the answered question card with my picks and the booked plan", async () => {
+  sessionStorage.setItem("aim.chat.thread", "u1:t2");
+  const at = "2026-12-10T10:00:00Z";
+  vi.spyOn(chatApi, "history").mockResolvedValue({
+    thread_id: "u1:t2",
+    lines: [{ role: "user", text: "Crack GATE" }],
+    questions: null,
+    round: 0,
+    plan: null,
+    goal_id: "g1",
+    title: "Crack GATE 2027, by 1 Feb",
+    items: [
+      { kind: "user", payload: { text: "Crack GATE" }, at },
+      {
+        kind: "questions",
+        payload: {
+          questions: [
+            { id: "level", text: "Where are you starting?", kind: "choice", allow_free_text: false, options: [{ label: "Beginner", value: "beginner" }, { label: "Revising", value: "revising" }] },
+          ],
+        },
+        at,
+      },
+      { kind: "answers", payload: { answers: { level: "revising" } }, at },
+      { kind: "plan", payload: PLAN as unknown as Record<string, unknown>, at },
+      { kind: "booked", payload: { goal_id: "g1" }, at },
+      { kind: "assistant", payload: { text: "Booked it." }, at },
+    ],
+  });
+  renderWithProviders(<ChatPage />);
+  expect(await screen.findByText("Crack GATE 2027, by 1 Feb")).toBeInTheDocument();
+  const answers = screen.getByRole("region", { name: "Your answers" });
+  expect(within(answers).getByText("Where are you starting?")).toBeInTheDocument();
+  expect(within(answers).getByText("Revising")).toBeInTheDocument();
+  expect(screen.getByText("Plan: Crack GATE 2027")).toBeInTheDocument();
+  expect(screen.getByText("Booked", { selector: "span" })).toBeInTheDocument();
+  expect(screen.getByText("Booked it.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Build my plan" })).not.toBeInTheDocument();
+});
+
 test("a conversation the server no longer knows is forgotten quietly", async () => {
   const { ApiError } = await import("../api/apiClient");
   sessionStorage.setItem("aim.chat.thread", "u1:gone");
@@ -241,8 +280,8 @@ test("multi-select questions send every picked option; picked-up facts and Book 
   expect(card.getByRole("link", { name: /Flights BOM → DXB/ })).toHaveAttribute("href", "https://www.google.com/travel/flights?q=x");
   expect(card.getByText("₹32,000")).toBeInTheDocument();
 
-  // the finished conversation is listed under Recent chats
-  expect(JSON.parse(localStorage.getItem("aim.chat.recent") ?? "[]")[0]).toMatchObject({ id: "u1:t9" });
+  // the answered question card stays in the conversation with the picks
+  expect(within(screen.getByRole("region", { name: "Your answers" })).getByText("Food, Shopping")).toBeInTheDocument();
 });
 
 test("'clear my day' shows the proposed moves with Approve, and approving applies them", async () => {

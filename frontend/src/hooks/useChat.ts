@@ -1,23 +1,18 @@
-// useChat.ts — The chat's state: messages, the questions or plan AIm is waiting on, progress, errors.
-// Called by: pages/ChatPage.tsx.  Calls: api/chatApi.ts, utils/recentChats.ts.
-// Tested in: pages/ChatPage.test.tsx.
-// `thread` opens a recent chat (sidebar link ?thread=ID); `fresh` starts a new one (?new=...).
+// useChat.ts — The chat's state: what it shows (entries: messages, answered question cards, earlier plan
+// cards, re-plans), the questions or plan AIm is waiting on, progress, errors.
+// Called by: pages/ChatPage.tsx.  Calls: api/chatApi.ts, utils/chatTranscript.ts.
+// Tested in: pages/ChatPage.test.tsx, utils/chatTranscript.test.ts.
+// `thread` opens a past chat (?thread=ID from Recent chats or the Chats page); `fresh` starts a new one.
 // `steps` lists the agents' progress chips of the current run; `pickedUp` is what AIm understood.
-// The thread id is kept in sessionStorage; after a page refresh the conversation (messages and the
-// questions or plan AIm is waiting on) is loaded again from the server. After a plan is booked,
-// the calendar and goals caches are refreshed.
+// The thread id is kept in sessionStorage; on open or after a refresh the whole conversation is loaded
+// from the server (its transcript, migration 0016), including answered question cards and plan cards.
+// After a plan is booked, the calendar and goals caches are refreshed; after every turn, the chat list.
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/apiClient";
 import { chatApi } from "../api/chatApi";
 import type { ChatEvent, PickedUpFact, PlanChange, PlanPreview, Question, ResumeBody } from "../types/api";
-import { rememberChat } from "../utils/recentChats";
-
-export interface ChatLine {
-  id: number;
-  role: "user" | "assistant";
-  text: string;
-}
+import { entriesFromItems, type ChatEntry, type TextEntry } from "../utils/chatTranscript";
 
 const THREAD_KEY = "aim.chat.thread";
 
@@ -40,8 +35,10 @@ function firstThread({ thread, fresh }: ChatOptions): string | null {
 
 export function useChat(options: ChatOptions = {}) {
   const client = useQueryClient();
-  const [lines, setLines] = useState<ChatLine[]>([]);
+  const [entries, setEntries] = useState<ChatEntry[]>([]);
+  const [title, setTitle] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[] | null>(null);
+  const [lastAnswers, setLastAnswers] = useState<{ questions: Question[]; answers: Record<string, string> } | null>(null);
   const [plan, setPlan] = useState<PlanPreview | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,10 +54,14 @@ export function useChat(options: ChatOptions = {}) {
     started.current = true;
     threadId.current = firstThread(options);
   }
-  const firstMessage = useRef<string | null>(null);
   const nextId = useRef(0);
+  const newId = () => nextId.current++;
+  const planRef = useRef<PlanPreview | null>(null);
+  planRef.current = plan;
+  const questionsRef = useRef<Question[] | null>(null);
+  questionsRef.current = questions;
 
-  // After a refresh: show the conversation again (only once, and only if nothing was typed yet).
+  // Opening a chat or after a refresh: show the whole conversation again (only if nothing was typed yet).
   useEffect(() => {
     const id = threadId.current;
     if (!id) return;
@@ -70,15 +71,17 @@ export function useChat(options: ChatOptions = {}) {
       .history(id)
       .then((h) => {
         if (cancelled) return;
-        setLines((current) =>
-          current.length > 0 ? current : h.lines.map((line) => ({ id: nextId.current++, role: line.role, text: line.text })),
-        );
-        setQuestions(h.questions);
-        setPlan(h.plan);
+        const ids = () => nextId.current++;
+        const rebuilt = h.items?.length ? entriesFromItems(h.items, ids) : null;
+        const fallback: ChatEntry[] = h.lines.map((line) => ({ id: ids(), type: "text", role: line.role, text: line.text }));
+        setEntries((current) => (current.length > 0 ? current : (rebuilt?.entries ?? fallback)));
+        setTitle(h.title ?? null);
+        setQuestions(h.questions ?? rebuilt?.openQuestions ?? null);
+        setPlan(h.plan ?? null); // the server's preview is rebuilt against today's calendar
         setBooked(Boolean(h.goal_id));
-        setPickedUp(h.picked_up ?? []);
-        const first = h.lines.find((l) => l.role === "user");
-        if (first) rememberChat(id, first.text);
+        setPickedUp(h.picked_up?.length ? h.picked_up : (rebuilt?.pickedUp ?? []));
+        const answered = [...(rebuilt?.entries ?? [])].reverse().find((e) => e.type === "answered");
+        if (answered?.type === "answered") setLastAnswers({ questions: answered.questions, answers: answered.answers });
       })
       .catch((e) => {
         if (cancelled) return;
@@ -95,8 +98,8 @@ export function useChat(options: ChatOptions = {}) {
     };
   }, []);
 
-  const addLine = (role: ChatLine["role"], text: string) =>
-    setLines((current) => [...current, { id: nextId.current++, role, text }]);
+  const add = (entry: ChatEntry) => setEntries((current) => [...current, entry]);
+  const addText = (role: TextEntry["role"], text: string) => add({ id: newId(), type: "text", role, text });
 
   const onEvent = useCallback(
     (e: ChatEvent) => {
@@ -109,7 +112,7 @@ export function useChat(options: ChatOptions = {}) {
           setPickedUp(e.data.facts);
           break;
         case "message":
-          addLine("assistant", e.data.text);
+          setEntries((current) => [...current, { id: nextId.current++, type: "text", role: "assistant", text: e.data.text }]);
           break;
         case "questions":
           setQuestions(e.data.questions);
@@ -119,6 +122,7 @@ export function useChat(options: ChatOptions = {}) {
           break;
         case "plan_change":
           setReplan(e.data);
+          setEntries((current) => [...current, { id: nextId.current++, type: "replan", change: e.data }]);
           client.invalidateQueries({ queryKey: ["calendar"] });
           break;
         case "error":
@@ -127,8 +131,10 @@ export function useChat(options: ChatOptions = {}) {
         case "done":
           threadId.current = e.data.thread_id;
           sessionStorage.setItem(THREAD_KEY, e.data.thread_id);
-          if (firstMessage.current) rememberChat(e.data.thread_id, firstMessage.current);
+          client.invalidateQueries({ queryKey: ["chats"] });
           if (e.data.goal_id) {
+            const bookedPlan = planRef.current;
+            if (bookedPlan) setEntries((current) => [...current, { id: nextId.current++, type: "plan", plan: bookedPlan, outcome: "booked" }]);
             setBooked(true);
             setCelebrate((n) => n + 1);
             setPlan(null);
@@ -161,8 +167,9 @@ export function useChat(options: ChatOptions = {}) {
   const send = (text: string, documentIds: string[] = []) => {
     const message = text.trim();
     if (!message || busy) return;
-    addLine("user", message);
-    if (!threadId.current) firstMessage.current = message;
+    const open = planRef.current;
+    if (open) add({ id: newId(), type: "plan", plan: open, outcome: "earlier" });
+    addText("user", message);
     setQuestions(null);
     setPlan(null);
     setBooked(false);
@@ -175,9 +182,14 @@ export function useChat(options: ChatOptions = {}) {
     return run(() => chatApi.resume(id, body, onEvent));
   };
 
+  const lines = useMemo(() => entries.filter((e): e is TextEntry => e.type === "text"), [entries]);
+
   return {
+    entries,
     lines,
+    title,
     questions,
+    lastAnswers,
     plan,
     status,
     error,
@@ -190,23 +202,31 @@ export function useChat(options: ChatOptions = {}) {
     closeReplan: () => setReplan(null),
     send,
     answer: (answers: Record<string, string>) => {
+      const asked = questionsRef.current;
+      if (asked) {
+        add({ id: newId(), type: "answered", questions: asked, answers });
+        setLastAnswers({ questions: asked, answers });
+      }
       setQuestions(null);
       return resume({ answers });
     },
     approve: () => resume({ approve: true }),
     change: (feedback: string) => {
-      addLine("user", feedback);
+      const open = planRef.current;
+      if (open) add({ id: newId(), type: "plan", plan: open, outcome: "changed" });
+      addText("user", feedback);
       setPlan(null);
       return resume({ feedback });
     },
     startOver: () => {
       sessionStorage.removeItem(THREAD_KEY);
       threadId.current = null;
-      firstMessage.current = null;
-      setLines([]);
+      setEntries([]);
+      setTitle(null);
       setPickedUp([]);
       setSteps([]);
       setQuestions(null);
+      setLastAnswers(null);
       setPlan(null);
       setBooked(false);
       setError(null);

@@ -3,7 +3,8 @@
 // Notes (PDFs) attached with the picker go with every message until detached. With exactly one
 // attached and its PDF kept, every "[p. N]" in AIm's answers opens that PDF at page N.
 // Phones: one column. Laptops (≥1024 px): the plan preview sits beside the conversation.
-// ?thread=ID opens a recent chat, ?new=... starts a new one; a message handed over from the Home
+// ?thread=ID opens a past chat with its whole history (answered question cards, earlier plan cards),
+// ?new=... starts a new one; a message handed over from the Home
 // composer (router state) is sent once. "Here's what I picked up" shows what AIm understood.
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -13,6 +14,7 @@ import { FeedbackButtons } from "../components/chat/FeedbackButtons";
 import { Animation, Celebration } from "../components/common/Animation";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
+import { AnsweredCard, PastPlanCard, ReplanNote } from "../components/chat/TranscriptCards";
 import { CitedText } from "../components/notes/NoteCitation";
 import { useChat } from "../hooks/useChat";
 
@@ -52,7 +54,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
     // "Reduce motion" users get a jump, not an animation (and a moving target can't be tapped mid-scroll).
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     endRef.current?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "end" });
-  }, [chat.lines.length, chat.questions, chat.plan, chat.status]);
+  }, [chat.entries.length, chat.questions, chat.plan, chat.status]);
 
   // A message typed on the Home page: send it once, then drop it so a refresh doesn't resend.
   const handedMessage = (location.state as { message?: string } | null)?.message;
@@ -71,16 +73,19 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
   return (
     <div className={`mx-auto grid gap-6 ${chat.plan ? "max-w-[1200px] lg:grid-cols-2" : "max-w-2xl"}`}>
       <section aria-label="Conversation" className="flex min-w-0 flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Chat</h1>
-          {chat.lines.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold">Chat</h1>
+            {chat.title && <p className="truncate text-sm text-muted">{chat.title}</p>}
+          </div>
+          {chat.entries.length > 0 && (
             <button className="min-h-11 px-2 text-sm text-muted underline" onClick={chat.startOver}>
               New conversation
             </button>
           )}
         </div>
 
-        {chat.lines.length === 0 && (
+        {chat.entries.length === 0 && (
           <div className="rounded-2xl border border-border bg-surface p-5">
             <p className="font-display text-xl font-semibold">
               What's your <span className="text-accent">AI</span>m?
@@ -102,25 +107,46 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
         )}
 
         <ul className="flex flex-col gap-3" aria-live="polite">
-          {chat.lines.map((line, index) => (
-            <li
-              key={line.id}
-              className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${
-                line.role === "user" ? "self-end bg-accent text-white" : "self-start border border-border bg-surface"
-              }`}
-            >
-              {line.role === "user" || attached.length !== 1 ? (
-                line.text
-              ) : (
-                <CitedText text={line.text} documentId={attached[0]} />
-              )}
-              {line.role === "assistant" && !chat.busy && (
-                <div className="mt-2 whitespace-normal">
-                  <FeedbackButtons kind="answer" excerpt={answerExcerpt(chat.lines, index)} />
-                </div>
-              )}
-            </li>
-          ))}
+          {chat.entries.map((entry) => {
+            if (entry.type === "answered")
+              return (
+                <li key={entry.id}>
+                  <AnsweredCard questions={entry.questions} answers={entry.answers} />
+                </li>
+              );
+            if (entry.type === "plan")
+              return (
+                <li key={entry.id}>
+                  <PastPlanCard plan={entry.plan} outcome={entry.outcome} />
+                </li>
+              );
+            if (entry.type === "replan")
+              return (
+                <li key={entry.id} className="flex">
+                  <ReplanNote change={entry.change} />
+                </li>
+              );
+            const index = chat.lines.indexOf(entry);
+            return (
+              <li
+                key={entry.id}
+                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${
+                  entry.role === "user" ? "self-end bg-accent text-white" : "self-start border border-border bg-surface"
+                }`}
+              >
+                {entry.role === "user" || attached.length !== 1 ? (
+                  entry.text
+                ) : (
+                  <CitedText text={entry.text} documentId={attached[0]} />
+                )}
+                {entry.role === "assistant" && !chat.busy && (
+                  <div className="mt-2 whitespace-normal">
+                    <FeedbackButtons kind="answer" excerpt={answerExcerpt(chat.lines, index)} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
 
         {chat.pickedUp.length > 0 && (

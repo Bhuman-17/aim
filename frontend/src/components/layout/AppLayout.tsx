@@ -2,13 +2,13 @@
 // or chat", the main pages, Operations for admins/reviewers, recent chats and the user card (role
 // badge + Sign out). Laptops (≥1024 px): the sidebar is always there. Phones: a top bar (menu,
 // logo, bell) that opens the same sidebar as a drawer, plus five bottom tabs.
-// Called by: App.tsx.  Calls: hooks/usePilotData.ts (me), utils/recentChats.ts, auth/session.ts,
+// Recent chats come from the server (GET /chats, the newest 8) with "All chats" for the rest.
+// Called by: App.tsx.  Calls: hooks/usePilotData.ts (me, chats), auth/session.ts,
 // components/notifications/NotificationsBell.tsx.  Tested in: components/layout/AppLayout.test.tsx.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { canSignOut, signOut } from "../../auth/session";
-import { useMe } from "../../hooks/usePilotData";
-import { onRecentChatsChange, recentChats, type RecentChat } from "../../utils/recentChats";
+import { useChats, useMe } from "../../hooks/usePilotData";
 import { AimMark, AimWordmark } from "../brand/AimLogo";
 import { NotificationsBell } from "../notifications/NotificationsBell";
 
@@ -40,17 +40,7 @@ const tab = ({ isActive }: { isActive: boolean }) =>
     isActive ? "bg-accent-soft font-semibold text-accent-ink" : "text-muted"
   }`;
 
-let cachedKey = "";
-let cachedList: RecentChat[] = [];
-function snapshot(): RecentChat[] {
-  const list = recentChats();
-  const key = JSON.stringify(list);
-  if (key !== cachedKey) {
-    cachedKey = key;
-    cachedList = list;
-  }
-  return cachedList;
-}
+const RECENT = 8;
 
 function roleBadge(roles: string[] | undefined, isAdmin?: boolean, isReviewer?: boolean): string {
   if (isAdmin) return roles?.find((r) => r.startsWith("admin")) ?? "admin-aim";
@@ -61,7 +51,7 @@ function roleBadge(roles: string[] | undefined, isAdmin?: boolean, isReviewer?: 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const me = useMe();
   const navigate = useNavigate();
-  const chats = useSyncExternalStore(onRecentChatsChange, snapshot);
+  const chats = (useChats().data ?? []).slice(0, RECENT);
   const staff = me.data?.is_admin || me.data?.is_reviewer;
   const name = me.data?.display_name || "You"; // never the email (it may carry a +tag)
 
@@ -98,26 +88,27 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </nav>
 
-      {chats.length > 0 && (
-        <>
-          <div className="mx-1 my-3 h-px bg-line" />
-          <p className="px-2.5 pb-1.5 text-xs font-semibold text-muted">Recent chats</p>
-          <ul className="flex flex-col">
-            {chats.map((c) => (
-              <li key={c.id}>
-                <Link
-                  to={`/chat?thread=${encodeURIComponent(c.id)}`}
-                  onClick={onNavigate}
-                  className="flex min-h-11 items-center truncate rounded-lg px-2.5 text-[13px] text-ink-soft no-underline hover:bg-routine"
-                  title={c.title}
-                >
-                  <span className="truncate">{c.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <div className="mx-1 my-3 h-px bg-line" />
+      {chats.length > 0 && <p className="px-2.5 pb-1.5 text-xs font-semibold text-muted">Recent chats</p>}
+      <ul className="flex flex-col">
+        {chats.map((c) => (
+          <li key={c.thread_id}>
+            <Link
+              to={`/chat?thread=${encodeURIComponent(c.thread_id)}`}
+              onClick={onNavigate}
+              className="flex min-h-11 items-center truncate rounded-lg px-2.5 text-[13px] text-ink-soft no-underline hover:bg-routine"
+              title={c.title}
+            >
+              <span className="truncate">{c.title}</span>
+            </Link>
+          </li>
+        ))}
+        <li>
+          <NavLink to="/chats" onClick={onNavigate} className={side}>
+            All chats
+          </NavLink>
+        </li>
+      </ul>
 
       <div className="mt-auto flex items-center gap-2.5 rounded-xl border border-border p-3">
         <Link to="/settings" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 no-underline" aria-label="Your settings">

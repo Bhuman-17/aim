@@ -1,10 +1,11 @@
 // chatApi.ts — Talks to the planning chat: POST /chat, POST /chat/{thread_id}/resume and
-// GET /chat/{thread_id} (the history, shown again after a page refresh).
+// GET /chat/{thread_id} (the history, shown again after a page refresh), and past chats:
+// GET /chats?q=, PATCH /chats/{id} (rename), DELETE /chats/{id}.
 // Called by: hooks/useChat.ts.  Calls: api/wake.ts fetchWithWakeup with apiClient's auth headers.
 // The backend answers with Server-Sent Events over a POST (so not EventSource): we read the
 // body as a stream and split it into events. Tested in: chatApi.test.ts (parseSseBlocks).
 
-import type { ChatEvent, ChatHistory, ResumeBody } from "../types/api";
+import type { ChatEvent, ChatHistory, ChatSummary, ResumeBody } from "../types/api";
 import { API_URL, apiRequest, authHeaders } from "./apiClient";
 import { fetchWithWakeup } from "./wake";
 
@@ -58,6 +59,10 @@ async function stream(path: string, body: unknown, onEvent: (e: ChatEvent) => vo
 
 export const chatApi = {
   history: (threadId: string) => apiRequest<ChatHistory>(`/chat/${encodeURIComponent(threadId)}`),
+  list: (query = "") => apiRequest<ChatSummary[]>(`/chats${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`),
+  rename: (threadId: string, title: string) =>
+    apiRequest<ChatSummary>(`/chats/${encodeURIComponent(threadId)}`, { method: "PATCH", body: JSON.stringify({ title }) }),
+  remove: (threadId: string) => apiRequest<void>(`/chats/${encodeURIComponent(threadId)}`, { method: "DELETE" }),
   /** `documentIds`: the notes (PDFs) attached in the composer; the chat may search only those. */
   send: (
     message: string,

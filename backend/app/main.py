@@ -98,6 +98,7 @@ def create_app() -> FastAPI:
         event_routes.router,
         calendar_routes.router,
         chat_routes.router,
+        chat_routes.chats_router,
         plan_change_routes.router,
         session_routes.router,
         document_routes.router,

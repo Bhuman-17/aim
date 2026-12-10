@@ -351,6 +351,25 @@ export interface ChatHistory {
   plan: PlanPreview | null;
   goal_id: string | null;
   picked_up?: PickedUpFact[];
+  title?: string | null; // the chat's title (migration 0016)
+  items?: ChatItem[]; // the full transcript in order, when it was recorded
+}
+
+/** One thing the chat showed (GET /chat/{id} items): what to draw again when the chat reopens. */
+export interface ChatItem {
+  kind: "user" | "assistant" | "questions" | "answers" | "plan" | "plan_change" | "picked_up" | "booked";
+  payload: Record<string, unknown>;
+  at: string;
+}
+
+/** One past chat (GET /chats). */
+export interface ChatSummary {
+  thread_id: string;
+  title: string;
+  title_source: "auto" | "user";
+  goal_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export type ChatEvent =

@@ -118,6 +118,30 @@ class ChatLineOut(BaseModel):
     text: str
 
 
+class ChatItemOut(BaseModel):
+    """One thing the chat showed, in order (migration 0016): user | assistant | questions | answers |
+    plan | plan_change | picked_up | booked, with what was shown."""
+
+    kind: str
+    payload: dict[str, Any]
+    at: datetime
+
+
+class ChatSummaryOut(BaseModel):
+    """One past chat in "Recent chats" and the Chats view."""
+
+    thread_id: str
+    title: str
+    title_source: str  # auto | user (renamed: AIm never changes it again)
+    goal_id: uuid.UUID | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChatRenameIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+
+
 class ChatHistoryOut(BaseModel):
     """GET /chat/{thread_id}: the conversation so far and what AIm is waiting for, if anything."""
 
@@ -128,3 +152,5 @@ class ChatHistoryOut(BaseModel):
     plan: PlanPreviewOut | None = None
     goal_id: str | None = None  # set once the plan was booked
     picked_up: list[dict[str, str]] = Field(default_factory=list)  # facts AIm took from the user's words
+    title: str | None = None  # the chat's title (migration 0016); None for a chat from before 0016
+    items: list[ChatItemOut] = Field(default_factory=list)  # the full transcript, when it was recorded

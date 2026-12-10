@@ -16,3 +16,4 @@ Business logic (`<subject>_service.py`): what happens, in what order. Services r
 - `review_service.py`: 👍/👎 feedback (`POST /feedback`), refusals by category only, failed eval items; the reviewers' queue with Resolve / Escalate (`/admin/review-queue`, `/admin/review-items/{id}/resolve|escalate`; escalated items: admins resolve).
 - `notification_service.py`: `GET /me/notifications` and mark-read; replan_service writes the Autopilot notifications.
 - `reminder_service.py`: one user's reminders (as notifications) and the opt-in daily briefing email; run by `jobs/reminders.py`.
+- `chat_history_service.py`: records each chat turn (transcript) and keeps a tidy title (`skills/chat_title.py`: from the first message, then the plan with the user's dates; a rename always wins); list / search / rename / delete for `GET|PATCH|DELETE /chats`.

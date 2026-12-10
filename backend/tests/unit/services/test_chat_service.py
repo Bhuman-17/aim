@@ -24,6 +24,39 @@ from tests.unit.agents.test_graph import planner_script
 USER = uuid.UUID("11111111-1111-1111-1111-111111111111")
 
 
+def _fake_chat_tables(monkeypatch):
+    """chats / chat_items (migration 0016) in memory: thread_id -> SimpleNamespace(chat, items)."""
+    repo = chat_service.chat_history_service.chat_repository
+    store: dict[str, SimpleNamespace] = {}
+
+    def create_chat(db, thread_id, user_id, title, now):
+        chat = SimpleNamespace(
+            thread_id=thread_id,
+            user_id=user_id,
+            title=title,
+            title_source="auto",
+            goal_id=None,
+            created_at=now,
+            updated_at=now,
+            items=[],
+        )
+        store[thread_id] = chat
+        return chat
+
+    def add_items(db, chat, items, now):
+        chat.items.extend(SimpleNamespace(kind=k, payload=p, created_at=now) for k, p in items)
+        chat.updated_at = now
+
+    monkeypatch.setattr(repo, "get_chat", lambda db, thread_id: store.get(thread_id))
+    monkeypatch.setattr(repo, "create_chat", create_chat)
+    monkeypatch.setattr(repo, "add_items", add_items)
+    monkeypatch.setattr(
+        repo, "items", lambda db, thread_id: store[thread_id].items if thread_id in store else []
+    )
+    monkeypatch.setattr(repo, "delete_chat", lambda db, thread_id: store.pop(thread_id, None) is not None)
+    return store
+
+
 @pytest.fixture()
 def env(monkeypatch):
     user = SimpleNamespace(terms_accepted_at=datetime(2026, 12, 1, tzinfo=UTC))
@@ -58,6 +91,7 @@ def env(monkeypatch):
         return uuid.UUID("22222222-2222-2222-2222-222222222222")
 
     monkeypatch.setattr(chat_service.plan_service, "approve_plan", approve)
+    chats = _fake_chat_tables(monkeypatch)
     saver = InMemorySaver()
 
     @contextmanager
@@ -92,6 +126,7 @@ def env(monkeypatch):
         llm=llm,
         saver=saver,
         open_during_model_calls=open_during_model_calls,
+        chats=chats,
     )
 
 
@@ -163,6 +198,47 @@ def test_history_after_a_refresh_shows_messages_and_pending_questions_then_the_p
     calls_before = len(env.llm.calls)
     _history(env, thread)
     assert len(env.llm.calls) == calls_before
+
+
+def test_the_transcript_keeps_questions_answers_and_the_plan_in_order_with_a_title(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+
+    history = _history(env, thread)
+    kinds = [i.kind for i in history.items]
+    assert kinds[0] == "user" and history.items[0].payload["text"] == "Crack GATE"
+    assert kinds.index("questions") < kinds.index("answers") < kinds.index("plan")
+    picked = next(i for i in history.items if i.kind == "answers").payload["answers"]
+    assert picked == {"deadline": "2027-02-01", "level": "beginner"}
+    # the title follows the plan, with the deadline the user gave (not a date from the model)
+    assert history.title is not None and history.title.endswith(", by 1 Feb") and len(history.title) <= 40
+
+    events(chat_service.stream_resume(env.open_ctx, thread, ResumeIn(approve=True), **env.kwargs))
+    booked = _history(env, thread).items[-1]
+    assert booked.kind in ("booked", "assistant")
+    assert env.chats[thread].goal_id == uuid.UUID("22222222-2222-2222-2222-222222222222")
+
+
+def test_deleting_a_chat_removes_its_transcript_and_checkpoints(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+
+    @contextmanager
+    def saver(_uid):
+        yield env.saver
+
+    chat_service.delete_chat(UserContext(db=None, user_id=USER), thread, checkpointer=saver)  # type: ignore[arg-type]
+    assert thread not in env.chats
+    with pytest.raises(chat_service.NotFoundError):
+        _history(env, thread)
+    with pytest.raises(chat_service.NotFoundError):
+        chat_service.delete_chat(UserContext(db=None, user_id=USER), thread, checkpointer=saver)  # type: ignore[arg-type]
 
 
 def test_history_of_someone_elses_or_an_unknown_thread_is_not_found(env):

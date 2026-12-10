@@ -11,6 +11,7 @@ import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { WakeBanner } from "./components/common/WakeBanner";
 import { AppLayout } from "./components/layout/AppLayout";
 import { ChatPage } from "./pages/ChatPage";
+import { ChatsPage } from "./pages/ChatsPage";
 import { GoalsPage } from "./pages/GoalsPage";
 import { HomePage } from "./pages/HomePage";
 import { JoinTeamPage } from "./pages/JoinTeamPage";
@@ -37,6 +38,7 @@ const TeamPage = lazy(() =>
 const pages = [
   { path: "/", element: <HomePage /> },
   { path: "/chat", element: <ChatPage /> },
+  { path: "/chats", element: <ChatsPage /> },
   { path: "/notes", element: <NotesPage /> },
   { path: "/calendar", element: <CalendarPage /> },
   { path: "/goals", element: <GoalsPage /> },
