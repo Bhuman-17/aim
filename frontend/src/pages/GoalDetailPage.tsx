@@ -3,6 +3,7 @@
 // with a reminder before each session). Sessions are moved or marked on the Calendar; plans are made
 // in the Chat. "Download PDF" opens the browser's print window (Save as PDF) with the print styles in
 // styles/index.css: no app chrome, links written out, the AI-generated line on the page (no WeasyPrint).
+// "Change this plan" (components/goals/PlanEditor): edit steps, deadline, hours, budget with preview/approve/undo.
 // Called by: App.tsx (route /goals/:goalId), reached from any goal card (Goals, Home, Progress).
 // Calls: hooks/usePilotData.ts (GET /goals/{id}, /goals/{id}/steps, /calendar, PATCH preferences),
 //        hooks/useProgress.ts (GET /progress), api/pilotApi.ts (GET /goals/{id}/export.ics),
@@ -14,6 +15,7 @@ import { ApiError } from "../api/apiClient";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { goalsApi } from "../api/pilotApi";
 import { BookLinks, BudgetSplit } from "../components/chat/BookAndBudget";
+import { PlanEditor } from "../components/goals/PlanEditor";
 import { BurndownChart } from "../components/progress/BurndownChart";
 import { ProgressCards } from "../components/progress/ProgressCards";
 import { StepProgressList } from "../components/progress/StepProgressList";
@@ -22,7 +24,7 @@ import { AUTONOMY } from "../content/autonomy";
 import { PLAN_PREVIEW_LINE } from "../content/disclaimers";
 import { useCalendarRange, useGoal, useGoalSteps, useMe, useUpdatePreferences } from "../hooks/usePilotData";
 import { useProgress } from "../hooks/useProgress";
-import type { CalendarItem, GoalStep } from "../types/api";
+import type { CalendarItem, Goal, GoalStep } from "../types/api";
 import { addDays, formatDay, formatTime } from "../utils/time";
 import { SHAPE_TEXT, STATUS_TEXT, statusTone } from "./goalText";
 
@@ -122,6 +124,11 @@ export function GoalDetailPage() {
       <ErrorBoundary>
         <PlanSteps goalId={g.id} />
       </ErrorBoundary>
+      {g.status === "planned" && (
+        <ErrorBoundary>
+          <EditSection goal={g} />
+        </ErrorBoundary>
+      )}
 
       {((g.links?.length ?? 0) > 0 || (g.budget?.lines.length ?? 0) > 0) && (
         <div className={`${card} flex flex-col gap-4`}>
@@ -235,6 +242,12 @@ function PlanSteps({ goalId }: { goalId: string }) {
       </ol>
     </section>
   );
+}
+
+function EditSection({ goal }: { goal: Goal }) {
+  const steps = useGoalSteps(goal.id);
+  if (!steps.data || steps.data.length === 0) return null;
+  return <PlanEditor goal={goal} steps={steps.data} />;
 }
 
 const REMINDERS = [

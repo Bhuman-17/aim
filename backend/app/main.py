@@ -95,6 +95,7 @@ def create_app() -> FastAPI:
         health_routes.router,
         me_routes.router,
         goal_routes.router,
+        goal_routes.revisions_router,
         event_routes.router,
         calendar_routes.router,
         chat_routes.router,

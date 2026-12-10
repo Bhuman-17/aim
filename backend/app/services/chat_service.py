@@ -44,6 +44,7 @@ import logging
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
+from datetime import date
 from functools import lru_cache
 from typing import Any, cast
 
@@ -68,6 +69,7 @@ from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn,
 from app.services import (
     chat_history_service,
     document_service,
+    goal_edit_service,
     insights_service,
     memory_service,
     plan_service,
@@ -317,10 +319,25 @@ def _book_approved_plan(open_ctx: OpenContext, thread_id: str, checkpointer: Che
             pending, values = _pending_interrupt(build_graph(saver), config)
             if pending.get("type") != "plan":
                 raise ValidationFailedError("The conversation isn't waiting for a plan decision.")
+            booked = values.get("goal_id")
+            if booked:  # this chat's plan is already booked: the new plan changes it (undo on the Goal page)
+                revision = goal_edit_service.propose_from_draft(
+                    ctx, uuid.UUID(str(booked)), pending["draft"], _deadline_day(values.get("answers", {}))
+                )
+                goal_edit_service.approve(ctx, revision.id)
+                return str(booked)
             goal_id = plan_service.approve_plan(
                 ctx, pending["draft"], values.get("answers", {}), values.get("questions_asked", [])
             )
     return str(goal_id)
+
+
+def _deadline_day(answers: dict[str, Any]) -> date | None:
+    """The deadline the user answered, if it is a plain date (a changed answer moves the booked plan)."""
+    try:
+        return date.fromisoformat(str(answers.get("deadline", ""))[:10])
+    except ValueError:
+        return None
 
 
 def _require_terms(ctx: UserContext) -> None:
@@ -392,7 +409,7 @@ def _pending_interrupt(graph: Any, config: dict[str, Any]) -> tuple[dict[str, An
 def _resume_command(graph: Any, config: dict[str, Any], resume: ResumeIn) -> Command[Any]:
     pending, _ = _pending_interrupt(graph, config)
     if resume.answers is not None:
-        if pending.get("type") != "questions":
+        if pending.get("type") not in ("questions", "plan"):  # at the plan: "Change my answers"
             raise ValidationFailedError("The conversation isn't waiting for answers.")
         return Command(resume={"answers": {k: clean_message(v) for k, v in resume.answers.items()}})
     if pending.get("type") != "plan":

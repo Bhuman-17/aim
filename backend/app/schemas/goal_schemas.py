@@ -12,7 +12,7 @@ a priority of "urgent!!", or a missing deadline all become a clear 422 error.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -62,3 +62,44 @@ class GoalStepOut(BaseModel):
     est_minutes: int
     status: str
     source_ref: dict[str, Any] | None
+
+
+class GoalStepEditIn(BaseModel):
+    """One step as the user wants it, in the new order. No id = a new step (then est_minutes is needed)."""
+
+    id: uuid.UUID | None = None
+    title: str = Field(min_length=1, max_length=300)
+    est_minutes: int | None = Field(default=None, ge=15, le=6000)
+
+
+class GoalEditIn(BaseModel):
+    """POST /goals/{id}/edits: what to change. Anything left out stays as it is."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    deadline: date | None = None
+    hours_per_day: float | None = Field(default=None, ge=0.25, le=12)
+    budget_total_inr: int | None = Field(default=None, ge=0, le=10**10)
+    steps: list[GoalStepEditIn] | None = Field(default=None, min_length=1, max_length=40)
+
+
+class RevisionSessionOut(BaseModel):
+    step_title: str
+    starts_at: datetime
+    ends_at: datetime
+
+
+class GoalRevisionOut(BaseModel):
+    """A change to a booked plan: the preview (what changes, does it fit, the new sessions) and its state."""
+
+    id: uuid.UUID
+    goal_id: uuid.UUID
+    source: str  # page | chat
+    status: str  # proposed | applied | rejected | undone
+    summary: list[str]
+    fits: bool
+    needed_minutes: int
+    available_minutes: int
+    leftover_minutes: int
+    sessions: list[RevisionSessionOut]
+    created_at: datetime
+    can_undo: bool = False

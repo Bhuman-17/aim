@@ -16,6 +16,8 @@ import type {
   FreeSlot,
   Goal,
   GoalCreate,
+  GoalEdit,
+  GoalRevision,
   Me,
   OccurrenceScope,
   PlanChange,
@@ -58,6 +60,12 @@ export const goalsApi = {
   steps: (goalId: string) => apiRequest<GoalStep[]>(`/goals/${goalId}/steps`),
   /** My upcoming sessions of the goal as an .ics file; `reminder` minutes before each (0 = none). */
   exportIcs: (goalId: string, reminder: number) => apiDownload(`/goals/${goalId}/export.ics?reminder=${reminder}`),
+  /** Preview a change to a booked plan; nothing changes until it is approved. */
+  proposeEdit: (goalId: string, edit: GoalEdit) =>
+    apiRequest<GoalRevision>(`/goals/${goalId}/edits`, { method: "POST", body: JSON.stringify(edit) }),
+  revisions: (goalId: string) => apiRequest<GoalRevision[]>(`/goals/${goalId}/revisions`),
+  actOnRevision: (revisionId: string, action: PlanChangeAction) =>
+    apiRequest<GoalRevision>(`/goal-revisions/${revisionId}/${action}`, { method: "POST" }),
 };
 
 export const eventsApi = {

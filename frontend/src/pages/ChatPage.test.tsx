@@ -323,3 +323,46 @@ test("'clear my day' shows the proposed moves with Approve, and approving applie
   await waitFor(() => expect(act).toHaveBeenCalledWith("c1", "approve"));
   expect(await card.findByText("Moved 1 session")).toBeInTheDocument();
 });
+
+test("'Change my answers' reopens the card with my picks selected and asks for an updated plan", async () => {
+  const QUESTIONS = {
+    round: 1,
+    questions: [
+      {
+        id: "level",
+        text: "How much experience do you have?",
+        kind: "choice" as const,
+        allow_free_text: true,
+        options: [
+          { label: "New to this", value: "beginner" },
+          { label: "Confident", value: "advanced" },
+        ],
+      },
+    ],
+  };
+  vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "questions", data: QUESTIONS },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: null } },
+    ]),
+  );
+  const resume = vi.spyOn(chatApi, "resume").mockImplementation(
+    emit([
+      { event: "plan", data: PLAN },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: null } },
+    ]),
+  );
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Crack GATE" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "New to this" }));
+  fireEvent.click(screen.getByRole("button", { name: "Build my plan" }));
+  await screen.findAllByRole("article", { name: "Plan preview" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Change my answers" }));
+  expect(screen.getByRole("button", { name: "New to this" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Confident" }));
+  fireEvent.click(screen.getByRole("button", { name: "Update my plan" }));
+  expect(resume).toHaveBeenLastCalledWith("u1:t1", { answers: { level: "advanced" } }, expect.any(Function));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Update my plan" })).not.toBeInTheDocument());
+});

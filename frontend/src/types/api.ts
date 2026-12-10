@@ -239,6 +239,37 @@ export interface GoalStep {
   source_ref: SourceRef | null;
 }
 
+/** POST /goals/{id}/edits: what to change in a booked plan. Anything left out stays as it is. */
+export interface GoalStepEdit {
+  id?: string; // none = a new step (then est_minutes is needed)
+  title: string;
+  est_minutes?: number;
+}
+
+export interface GoalEdit {
+  title?: string;
+  deadline?: string; // YYYY-MM-DD
+  hours_per_day?: number;
+  budget_total_inr?: number;
+  steps?: GoalStepEdit[];
+}
+
+/** A change to a booked plan: the preview, then applied / rejected / undone. */
+export interface GoalRevision {
+  id: string;
+  goal_id: string;
+  source: "page" | "chat";
+  status: "proposed" | "applied" | "rejected" | "undone";
+  summary: string[];
+  fits: boolean;
+  needed_minutes: number;
+  available_minutes: number;
+  leftover_minutes: number;
+  sessions: { step_title: string; starts_at: string; ends_at: string }[];
+  created_at: string;
+  can_undo: boolean;
+}
+
 export interface SourceRef {
   kind: "url" | "document";
   url?: string;

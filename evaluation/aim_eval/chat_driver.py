@@ -130,6 +130,32 @@ class Driver:
             out.state = _plain(dict(snapshot.values or {}))
         return out
 
+    def resume(
+        self, open_ctx: Callable[[], Any], thread_id: str, body: ResumeIn, saver: MemorySaver
+    ) -> ChatRun:
+        """One resume (changed answers, approve, feedback) on a thread `run` started with `saver`."""
+        kwargs: dict[str, Any] = {
+            "gateway": lambda: self.gateway,
+            "search": lambda: self.search,
+            "checkpointer": lambda _user: nullcontext(saver),
+            "notes": lambda oc: document_service.NotesSearcher(oc, embedder=lambda: self.embedder),
+        }
+        out = ChatRun(thread_id=thread_id)
+        start = time.perf_counter()
+        for raw in chat_service.stream_resume(open_ctx, thread_id, body, **kwargs):
+            event = _parse(raw)
+            event["t"] = round(time.perf_counter() - start, 3)
+            out.events.append(event)
+            if event["event"] == "questions":
+                out.rounds.append(event["data"].get("questions", []))
+            elif event["event"] == "plan":
+                out.plan, out.plan_s = event["data"], event["t"]
+            elif event["event"] == "error":
+                out.error = event["data"].get("message")
+        snapshot = build_graph(saver).get_state({"configurable": {"thread_id": thread_id}})
+        out.state = _plain(dict(snapshot.values or {}))
+        return out
+
 
 def _plain(values: dict[str, Any]) -> dict[str, Any]:
     """The saved state without the message objects (they are in the events already)."""

@@ -12,6 +12,7 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `budget.py`: parses the user's stated budget ("₹3 lakh", "15k each") and splits it with the playbook's fixed percentages; the lines always add up to the total.
 - `memory_rules.py`: what the Memory Keeper may save (clean keys, no health details unless the user asked to remember them) and which questions saved facts already answer.
 - `chat_title.py`: chat titles, sentence case and ≤ 40 characters ("Dubai family trip, 25–31 Dec"); names the user capitalised, acronyms and numbers keep their case; dates only from the user's facts.
+- `goal_edit.py`: rules for editing a booked plan: the new step list (a step with done work can't be removed), remaining minutes, scheduler rules for "N hours a day", the deadline check, the budget rescaled with the same split, and the plain-words change lines for the preview.
 - `display_name.py`: the name AIm may call someone. Never an email or a "+tag" handle; token claims `name` → `given_name` → `nickname`, else None and the app asks once.
 - `autonomy.py`: assistant / co-pilot (default) / autopilot. Autopilot applies a re-plan only when every moved session is 30 min or less; otherwise it waits for the user.
 - `ics_export.py`: a goal's booked sessions as an .ics file (icalendar), stable UIDs (`<session id>@aim`, so re-importing updates), optional reminder 10/15/30/60 min before each session. Times come only from the database.

@@ -48,6 +48,7 @@ export function useChat(options: ChatOptions = {}) {
   const [steps, setSteps] = useState<string[]>([]);
   const [pickedUp, setPickedUp] = useState<PickedUpFact[]>([]);
   const [replan, setReplan] = useState<PlanChange | null>(null);
+  const [changing, setChanging] = useState<Record<string, string> | null>(null); // "Change my answers" open
   const started = useRef(false);
   const threadId = useRef<string | null>(null);
   if (!started.current) {
@@ -203,12 +204,30 @@ export function useChat(options: ChatOptions = {}) {
     send,
     answer: (answers: Record<string, string>) => {
       const asked = questionsRef.current;
+      const open = planRef.current;
+      if (open) {
+        add({ id: newId(), type: "plan", plan: open, outcome: "changed" }); // "Change my answers"
+        setPlan(null);
+      }
       if (asked) {
         add({ id: newId(), type: "answered", questions: asked, answers });
         setLastAnswers({ questions: asked, answers });
       }
       setQuestions(null);
+      setChanging(null);
       return resume({ answers });
+    },
+    /** The answers AIm is showing again for a change (null when the card isn't open). */
+    changing,
+    /** Reopen the last question card with the earlier picks selected; the plan waits meanwhile. */
+    changeAnswers: () => {
+      if (!lastAnswers || !planRef.current || busy) return;
+      setQuestions(lastAnswers.questions);
+      setChanging(lastAnswers.answers);
+    },
+    cancelChange: () => {
+      setQuestions(null);
+      setChanging(null);
     },
     approve: () => resume({ approve: true }),
     change: (feedback: string) => {
@@ -227,6 +246,7 @@ export function useChat(options: ChatOptions = {}) {
       setSteps([]);
       setQuestions(null);
       setLastAnswers(null);
+      setChanging(null);
       setPlan(null);
       setBooked(false);
       setError(null);

@@ -43,6 +43,7 @@ export function ChatPage() {
 
 function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean }) {
   const chat = useChat({ thread, fresh });
+  const lastAnsweredId = [...chat.entries].reverse().find((e) => e.type === "answered")?.id;
   const location = useLocation();
   const navigate = useNavigate();
   const handed = useRef(false);
@@ -111,7 +112,13 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
             if (entry.type === "answered")
               return (
                 <li key={entry.id}>
-                  <AnsweredCard questions={entry.questions} answers={entry.answers} />
+                  <AnsweredCard
+                    questions={entry.questions}
+                    answers={entry.answers}
+                    onChange={
+                      entry.id === lastAnsweredId && chat.plan && !chat.changing && !chat.busy ? chat.changeAnswers : undefined
+                    }
+                  />
                 </li>
               );
             if (entry.type === "plan")
@@ -197,7 +204,16 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
           </p>
         )}
         {chat.replan && <ChatReplan key={chat.replan.id} change={chat.replan} onClose={chat.closeReplan} />}
-        {chat.questions && <QuestionCard questions={chat.questions} disabled={chat.busy} onSubmit={chat.answer} />}
+        {chat.questions && (
+          <QuestionCard
+            key={chat.changing ? "change" : "ask"}
+            questions={chat.questions}
+            disabled={chat.busy}
+            onSubmit={chat.answer}
+            initial={chat.changing ?? undefined}
+            onCancel={chat.changing ? chat.cancelChange : undefined}
+          />
+        )}
         {chat.plan && (
           <div className="lg:hidden">
             <PlanPreviewCard plan={chat.plan} disabled={chat.busy} onApprove={chat.approve} onChange={chat.change} />

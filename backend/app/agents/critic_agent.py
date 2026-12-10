@@ -93,7 +93,8 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
 def await_approval(state: PilotState) -> dict[str, Any]:
     """Pause with the plan.
 
-    Resumed with {"approved": true, "goal_id": ...} or {"approved": false, "feedback": ...}.
+    Resumed with {"approved": true, "goal_id": ...}, {"approved": false, "feedback": ...} or
+    {"answers": {...}} ("Change my answers": the new picks replace the old ones and the plan is rebuilt).
     """
     reply = interrupt(
         {
@@ -106,6 +107,18 @@ def await_approval(state: PilotState) -> dict[str, Any]:
     reply = reply if isinstance(reply, dict) else {}
     if reply.get("approved") and reply.get("goal_id"):
         return {"goal_id": str(reply["goal_id"]), "phase": "done", "messages": [AIMessage(DONE_MESSAGE)]}
+    changed = reply.get("answers")
+    if isinstance(changed, dict) and changed:
+        answers = {**state.get("answers", {}), **{str(k): str(v) for k, v in changed.items()}}
+        picks = "; ".join(f"{k}: {v}" for k, v in changed.items())[:900]
+        note = f"I changed my answers ({picks}). Update the plan to match."
+        return {
+            "answers": answers,
+            "phase": "revise",
+            "revision_note": note,
+            "revisions": 0,
+            "messages": [revision_request(note)],
+        }
     feedback = str(reply.get("feedback") or "Please suggest a different plan.").strip()[:1000]
     return {
         "phase": "revise",
@@ -121,3 +134,14 @@ def _source_text(ref: dict[str, Any] | None) -> str:
     if ref.get("kind") == "document":
         return f"source: the user's notes '{ref.get('title', '')}', p. {ref.get('page')}"
     return f"source: {ref.get('url', '')}"
+
+
+def start_edit(state: PilotState) -> dict[str, Any]:
+    """A typed change ("make it cheaper", "move it to January") to the plan this chat already made:
+    revise that plan instead of starting a new goal. The message already passed the Safety Gate."""
+    text = ""
+    for message in reversed(state.get("messages", [])):
+        if isinstance(message, HumanMessage):
+            text = str(message.content)
+            break
+    return {"phase": "revise", "revision_note": text.strip()[:1000], "revisions": 0}
