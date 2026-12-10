@@ -5,3 +5,5 @@ App-wide basics: `config.py` (every env var, typed), `logging.py`, `security.py`
 `security_headers.py`: plain ASGI middleware adding nosniff / frame / referrer / no-store / CSP headers (HSTS in production) without buffering streamed answers. `config.Settings.production_problems()`: what stops the app from starting with APP_ENV=production (see docs/DEPLOY.md).
 
 `usage_limit.py`: the cost guard. Daily limits on paid model calls per user (`AI_CALLS_PER_USER_PER_DAY`) and for the whole app (`AI_CALLS_PER_DAY`), counted in this process's memory and reset at midnight in `DEFAULT_TIMEZONE`. A used-up limit raises `UsageLimitError` (429, `limit_reached`, a friendly message).
+
+`error_reporting.py`: Sentry, only when `SENTRY_DSN` is set. sentry-sdk 3 collects bodies, local variables, AI inputs and user identity by default; every one is switched off, and `scrub_event` / `scrub_breadcrumb` keep only method + path, the exception type and the stack trace (messages are replaced: they can quote a goal).

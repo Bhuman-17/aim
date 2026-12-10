@@ -40,6 +40,7 @@ from app.api.routes import (
     voice_routes,
 )
 from app.core.config import get_settings
+from app.core.error_reporting import init_error_reporting
 from app.core.errors import add_error_handlers
 from app.core.logging import configure_logging
 from app.core.security_headers import add_security_headers
@@ -65,11 +66,7 @@ def create_app() -> FastAPI:
     if problems:
         raise RuntimeError("Not safe for production:\n- " + "\n- ".join(problems))
 
-    if settings.sentry_dsn:
-        import sentry_sdk
-
-        # sentry_sdk's default send_default_pii=False: no IPs, cookies or user details are sent.
-        sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.app_env, traces_sample_rate=0.1)
+    init_error_reporting(settings)  # off without SENTRY_DSN; never sends secrets or users' text
 
     docs = not settings.is_production
     app = FastAPI(

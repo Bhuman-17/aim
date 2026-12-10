@@ -7,9 +7,11 @@ import App from "./App";
 import { AuthGate } from "./auth/AuthGate";
 import { BootSplash } from "./components/brand/BootSplash";
 import "./styles/index.css";
+import { initErrorReporting } from "./utils/errorReporting";
 import { listenForStaleChunks } from "./utils/lazyWithReload";
 
 listenForStaleChunks(); // a stale tab after a deploy reloads once to get the new build
+void initErrorReporting(); // Sentry, only when VITE_SENTRY_DSN is set; never sends what people type
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } });
 
