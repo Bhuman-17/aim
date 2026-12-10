@@ -162,11 +162,11 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
-      <aside className="sticky top-0 hidden h-dvh w-[264px] flex-none overflow-y-auto border-r border-border bg-surface lg:block">
+      <aside className="aim-no-print sticky top-0 hidden h-dvh w-[264px] flex-none overflow-y-auto border-r border-border bg-surface lg:block">
         <Sidebar />
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-surface px-2 py-1.5 lg:hidden">
+      <header className="aim-no-print sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-surface px-2 py-1.5 lg:hidden">
         <button
           type="button"
           aria-label="Open menu"
@@ -196,7 +196,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-border bg-surface p-2 lg:hidden">
+      <nav aria-label="Tabs" className="aim-no-print fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-border bg-surface p-2 lg:hidden">
         {TABS.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end} className={tab}>
             {t.label}

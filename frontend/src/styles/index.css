@@ -90,3 +90,18 @@ textarea {
   .aim-spin { animation: aim-spin 0.9s linear infinite; }
   .aim-shim { animation: aim-shimmer 1.6s linear infinite; }
 }
+
+/* Print ("Download PDF" on the Goal page = the browser's Save as PDF): the page content only, on white,
+   links written out so the paper copy still says where to book, cards kept whole across pages. */
+.aim-print-only { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; color: #111 !important; }
+  .aim-no-print { display: none !important; }
+  .aim-print-only { display: block; }
+  main { max-width: none !important; padding: 0 !important; }
+  * { box-shadow: none !important; animation: none !important; }
+  section, li, svg { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+  main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: #444; word-break: break-all; }
+}

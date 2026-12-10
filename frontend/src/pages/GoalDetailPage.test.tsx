@@ -194,8 +194,8 @@ test("the .ics download asks for the chosen reminder; autonomy is saved from the
 
   fireEvent.click(await screen.findByRole("radio", { name: /Autopilot/ }));
   await waitFor(() => expect(update).toHaveBeenCalledWith({ autonomy: "autopilot" }));
-  // No PDF export (WeasyPrint isn't available in this setup).
-  expect(screen.queryByRole("button", { name: /PDF/ })).not.toBeInTheDocument();
+  // PDF = the browser print window with print styles (no WeasyPrint needed).
+  expect(screen.getByRole("button", { name: "Download PDF" })).toBeInTheDocument(); // print styles, no WeasyPrint
 });
 
 test(`lists at most ${UPCOMING_MAX} upcoming sessions`, async () => {
@@ -236,4 +236,17 @@ test("each goal on the Goals page links to its detail page", async () => {
   renderAt("/goals");
   const link = await screen.findByRole("link", { name: /Crack GATE/ });
   expect(link).toHaveAttribute("href", "/goals/g1");
+});
+
+test("Download PDF opens the print window; the print copy carries the AI-generated line", async () => {
+  vi.spyOn(goalsApi, "get").mockResolvedValue(GOAL);
+  vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [PROGRESS], weeks: [] });
+  vi.spyOn(calendarApi, "items").mockResolvedValue([]);
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  renderAt("/goals/g1");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
+  expect(print).toHaveBeenCalledOnce();
+  expect(screen.getByText(/AI-generated plan · may contain mistakes/)).toHaveClass("aim-print-only");
+  expect(screen.getByRole("link", { name: /All goals/ })).toHaveClass("aim-no-print");
 });

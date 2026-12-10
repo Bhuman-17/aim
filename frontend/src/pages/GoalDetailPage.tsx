@@ -1,7 +1,8 @@
 // GoalDetailPage.tsx — One goal: a completion ring, expected vs actual (burndown), its steps with their
 // sources, the saved "Book and do" links and budget, its next sessions, how much AIm may do on its own, and "Add to my phone's calendar" (.ics,
 // with a reminder before each session). Sessions are moved or marked on the Calendar; plans are made
-// in the Chat. There is no PDF export: WeasyPrint needs GTK/Pango, which this setup doesn't have.
+// in the Chat. "Download PDF" opens the browser's print window (Save as PDF) with the print styles in
+// styles/index.css: no app chrome, links written out, the AI-generated line on the page (no WeasyPrint).
 // Called by: App.tsx (route /goals/:goalId), reached from any goal card (Goals, Home, Progress).
 // Calls: hooks/usePilotData.ts (GET /goals/{id}, /goals/{id}/steps, /calendar, PATCH preferences),
 //        hooks/useProgress.ts (GET /progress), api/pilotApi.ts (GET /goals/{id}/export.ics),
@@ -18,6 +19,7 @@ import { ProgressCards } from "../components/progress/ProgressCards";
 import { StepProgressList } from "../components/progress/StepProgressList";
 import { minutesText } from "../components/progress/format";
 import { AUTONOMY } from "../content/autonomy";
+import { PLAN_PREVIEW_LINE } from "../content/disclaimers";
 import { useCalendarRange, useGoal, useGoalSteps, useMe, useUpdatePreferences } from "../hooks/usePilotData";
 import { useProgress } from "../hooks/useProgress";
 import type { CalendarItem, GoalStep } from "../types/api";
@@ -157,6 +159,9 @@ export function GoalDetailPage() {
 
       <ExportSection goalId={g.id} />
       <AutonomySection />
+      <p className="aim-print-only text-xs">
+        {PLAN_PREVIEW_LINE} Printed from AIm on {formatDay(new Date().toISOString())}.
+      </p>
     </div>
   );
 }
@@ -261,7 +266,7 @@ function ExportSection({ goalId }: { goalId: string }) {
   };
 
   return (
-    <section aria-labelledby="export-title" className={card}>
+    <section aria-labelledby="export-title" className={`${card} aim-no-print`}>
       <h2 id="export-title" className="font-semibold">
         Reminders on your phone
       </h2>
@@ -299,6 +304,16 @@ function ExportSection({ goalId }: { goalId: string }) {
           The calendar file couldn't be made. Please try again.
         </p>
       )}
+      <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center">
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="min-h-11 rounded-xl border border-border px-5 text-sm font-semibold text-accent-ink hover:border-accent"
+        >
+          Download PDF
+        </button>
+        <p className="text-sm text-muted">Choose “Save as PDF” in the print window.</p>
+      </div>
     </section>
   );
 }
@@ -308,7 +323,7 @@ function AutonomySection() {
   const update = useUpdatePreferences();
   const current = me.data?.preferences.autonomy ?? "copilot";
   return (
-    <section aria-labelledby="autonomy-title" className={card}>
+    <section aria-labelledby="autonomy-title" className={`${card} aim-no-print`}>
       <h2 id="autonomy-title" className="font-semibold">
         When plans change
       </h2>
@@ -359,7 +374,7 @@ function SessionRow({ session }: { session: CalendarItem }) {
 
 function BackLink() {
   return (
-    <Link to="/goals" className="inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-accent-ink">
+    <Link to="/goals" className="aim-no-print inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-accent-ink">
       <span aria-hidden="true">←</span> All goals
     </Link>
   );
