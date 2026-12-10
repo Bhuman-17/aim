@@ -6,6 +6,7 @@ import { BrowserRouter } from "react-router";
 import App from "./App";
 import { AuthGate } from "./auth/AuthGate";
 import { BootSplash } from "./components/brand/BootSplash";
+import { LegalPage, legalSlug } from "./pages/LegalPage";
 import "./styles/index.css";
 import { initErrorReporting } from "./utils/errorReporting";
 import { listenForStaleChunks } from "./utils/lazyWithReload";
@@ -15,7 +16,15 @@ void initErrorReporting(); // Sentry, only when VITE_SENTRY_DSN is set; never se
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } });
 
+// The legal pages are public: they render on their own, before (and without) sign-in.
+const legal = legalSlug(window.location.pathname);
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
+  legal ? (
+    <React.StrictMode>
+      <LegalPage slug={legal} />
+    </React.StrictMode>
+  ) : (
   <React.StrictMode>
     <BootSplash>
     <AuthGate>
@@ -26,5 +35,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       </QueryClientProvider>
     </AuthGate>
     </BootSplash>
-  </React.StrictMode>,
+  </React.StrictMode>
+  ),
 );

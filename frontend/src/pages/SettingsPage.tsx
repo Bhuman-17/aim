@@ -14,6 +14,7 @@ import { canSignOut, signOut } from "../auth/session";
 import { useMe, useUpdatePreferences } from "../hooks/usePilotData";
 import { AUTONOMY } from "../content/autonomy";
 import type { Preferences } from "../types/api";
+import { LegalLinks } from "./LegalPage";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const field = "min-h-11 rounded-xl border border-border bg-surface px-3";
@@ -158,6 +159,10 @@ export function SettingsPage() {
         </button>
       )}
       <DeleteAccountSection />
+      <section aria-label="About AIm" className="rounded-2xl border border-border bg-surface p-4">
+        <h2 className="font-semibold">About AIm</h2>
+        <LegalLinks className="text-sm" />
+      </section>
     </div>
   );
 }

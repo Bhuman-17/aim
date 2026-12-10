@@ -4,6 +4,7 @@
 // Called by: auth/AuthGate.tsx (signed out), App.tsx (route /welcome, to review it in local mode).
 // Calls: nothing (static copy).  Tested in: pages/LandingPage.test.tsx, by hand at 390 / 1280 px.
 import { AimMark, AimWordmark } from "../components/brand/AimLogo";
+import { LegalLinks } from "./LegalPage";
 
 const steps = [
   { t: "Operating systems: deadlocks", when: "Mon 6 pm", done: true },
@@ -163,8 +164,9 @@ export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
       </section>
 
       <footer className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-2 px-5 py-8 text-sm text-muted sm:px-7">
-        <span>© 2026 AIm</span>
-        <span>Plans are AI-generated and may be wrong: you decide what to follow.</span>
+        <span className="inline-flex min-h-11 items-center">© 2026 AIm</span>
+        <LegalLinks />
+        <span className="inline-flex min-h-11 items-center">Plans are AI-generated and may be wrong: you decide what to follow.</span>
       </footer>
     </div>
   );

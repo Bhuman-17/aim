@@ -10,6 +10,7 @@ import { useAcceptTerms, useMe } from "../../hooks/usePilotData";
 import { AimMark } from "../brand/AimLogo";
 import { NameForm } from "../account/NameForm";
 import { WelcomeGate } from "../onboarding/Welcome";
+import { LegalLinks } from "../../pages/LegalPage";
 
 const skipKey = (userId: string) => `aim.name-skipped.${userId}`;
 
@@ -85,6 +86,11 @@ export function ConsentGate({ children }: { children: ReactNode }) {
         >
           {CONSENT_BUTTON}
         </button>
+        <p className="text-sm text-muted">
+          By continuing you agree to the <a href="/legal/terms" className="underline">Terms of use</a> and the{" "}
+          <a href="/legal/privacy" className="underline">Privacy policy</a>.
+        </p>
+        <LegalLinks className="text-sm text-muted" />
       </section>
     </main>
   );
