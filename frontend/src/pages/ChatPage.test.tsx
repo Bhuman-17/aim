@@ -366,3 +366,27 @@ test("'Change my answers' reopens the card with my picks selected and asks for a
   expect(resume).toHaveBeenLastCalledWith("u1:t1", { answers: { level: "advanced" } }, expect.any(Function));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Update my plan" })).not.toBeInTheDocument());
 });
+
+test("questions can be answered as soon as 'done' arrives, even while the stream is still open", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation(async (...args: unknown[]) => {
+    const onEvent = args.find((a) => typeof a === "function") as (e: ChatEvent) => void;
+    onEvent({
+      event: "questions",
+      data: {
+        round: 1,
+        questions: [{ id: "level", text: "Level?", kind: "choice", allow_free_text: false, options: [{ label: "New", value: "beginner" }, { label: "Some", value: "intermediate" }] }],
+      },
+    });
+    onEvent({ event: "done", data: { thread_id: "u1:t1", goal_id: null } });
+    await new Promise(() => {}); // the server is still noting facts for memory on this stream
+  });
+  const resume = vi.spyOn(chatApi, "resume").mockImplementation(emit([{ event: "done", data: { thread_id: "u1:t1", goal_id: null } }]));
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Crack GATE" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "New" }));
+  const build = screen.getByRole("button", { name: "Build my plan" });
+  expect(build).toBeEnabled();
+  fireEvent.click(build);
+  await waitFor(() => expect(resume).toHaveBeenCalled());
+});

@@ -439,6 +439,14 @@ def _keep(turn: chat_history_service.Turn, event: str, data: dict[str, Any]) -> 
 Event = tuple[str, dict[str, Any]]
 
 
+def fixing_label(note: str) -> str:
+    """The progress line while the plan's one fix-up pass runs (it can take 20-30 s: say why)."""
+    count = len([line for line in note.splitlines() if line.strip()])
+    if count <= 1:
+        return "Improving the plan: fixing what the check found"
+    return f"Improving the plan: fixing {count} things the check found"
+
+
 def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[str, Any]) -> Iterator[Event]:
     for chunk in graph.stream(graph_input, config, stream_mode="updates"):
         for node, update in chunk.items():
@@ -446,7 +454,9 @@ def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[st
                 for pending in update:
                     yield _interrupt_event(open_ctx, graph, config, pending.value)
                 continue
-            if node in NODE_LABELS:
+            if node == "critic" and (update or {}).get("phase") == "revise":
+                yield "status", {"step": fixing_label((update or {}).get("revision_note", ""))}
+            elif node in NODE_LABELS:
                 yield "status", {"step": NODE_LABELS[node]}
             if node == "clarifier" and (update or {}).get("extracted"):
                 yield "picked_up", {"facts": picked_up(update["extracted"])}

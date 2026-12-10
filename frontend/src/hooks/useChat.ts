@@ -50,6 +50,8 @@ export function useChat(options: ChatOptions = {}) {
   const [replan, setReplan] = useState<PlanChange | null>(null);
   const [changing, setChanging] = useState<Record<string, string> | null>(null); // "Change my answers" open
   const started = useRef(false);
+  const runId = useRef(0); // each send/resume; only the latest one may clear "busy"
+  const doneRun = useRef(-1); // the run whose "done" arrived
   const threadId = useRef<string | null>(null);
   if (!started.current) {
     started.current = true;
@@ -130,6 +132,11 @@ export function useChat(options: ChatOptions = {}) {
           setError(e.data.message);
           break;
         case "done":
+          // The answer is complete: the user can tap and type again at once. The server may still be
+          // noting facts for memory on this stream; that must not keep the chat busy.
+          doneRun.current = runId.current;
+          setBusy(false);
+          setStatus(null);
           threadId.current = e.data.thread_id;
           sessionStorage.setItem(THREAD_KEY, e.data.thread_id);
           client.invalidateQueries({ queryKey: ["chats"] });
@@ -150,6 +157,7 @@ export function useChat(options: ChatOptions = {}) {
   );
 
   const run = useCallback(async (work: () => Promise<void>) => {
+    const id = ++runId.current;
     setBusy(true);
     setError(null);
     setStatus(null);
@@ -157,10 +165,13 @@ export function useChat(options: ChatOptions = {}) {
     try {
       await work();
     } catch {
-      setError("AIm couldn't be reached. Check your connection and try again.");
+      // a stream cut off after its "done" lost nothing the user needs
+      if (doneRun.current !== id) setError("AIm couldn't be reached. Check your connection and try again.");
     } finally {
-      setBusy(false);
-      setStatus(null);
+      if (runId.current === id) {
+        setBusy(false); // a newer run owns the busy state once it has started
+        setStatus(null);
+      }
     }
   }, []);
 

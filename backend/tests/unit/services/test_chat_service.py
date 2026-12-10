@@ -326,3 +326,12 @@ def test_a_refused_message_reaches_the_review_queue_as_its_category_only(env, mo
     out = events(chat_service.stream_message(env.open_ctx, body, **env.kwargs, notes=lambda _open: None))
     assert any(kind == "message" and data["text"].startswith(REFUSAL) for kind, data in out)
     assert logged == ["exam_cheating"]
+
+
+def test_the_fix_up_pass_says_what_it_is_doing():
+    from app.services.chat_service import fixing_label
+
+    assert fixing_label("Step 2 has no source.\nStep 4 is too big.\n") == (
+        "Improving the plan: fixing 2 things the check found"
+    )
+    assert fixing_label("") == "Improving the plan: fixing what the check found"

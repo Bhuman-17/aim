@@ -101,6 +101,7 @@ class Driver:
         stream = chat_service.stream_message(open_ctx, body, **kwargs)
         for round_no in range(max_rounds + 1):
             pending: dict[str, Any] | None = None
+            done_at: float | None = None
             for raw in stream:
                 event = _parse(raw)
                 event["t"] = round(time.perf_counter() - start, 3)
@@ -109,6 +110,7 @@ class Driver:
                     out.first_event_s = event["t"]
                 if event["event"] == "done":
                     out.thread_id = event["data"].get("thread_id")
+                    done_at = time.perf_counter()
                 elif event["event"] == "questions":
                     pending = event["data"]
                     out.rounds.append(pending.get("questions", []))
@@ -119,6 +121,10 @@ class Driver:
                     out.error = event["data"].get("message")
             if pending is None or answer is None or round_no == max_rounds or not out.thread_id:
                 break
+            if done_at is not None:
+                # The app lets the user answer as soon as "done" arrives (useChat.ts); work the server
+                # still does on that stream (the memory note) overlaps the user's turn, as in the app.
+                start += time.perf_counter() - done_at
             thinking = time.perf_counter()
             answers = answer(out.transcript(), pending.get("questions", []))
             start += time.perf_counter() - thinking  # server time only: plan_s excludes the user's turn
