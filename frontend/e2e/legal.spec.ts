@@ -20,12 +20,16 @@ test.describe("at 375 px", () => {
       page.on("pageerror", (e) => errors.push(e.message));
       let apiCalls = 0;
       await page.route(/\/api\/v1\//, (route) => {
+        if (route.request().url().endsWith("/public/contact")) {
+          return route.fulfill({ json: { support_email: "help@aim.example" } }); // public, no login
+        }
         apiCalls++;
         return route.fulfill({ status: 401, body: "{}" });
       });
       await page.goto(`/legal/${slug}`);
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
       await expect(page.getByRole("note")).toHaveText("Template, review before relying on it legally.");
+      if (slug === "contact") await expect(page.getByRole("link", { name: "help@aim.example" })).toBeVisible();
       await checkPhonePage(page, `/legal/${slug}`);
       expect(apiCalls).toBe(0); // no sign-in, no account calls
       expect(errors).toEqual([]);
@@ -35,6 +39,8 @@ test.describe("at 375 px", () => {
 
 test("the privacy policy names every provider", async ({ page }) => {
   await page.goto("/legal/privacy");
+  // the first visit to a cold dev server can take a while to compile the page
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible({ timeout: 30_000 });
   for (const name of ["OpenAI", "Auth0", "Neon", "Cloudflare R2", "Langfuse", "ElevenLabs", "Tavily", "Exa", "Unsplash"]) {
     await expect(page.getByRole("main")).toContainText(name);
   }

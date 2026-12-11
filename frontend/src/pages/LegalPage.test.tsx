@@ -1,12 +1,28 @@
 // LegalPage.test.tsx — Each legal page shows the template note; the AI disclaimer uses the app's exact
 // disclaimer texts; unknown slugs fall back to the privacy policy; only /legal/<slug> paths match.
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONSENT_BODY, PLAN_PREVIEW_LINE } from "../content/disclaimers";
 import { LEGAL_DOCS, TEMPLATE_NOTE } from "../content/legal";
 import { LegalPage, legalSlug } from "./LegalPage";
 
 describe("LegalPage", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("the Contact page shows the support email the server has", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ support_email: "help@aim.example" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<LegalPage slug="contact" />);
+    expect(await screen.findByRole("link", { name: "help@aim.example" })).toHaveAttribute("href", "mailto:help@aim.example");
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/public\/contact$/);
+  });
+
+  it("without a support email the Contact page says what to use instead", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ support_email: null }) }));
+    render(<LegalPage slug="contact" />);
+    expect(await screen.findByText(/in-app feedback/)).toBeInTheDocument();
+  });
+
   it.each(LEGAL_DOCS.map((d) => [d.slug, d.title]))("%s shows its title and the template note", (slug, title) => {
     render(<LegalPage slug={slug} />);
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();

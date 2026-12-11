@@ -35,6 +35,7 @@ from app.api.routes import (
     me_routes,
     plan_change_routes,
     progress_routes,
+    public_routes,
     session_routes,
     team_routes,
     voice_routes,
@@ -91,6 +92,7 @@ def create_app() -> FastAPI:
 
     for router in (
         health_routes.router,
+        public_routes.router,
         me_routes.router,
         goal_routes.router,
         goal_routes.revisions_router,

@@ -1,8 +1,10 @@
 // LegalPage.tsx — /legal/privacy, /legal/terms, /legal/ai-disclaimer, /legal/contact. Public: it renders
 // before sign-in (main.tsx mounts it on its own for /legal/* paths), so the landing footer and the consent
-// screen can link here. Plain <a> links, so it also works from inside the signed-in app.
+// screen can link here. Plain <a> links, so it also works from inside the signed-in app. The Contact page
+// asks GET /public/contact for the support email (SUPPORT_EMAIL on the server; no login).
 // Called by: main.tsx.  Calls: content/legal.ts.  Tested in: pages/LegalPage.test.tsx, e2e/legal.spec.ts.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { API_URL } from "../api/config";
 import { AimMark } from "../components/brand/AimLogo";
 import { LAST_UPDATED, LEGAL_DOCS, TEMPLATE_NOTE, legalDoc } from "../content/legal";
 
@@ -48,6 +50,7 @@ export function LegalPage({ slug }: { slug: string }) {
             <h2 id={`h-${slugify(s.heading)}`} className="text-lg font-semibold">
               {s.heading}
             </h2>
+            {s.supportEmail && <SupportEmail />}
             {s.paragraphs?.map((p) => (
               <p key={p} className="leading-relaxed">
                 {p}
@@ -65,6 +68,31 @@ export function LegalPage({ slug }: { slug: string }) {
         <LegalLinks className="border-t border-border pt-4 text-sm" />
       </main>
     </div>
+  );
+}
+
+/** The support address set on the server (SUPPORT_EMAIL); a plain line while it loads or if unset. */
+function SupportEmail() {
+  const [email, setEmail] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    fetch(`${API_URL}/public/contact`)
+      .then((r) => (r.ok ? r.json() : { support_email: null }))
+      .then((d: { support_email: string | null }) => live && setEmail(d.support_email))
+      .catch(() => live && setEmail(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (email === undefined) return <p className="text-muted">Loading the support address…</p>;
+  if (!email) return <p>Use the in-app feedback for now; a support address will be added here.</p>;
+  return (
+    <p>
+      Support email:{" "}
+      <a href={`mailto:${email}`} className="font-medium underline">
+        {email}
+      </a>
+    </p>
   );
 }
 

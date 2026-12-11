@@ -11,6 +11,8 @@ export interface LegalSection {
   heading: string;
   paragraphs?: string[];
   list?: string[];
+  /** Show the support email (GET /public/contact, from SUPPORT_EMAIL on the server). */
+  supportEmail?: boolean;
 }
 
 export interface LegalDoc {
@@ -173,8 +175,9 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         heading: "By email",
+        supportEmail: true,
         paragraphs: [
-          "Support email: to be added before launch. For a privacy request, write \"Privacy\" in the subject and send it from the email address you sign in with.",
+          "For a privacy request, write \"Privacy\" in the subject and send it from the email address you sign in with.",
         ],
       },
       {
