@@ -2,7 +2,7 @@
 admin_routes.py — Operations endpoints: the SLO report (role admin-aim) and the reviewers' queue
 (reviewer-aim or admin-aim): 👎 feedback, Safety Gate refusals and failed eval items.
 
-  GET  /api/v1/admin/slo-report
+  GET  /api/v1/admin/slo-report                     {report: ... | null}
   GET  /api/v1/admin/review-queue?status=open|escalated|resolved
   POST /api/v1/admin/review-items/{id}/resolve    {note}  (an escalated item: admins only)
   POST /api/v1/admin/review-items/{id}/escalate   {note}
@@ -30,8 +30,8 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 @router.get("/slo-report")
 def slo_report(ctx: UserContext = Depends(get_user_context)) -> dict[str, Any]:
-    """The latest SLO report (403 unless the token has an admin role; 404 before the first run)."""
-    return admin_service.latest_slo_report(ctx)
+    """{"report": the latest SLO report, or null before the first run} (403 unless admin)."""
+    return {"report": admin_service.latest_slo_report(ctx)}
 
 
 @router.get("/review-queue", response_model=ReviewQueueOut)

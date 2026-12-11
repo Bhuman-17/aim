@@ -576,9 +576,11 @@ export interface SloEntry {
   display: string | null;
   status: SloStatus;
   failing: string[];
+  note?: string | null; // why a row is BLOCKED
 }
 
-/** GET /admin/slo-report: the latest evaluation run (evaluation/run_evals.py). */
+/** GET /admin/slo-report → {report}: the latest evaluation run (evaluation/run_evals.py), null before the first.
+ *  The backend normalises every report (services/admin_service.py), so every field below is present. */
 export interface SloReport {
   run: string;
   finished: string;

@@ -14,6 +14,7 @@ What one run does:
   4. scores them (code assertions for "deterministic", the calibrated judge for "judge"),
   5. records a Langfuse experiment run per dataset with one score per SLO key and item;
   6. writes evaluation/reports/<run>.json (everything) and backend/app/reports/slo_latest.json
+     (also stored in the eval_reports table of the DEV database, migration 0019)
      (the SLO table only, read by GET /api/v1/admin/slo-report).
 
 Spend: REAL OpenAI calls (gpt-5-mini for AIm, gpt-5-nano for the judge). --cap (USD) is a hard stop:
@@ -157,6 +158,7 @@ def main() -> int:
         EvalGateway,
         UsageCallback,
         cleanup_leftovers,
+        engine,
         metered_openai_gateway,
         owner_url,
     )
@@ -353,6 +355,15 @@ def main() -> int:
         APP_REPORT.write_text(
             json.dumps(summary, indent=2, default=str, ensure_ascii=False), encoding="utf-8"
         )
+        try:  # Operations reads the newest report from the database too (migration 0019)
+            from sqlalchemy.orm import Session
+
+            from app.repositories import eval_report_repository
+
+            with Session(engine()) as db, db.begin():
+                eval_report_repository.add(db, summary)
+        except Exception as error:  # noqa: BLE001 - the file is still written
+            log(f"SLO report not stored in the database: {type(error).__name__}")
     log(
         f"Done: {report['counts']}  spent ${meter.spent_usd:.3f} of ${args.cap:.2f}  -> evaluation/reports/{args.run_name}.json"
     )

@@ -125,3 +125,37 @@ test("anyone else gets a short note and no data calls", async () => {
   expect(await screen.findByText(/This page is for the AIm team/)).toBeInTheDocument();
   expect(report).not.toHaveBeenCalled();
 });
+
+test("before the first run every admin tab shows a friendly empty state, not an error", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue(me({ is_admin: true, roles: ["admin-aim"] }));
+  vi.spyOn(adminApi, "sloReport").mockResolvedValue(null);
+  vi.spyOn(adminApi, "reviewQueue").mockResolvedValue({ run: null, counts: { open: 0, escalated: 0, resolved: 0 }, items: [] });
+  renderWithProviders(<OperationsPage />);
+  expect(await screen.findByText("No evaluation run yet")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "SLOs" }));
+  expect(await screen.findByText("No evaluation run yet")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "Reviewer" }));
+  expect(await screen.findByText(/Nothing to review/)).toBeInTheDocument();
+  expect(screen.queryByText(/couldn't load/i)).not.toBeInTheDocument();
+});
+
+test("a report row without a failing list (the production crash, 11 Dec) still renders", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue(me({ is_admin: true, roles: ["admin-aim"] }));
+  const old = { ...REPORT.slo.plan_latency } as Partial<SloReport["slo"][string]>;
+  delete old.failing;
+  vi.spyOn(adminApi, "sloReport").mockResolvedValue({ ...REPORT, slo: { plan_latency: old as SloReport["slo"][string] } });
+  renderWithProviders(<OperationsPage />);
+  fireEvent.click(await screen.findByRole("tab", { name: "SLOs" }));
+  expect(await screen.findByText("46.2 s")).toBeInTheDocument();
+  expect(screen.queryByText(/couldn't load/i)).not.toBeInTheDocument();
+});
+
+test("a server problem says so kindly and offers Try again", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue(me({ is_admin: true, roles: ["admin-aim"] }));
+  const report = vi.spyOn(adminApi, "sloReport").mockRejectedValueOnce(new Error("boom")).mockResolvedValue(REPORT);
+  renderWithProviders(<OperationsPage />);
+  expect(await screen.findByText(/couldn't reach the server/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("$0.47")).toBeInTheDocument();
+  expect(report).toHaveBeenCalledTimes(2);
+});

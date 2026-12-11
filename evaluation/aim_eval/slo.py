@@ -63,7 +63,7 @@ def compute(items: list[dict[str, Any]], latencies: dict[str, list[float]]) -> d
         row: dict[str, Any] = {"label": label, "group": group, "kind": kind, "target": target}
         if kind == "seconds":
             values = latencies.get("first" if key == "first_response_latency" else "plan", [])
-            row.update(measured=len(values), blocked=0)
+            row.update(measured=len(values), blocked=0, failing=[])  # the page reads failing on every row
             if not values:
                 row.update(value=None, status="BLOCKED", note="no timed runs")
             else:

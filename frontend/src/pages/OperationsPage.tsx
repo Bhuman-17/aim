@@ -12,6 +12,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError } from "../api/apiClient";
+import { EmptyState } from "../components/common/EmptyState";
 import { adminApi } from "../api/pilotApi";
 import { useMe } from "../hooks/usePilotData";
 import type { ReviewItem, ReviewStatus, SloEntry, SloReport, SloStatus } from "../types/api";
@@ -53,9 +54,28 @@ function StatusBadge({ status }: { status: SloStatus }) {
 }
 
 function loadError(error: unknown): string {
-  if (error instanceof ApiError && error.status === 404) return "No evaluation run yet. Run evaluation/run_evals.py first.";
-  if (error instanceof ApiError && error.status === 403) return "Your role can't see this.";
-  return "Couldn't load. Please refresh.";
+  if (error instanceof ApiError && error.status === 403) return "Your role can't see this part of Operations.";
+  return "Operations couldn't reach the server just now. Please try again in a moment.";
+}
+
+function LoadProblem({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div role="alert" className={`${card} flex flex-col items-start gap-3 sm:flex-row sm:items-center`}>
+      <p className="flex-1 text-sm text-care-ink">{loadError(error)}</p>
+      <button type="button" onClick={onRetry} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium">
+        Try again
+      </button>
+    </div>
+  );
+}
+
+function NoRunYet() {
+  return (
+    <EmptyState title="No evaluation run yet">
+      The SLO table and costs appear here after the first full evaluation run (evaluation/run_evals.py). Live users are never
+      measured here.
+    </EmptyState>
+  );
 }
 
 export function OperationsPage() {
@@ -103,17 +123,18 @@ export function OperationsPage() {
 function ReportTabs({ tab }: { tab: Tab }) {
   const report = useQuery({ queryKey: ["admin", "slo-report"], queryFn: adminApi.sloReport, retry: false });
   if (report.isPending) return <p role="status" className="text-muted">Loading the latest run…</p>;
-  if (report.error) return <p className={`${card} text-sm text-care-ink`}>{loadError(report.error)}</p>;
+  if (report.error) return <LoadProblem error={report.error} onRetry={() => void report.refetch()} />;
+  if (!report.data) return <NoRunYet />;
   return tab === "Admin" ? <AdminTab report={report.data} /> : <SloTab report={report.data} />;
 }
 
 function AdminTab({ report }: { report: SloReport }) {
-  const finished = new Date(report.finished);
+  const finished = report.finished ? new Date(report.finished).toLocaleString() : "time unknown";
   const tokens = Object.entries(report.cost.tokens ?? {});
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Last run" value={report.run} hint={`${finished.toLocaleString()} · ${report.commit}`} />
+        <Tile label="Last run" value={report.run} hint={report.commit ? `${finished} · ${report.commit}` : finished} />
         <Tile label="Spent" value={`$${report.cost.spent_usd.toFixed(2)}`} hint={`cap $${report.cost.cap_usd.toFixed(2)}`} />
         <Tile label="Model calls" value={String(report.cost.calls)} hint={Object.values(report.models).join(" · ")} />
         <Tile
@@ -127,6 +148,9 @@ function AdminTab({ report }: { report: SloReport }) {
           Tokens by model
         </h2>
         <div className="mt-2 overflow-x-auto">
+          {tokens.length === 0 ? (
+            <p className="text-sm text-muted">This run didn't record tokens.</p>
+          ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted">
@@ -149,6 +173,7 @@ function AdminTab({ report }: { report: SloReport }) {
               ))}
             </tbody>
           </table>
+          )}
         </div>
       </section>
       <p className="text-xs text-muted">
@@ -176,6 +201,11 @@ function SloTab({ report }: { report: SloReport }) {
     list.push(entry);
     groups.set(entry[1].group, list);
   }
+  if (groups.size === 0) {
+    return (
+      <EmptyState title="No SLOs in this run">The last run measured nothing against a target. Run the full evaluation to fill this in.</EmptyState>
+    );
+  }
   return (
     <div className="flex flex-col gap-4">
       {[...groups.entries()].map(([group, entries]) => (
@@ -188,9 +218,10 @@ function SloTab({ report }: { report: SloReport }) {
                 <span className="tabular-nums text-muted">target {targetText(slo)}</span>
                 <span className="w-20 text-right font-semibold tabular-nums">{slo.display ?? "–"}</span>
                 <StatusBadge status={slo.status} />
-                {slo.failing.length > 0 && (
-                  <span className="w-full text-xs text-muted">Failing: {slo.failing.slice(0, 12).join(", ")}</span>
+                {(slo.failing ?? []).length > 0 && (
+                  <span className="w-full text-xs text-muted">Failing: {(slo.failing ?? []).slice(0, 12).join(", ")}</span>
                 )}
+                {slo.status === "BLOCKED" && slo.note && <span className="w-full text-xs text-muted">Not measured: {slo.note}</span>}
               </li>
             ))}
           </ul>
@@ -216,7 +247,7 @@ function ReviewerTab() {
   const [view, setView] = useState<"todo" | "resolved">("todo");
   const queue = useQuery({ queryKey: ["admin", "review-queue"], queryFn: () => adminApi.reviewQueue(), retry: false });
   if (queue.isPending) return <p role="status" className="text-muted">Loading the review queue…</p>;
-  if (queue.error) return <p className={`${card} text-sm text-care-ink`}>{loadError(queue.error)}</p>;
+  if (queue.error) return <LoadProblem error={queue.error} onRetry={() => void queue.refetch()} />;
   const { items, run, counts } = queue.data;
   const shown = items.filter((i) => (view === "resolved" ? i.status === "resolved" : i.status !== "resolved"));
   return (
@@ -240,7 +271,11 @@ function ReviewerTab() {
         </div>
       </div>
       {shown.length === 0 ? (
-        <p className="text-sm text-muted">{view === "todo" ? "Nothing to review." : "Nothing resolved yet."}</p>
+        <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted">
+          {view === "todo"
+            ? "Nothing to review. 👎 feedback, safety refusals (category only) and failed eval items land here."
+            : "Nothing resolved yet."}
+        </p>
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {shown.map((item) => (

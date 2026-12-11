@@ -10,7 +10,7 @@ import pytest
 
 from app.core import roles
 from app.core.config import Settings
-from app.core.errors import ForbiddenError, NotFoundError
+from app.core.errors import ForbiddenError
 from app.core.user_context import UserContext
 from app.services import admin_service
 
@@ -33,11 +33,45 @@ def test_admin_gets_the_report(tmp_path):
     assert admin_service.latest_slo_report(ctx("admin-aim"), path)["run"] == "baseline"
 
 
-def test_others_get_403_and_no_report_is_404(tmp_path):
+def test_others_get_403_and_no_report_is_none(tmp_path):
     with pytest.raises(ForbiddenError):
         admin_service.latest_slo_report(ctx("user-aim"), tmp_path / "x.json")
-    with pytest.raises(NotFoundError):
-        admin_service.latest_slo_report(ctx("admin-aim"), tmp_path / "missing.json")
+    assert admin_service.latest_slo_report(ctx("admin-aim"), tmp_path / "missing.json") is None
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json", encoding="utf-8")
+    assert admin_service.latest_slo_report(ctx("admin-aim"), broken) is None
+
+
+def test_speed_rows_without_failing_no_longer_break_the_page(tmp_path):
+    """Production crash, 11 Dec 2026: the speed SLO rows had no `failing` list and the SLO tab threw."""
+    path = tmp_path / "slo_latest.json"
+    speed = {
+        "label": "Full plan latency (p95)",
+        "group": "Speed",
+        "kind": "seconds",
+        "target": 30,
+        "measured": 44,
+        "value": 284.16,
+        "status": "FAIL",
+        "display": "284.16 s",
+    }
+    blocked = {"label": "Routing", "kind": "rate", "target": 90, "status": "BLOCKED", "note": "no items"}
+    path.write_text(
+        json.dumps({"run": "night", "slo": {"plan_latency": speed, "routing": blocked}}), encoding="utf-8"
+    )
+    report = admin_service.latest_slo_report(ctx("admin-aim"), path)
+    assert report is not None
+    for row in report["slo"].values():
+        assert isinstance(row["failing"], list) and row["group"] and row["status"] in admin_service.STATUSES
+    assert report["slo"]["routing"]["display"] is None and report["slo"]["routing"]["group"] == "Other"
+    assert report["counts"] == {"PASS": 0, "LIMITED": 0, "FAIL": 1, "BLOCKED": 1}
+    assert report["cost"] == {"spent_usd": 0.0, "cap_usd": 0.0, "calls": 0, "tokens": {}}
+
+
+def test_the_shipped_report_is_complete_after_normalising():
+    report = admin_service.latest_slo_report(ctx("admin-aim"))
+    assert report is not None and report["slo"]
+    assert all(isinstance(r["failing"], list) for r in report["slo"].values())
 
 
 def test_failed_eval_items_carry_no_admin_data(tmp_path):

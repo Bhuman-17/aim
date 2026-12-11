@@ -64,7 +64,7 @@ def review_queue(
     roles.require_reviewer(ctx)
     if status is not None and status not in STATUSES:
         raise NotFoundError("Review status")
-    run, failed = admin_service.failed_eval_items(report)
+    run, failed = admin_service.failed_eval_items(report, ctx.db)
     review_repository.add_eval_items(
         ctx.db,
         [

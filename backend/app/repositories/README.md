@@ -12,6 +12,7 @@ All SQL lives here (`<subject>_repository.py`). Functions take a database sessio
 - `demo_repository.py`: clears the demo login's own goals, events, facts and chats before `services/demo_service.py` writes the demo again.
 - `notification_repository.py`: add, latest, unread count, mark read (one or all).
 - `reminder_repository.py`: user ids for the reminder job (SECURITY DEFINER, ids only), a user's planned sessions in a window, insert-if-new on the unique dedupe key (migration 0014).
+- `eval_report_repository.py`: `eval_reports` (migration 0019): the newest evaluation SLO report (admins and reviewers read under RLS); `add()` is for the owner role only (run_evals.py, scripts/publish_slo_report.py).
 - `review_repository.py`: `feedback` and `review_items` (migration 0015); a user's 👎 and refusal categories enter the queue through `app_queue_review()` (SECURITY DEFINER); reviewers read and update under RLS via `app.roles`.
 - `chat_repository.py`: past chats (migration 0016): get / create / list with search over titles and messages, add transcript items, items in order, delete.
 - `goal_revision_repository.py`: goal revisions (migration 0017): add / get / list / latest applied, plus the goal's sessions and the deletes an edit needs.

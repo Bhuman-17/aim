@@ -107,7 +107,7 @@ export const planChangesApi = {
 };
 
 export const adminApi = {
-  sloReport: () => apiRequest<SloReport>("/admin/slo-report"),
+  sloReport: () => apiRequest<{ report: SloReport | null }>("/admin/slo-report").then((r) => r.report),
   reviewQueue: (status?: ReviewStatus) =>
     apiRequest<ReviewQueue>(`/admin/review-queue${status ? `?status=${status}` : ""}`),
   act: (itemId: string, action: "resolve" | "escalate", note: string) =>
