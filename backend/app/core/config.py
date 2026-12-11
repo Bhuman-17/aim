@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     llm_model_smart: str = "gpt-5-mini"
     llm_model_fast: str = "gpt-5-mini"
+    # The Critic (it runs while the plan is already on screen): empty = the SMART model. Pick the cheapest
+    # model that keeps plan_quality >= 80% in evaluation/run_evals.py.
+    llm_model_critic: str = ""
+    llm_critic_effort: str = "minimal"
     embedding_model: str = "text-embedding-3-small"
     chat_reasoning_effort: str = "low"
     chat_agent_planner_effort: str = "medium"

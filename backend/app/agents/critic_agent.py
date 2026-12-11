@@ -21,6 +21,7 @@ so nothing is ever booked without the user's tap (approval_mode "ask").
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage
@@ -37,6 +38,25 @@ from app.core.disclaimers import REFUSAL
 
 MAX_REVISIONS = 1
 DONE_MESSAGE = "Done! Your plan is in your calendar. You can move any session there, and I'll keep the order."
+
+
+def screen_early(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
+    """The quick safety screen that lets the plan show while the Critic is still checking it (decision
+    of 11 Dec 2026): the moderation endpoint on every step's text (about a second, free). Anything it
+    flags waits for the full Critic. A fix-up pass is never shown early: its plan comes with the result.
+    If the Critic later finds the plan unsafe, the plan on screen is replaced by the refusal."""
+    draft = state.get("draft")
+    if draft is None or state.get("revisions", 0) > 0:
+        return {"early_preview": False}
+    text = "\n".join(
+        [
+            draft["title"],
+            draft.get("summary", ""),
+            *(f"{s['title']}: {s['description']}" for s in draft["steps"]),
+        ]
+    )
+    flagged = deps_from(config).llm.moderate(text).flagged
+    return {"early_preview": not flagged}
 
 
 def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
@@ -56,7 +76,7 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         facts=", ".join(f"{k}: {v}" for k, v in state.get("extracted", {}).items()) or "(none)",
         playbook_rules=rules_text(chosen(state.get("playbooks"))),
     )
-    out = deps.llm.structured(Tier.SMART, CriticOutput, system, [HumanMessage(prompt)])
+    out = deps.llm.structured(Tier.CRITIC, CriticOutput, system, [HumanMessage(prompt)])
     # The Critic's view of the goal itself (labels and short text only); plan_service adds the time check.
     hint = {
         "label": out.feasibility,
@@ -76,11 +96,18 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     revisions = state.get("revisions", 0)
     can_improve = (not out.approved and out.must_revise) or (no_source and state.get("sources"))
     if can_improve and revisions < MAX_REVISIONS:
+        fix = fix_only(draft, out)
         note = "\n".join([*out.issues, *no_source, out.revision_instructions]).strip()
+        if fix:
+            note += (
+                f"\nChange ONLY steps {', '.join(map(str, fix))}. Keep every other step exactly as it is, "
+                "with the same number of steps in the same order."
+            )
         reason = "must_revise" if out.must_revise and not out.approved else "missing sources"
         return {
             "revisions": revisions + 1,
             "revision_note": note,
+            "revision_keep": {"draft": reviewed, "fix": fix} if fix else None,
             "revision_reasons": [*state.get("revision_reasons", []), f"{reason}: {note}"[:400]],
             "phase": "revise",
             "draft": reviewed,
@@ -88,6 +115,17 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
 
     # The user sees only the missing-source flags; the Critic's other notes were used for the revision.
     return {"critic_flags": no_source, "phase": "approval", "draft": reviewed}
+
+
+def fix_only(draft: Mapping[str, Any], out: CriticOutput) -> list[int]:
+    """The steps a revision may change: the Critic's failing steps plus steps without a source. Empty
+    means the whole plan (an essential step missing, broken order): then everything may change."""
+    positions = {s["position"] for s in draft["steps"]}
+    failing = {p for p in out.failing_steps if p in positions}
+    if out.must_revise and not out.approved and not failing:
+        return []
+    failing |= {s["position"] for s in draft["steps"] if not s["source_ref"]}
+    return sorted(failing) if failing and failing != positions else []
 
 
 def await_approval(state: PilotState) -> dict[str, Any]:

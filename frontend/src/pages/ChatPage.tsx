@@ -49,7 +49,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
   // "Talk to AIm": what was said goes to the chat like typed text; a clear "approve" approves the
   // waiting plan (the same as the button). The newest thing AIm said is what it speaks.
   const onSaid = (said: string) => {
-    if (chat.plan && isApproval(said)) void chat.approve();
+    if (chat.plan && !chat.plan.checking && isApproval(said)) void chat.approve();
     else void chat.send(said, attached);
   };
   const lastReply = [...chat.entries].reverse().find((e) => e.type === "text" && e.role === "assistant");

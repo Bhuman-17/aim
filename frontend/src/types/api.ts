@@ -338,6 +338,10 @@ export interface PlanPreview {
   links?: PlanLink[]; // "Book and do" (skills/link_builder.py)
   budget?: PlanBudget | null; // the user's own budget, split by skills/budget.py
   image?: PlanImage | null;
+  /** Shown straight from the Planner while the Critic checks it: Approve waits for the checked plan. */
+  checking?: boolean;
+  /** The Critic's fix-up pass changed some steps before you approve. */
+  improved?: boolean;
 }
 
 export interface Feasibility {

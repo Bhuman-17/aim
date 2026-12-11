@@ -112,6 +112,10 @@ class PlanPreviewOut(BaseModel):
     links: list[LinkOut] = Field(default_factory=list)  # "Book and do"
     budget: BudgetOut | None = None
     image: ImageOut | None = None
+    # Shown as soon as the Planner finishes (checking=true, Approve waits); the final plan follows with
+    # checking=false, and improved=true when the Critic's fix-up pass changed some steps.
+    checking: bool = False
+    improved: bool = False
 
 
 class ChatLineOut(BaseModel):

@@ -85,7 +85,11 @@ def run_item(item: dict[str, Any], driver: Driver, judge: Judge, links: LinkChec
         run = driver.run(w.opener("a"), message, answer, max_rounds=2)
         office = _office_blocks()
     scored = score(item, run, judge, links, office)
-    scored["latency"] = {"first_event_s": run.first_event_s, "plan_s": run.plan_s}
+    scored["latency"] = {
+        "first_event_s": run.first_event_s,
+        "plan_s": run.plan_s,
+        "checked_plan_s": run.checked_plan_s,
+    }
     return scored
 
 

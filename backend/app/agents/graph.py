@@ -83,7 +83,7 @@ def _after_recheck(state: PilotState) -> str:
 
 
 def _after_curriculum(state: PilotState) -> str:
-    return "ask_questions" if state.get("pending_questions") else "critic"
+    return "ask_questions" if state.get("pending_questions") else "early_screen"
 
 
 def _after_critic(state: PilotState) -> str:
@@ -114,6 +114,7 @@ def build_graph(
     graph.add_node("ask_questions", clarifier_agent.ask_questions)
     graph.add_node("research", curriculum_agent.research)
     graph.add_node("curriculum", curriculum_agent.build_steps)
+    graph.add_node("early_screen", critic_agent.screen_early)
     graph.add_node("critic", critic_agent.review)
     graph.add_node("await_approval", critic_agent.await_approval)
     graph.add_node("start_edit", critic_agent.start_edit)
@@ -132,7 +133,8 @@ def build_graph(
     graph.add_edge("ask_questions", "safety_recheck")
     graph.add_conditional_edges("safety_recheck", _after_recheck, ["clarifier", "critic", "curriculum", END])
     graph.add_edge("research", "curriculum")
-    graph.add_conditional_edges("curriculum", _after_curriculum, ["ask_questions", "critic"])
+    graph.add_conditional_edges("curriculum", _after_curriculum, ["ask_questions", "early_screen"])
+    graph.add_edge("early_screen", "critic")
     graph.add_conditional_edges("critic", _after_critic, ["curriculum", "await_approval", END])
     graph.add_conditional_edges("await_approval", _after_approval, ["safety_recheck", END])
     return graph.compile(checkpointer=checkpointer)

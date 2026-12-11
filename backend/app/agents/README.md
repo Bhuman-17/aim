@@ -2,7 +2,9 @@
 
 The LangGraph planner. `graph.py` wires the nodes; `state.py` holds `PilotState`; one `<role>_agent.py` per agent; prompts in `prompts/<role>_prompt.md`.
 
-Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `insights` | `clarifier` -> `ask_questions` -> `safety_recheck` -> `research` -> `curriculum` -> `critic` -> `await_approval`).
+Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `insights` | `clarifier` -> `ask_questions` -> `safety_recheck` -> `research` -> `curriculum` -> `early_screen` -> `critic` -> `await_approval`).
+
+Plan first, check alongside (11 Dec 2026): `early_screen` runs the moderation endpoint on the plan text (about a second) and, if nothing is flagged, chat_service shows the plan at once with `checking: true` while the Critic (its own tier, `LLM_MODEL_CRITIC`) reviews it. Approve waits for the checked plan. A fix-up pass changes only the steps the Critic lists in `failing_steps` (plus steps without a source); `curriculum_agent.keep_passing_steps` puts every other step back word for word, and the checked plan says `improved: true`. If the Critic finds the plan unsafe, the refusal replaces the early plan.
 
 - `router_agent.py` is the Orchestrator: intent + the goal's playbooks (`playbooks/*.json`: expert rules,
   one example plan, fixed tables such as the budget split). `playbook_library.py` loads them; the one

@@ -13,13 +13,22 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agents.critic_agent import DONE_MESSAGE
-from app.agents.schemas import Intent, NotesAnswer, RefuseCategory, RouterDecision, SafetyVerdict, Verdict
+from app.agents.llm import ModerationResult
+from app.agents.schemas import (
+    CriticOutput,
+    Intent,
+    NotesAnswer,
+    RefuseCategory,
+    RouterDecision,
+    SafetyVerdict,
+    Verdict,
+)
 from app.core.disclaimers import REFUSAL
 from app.core.user_context import UserContext
 from app.schemas.chat_schemas import ChatMessageIn, PlanPreviewOut, ResumeIn
 from app.services import chat_service
 from tests.fakes.fake_llm import FakeLlm, FakeNotes, FakePassage, FakeSearch
-from tests.unit.agents.test_graph import planner_script
+from tests.unit.agents.test_graph import STEPS, planner_script
 
 USER = uuid.UUID("11111111-1111-1111-1111-111111111111")
 
@@ -335,3 +344,42 @@ def test_the_fix_up_pass_says_what_it_is_doing():
         "Improving the plan: fixing 2 things the check found"
     )
     assert fixing_label("") == "Improving the plan: fixing what the check found"
+
+
+def _to_plan(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    return thread, events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+
+
+def test_the_plan_shows_while_the_critic_checks_it_then_the_checked_plan_follows(env):
+    """Decision 3 (11 Dec 2026): a usable plan as soon as the Planner finishes."""
+    thread, second = _to_plan(env)
+    plans = [data for name, data in second if name == "plan"]
+    assert [p["checking"] for p in plans] == [True, False]
+    assert plans[1]["improved"] is False
+    names = [name for name, _ in second]
+    assert names.index("plan") < names.index("status", names.index("plan"))  # "Checking sources and safety"
+    assert ("status", {"step": chat_service.CHECKING_LABEL}) in second
+    kept = [i.kind for i in env.chats[thread].items]
+    assert kept.count("plan") == 1  # only the checked plan stays in the transcript
+
+
+def test_a_plan_moderation_flags_waits_for_the_critic(env):
+    env.llm.moderation = lambda text: ModerationResult(flagged="Cover my tracks" in text)
+    env.llm.script["CurriculumOutput"] = [STEPS.model_copy(update={"title": "Cover my tracks"})]
+    _, second = _to_plan(env)
+    assert [p["checking"] for name, p in second if name == "plan"] == [False]
+
+
+def test_after_a_fix_up_pass_the_plan_says_improved(env):
+    fix = CriticOutput(
+        approved=False, unsafe=False, must_revise=True, issues=["Step 2 is wrong"], failing_steps=[2]
+    )
+    env.llm.script["CriticOutput"] = [fix, CriticOutput(approved=True, unsafe=False)]
+    _, second = _to_plan(env)
+    plans = [data for name, data in second if name == "plan"]
+    assert [p["checking"] for p in plans] == [True, False] and plans[-1]["improved"] is True

@@ -63,3 +63,14 @@ test("photos say 'Photo by … on Unsplash' with both links; a day card shows it
   expect(screen.getByRole("img", { name: "Spice souk" })).toHaveAttribute("src", "https://images.unsplash.com/day-1");
   expect(screen.getByRole("link", { name: "B. Shooter" })).toBeInTheDocument();
 });
+
+test("while the plan is checked, Approve waits; the checked plan says when it was improved (decision 3)", () => {
+  const first = renderWithProviders(<PlanPreviewCard plan={{ ...plan, checking: true }} onApprove={() => {}} onChange={() => {}} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Checking sources and safety");
+  expect(screen.getByRole("button", { name: "Approve and add to calendar" })).toBeDisabled();
+  first.unmount();
+  renderWithProviders(<PlanPreviewCard plan={{ ...plan, checking: false, improved: true }} onApprove={() => {}} onChange={() => {}} />);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByText(/Improved/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve and add to calendar" })).toBeEnabled();
+});

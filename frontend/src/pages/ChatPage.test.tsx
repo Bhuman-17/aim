@@ -421,3 +421,18 @@ test("a step that comes back (the fix-up pass) is shown again without a duplicat
   expect(steps.map((li) => li.textContent)).toEqual(["✓ Building your plan", "✓ Checking the plan", "Building your plan"]);
   expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
 });
+
+test("the early plan shows at once; a refusal from the check takes it away", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "plan", data: { ...PLAN, checking: true } },
+      { event: "message", data: { text: "I can't help plan that." } },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: null } },
+    ]),
+  );
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "x" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("I can't help plan that.")).toBeInTheDocument();
+  expect(screen.queryAllByRole("article", { name: "Plan preview" })).toHaveLength(0);
+});

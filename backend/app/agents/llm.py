@@ -33,6 +33,7 @@ from app.core.usage_limit import Budget
 class Tier(StrEnum):
     SMART = "smart"
     FAST = "fast"
+    CRITIC = "critic"  # its own model (LLM_MODEL_CRITIC), cheapest that passes the evals
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,13 @@ class OpenAIGateway:
                 model=settings.llm_model_fast,
                 api_key=settings.openai_api_key,
                 reasoning_effort=settings.chat_reasoning_effort,
+                timeout=60,
+                max_retries=2,
+            ),
+            Tier.CRITIC: ChatOpenAI(
+                model=settings.llm_model_critic or settings.llm_model_smart,
+                api_key=settings.openai_api_key,
+                reasoning_effort=settings.llm_critic_effort,
                 timeout=60,
                 max_retries=2,
             ),

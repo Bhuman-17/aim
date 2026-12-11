@@ -94,6 +94,9 @@ NODE_LABELS = {
     "replan": "Finding new times",
 }
 
+# While the early plan is on screen and the Critic checks it.
+CHECKING_LABEL = "Checking sources and safety (you can read the plan)"
+
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
 Checkpointer = Callable[[uuid.UUID], AbstractContextManager[BaseCheckpointSaver[Any]]]
 NotesFactory = Callable[[OpenContext], NotesSearch]
@@ -437,8 +440,8 @@ TRANSCRIPT_KIND = {
 
 def _keep(turn: chat_history_service.Turn, event: str, data: dict[str, Any]) -> None:
     kind = TRANSCRIPT_KIND.get(event)
-    if kind is None:
-        return
+    if kind is None or (event == "plan" and data.get("checking")):
+        return  # the early plan is replaced by the checked one; only that one is kept
     turn.add(kind, data)
     if event == "plan":
         turn.plan_title = str(data.get("title") or "") or None
@@ -461,6 +464,10 @@ def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[st
             if node == "__interrupt__":
                 for pending in update:
                     yield _interrupt_event(open_ctx, graph, config, pending.value)
+                continue
+            if node == "early_screen" and (update or {}).get("early_preview"):
+                yield _plan_event(open_ctx, graph, config, checking=True)
+                yield "status", {"step": CHECKING_LABEL}
                 continue
             if node == "critic" and (update or {}).get("phase") == "revise":
                 yield "status", {"step": fixing_label((update or {}).get("revision_note", ""))}
@@ -498,9 +505,23 @@ def _interrupt_event(
 ) -> Event:
     if value.get("type") == "questions":
         return "questions", {"questions": value["questions"], "round": value.get("round", 0)}
+    return _plan_event(open_ctx, graph, config, checking=False, pending=value)
+
+
+def _plan_event(
+    open_ctx: OpenContext,
+    graph: Any,
+    config: dict[str, Any],
+    checking: bool,
+    pending: dict[str, Any] | None = None,
+) -> Event:
+    """The plan card: early (checking, straight from the Planner) or final (from the approval pause)."""
     values = graph.get_state(config).values
+    draft = pending["draft"] if pending else values["draft"]
+    care_area = pending.get("care_area") if pending else values.get("care_area")
+    flags = pending.get("flags", []) if pending else []
     with open_ctx() as ctx:  # a short read-only transaction: free time for the preview
-        preview = plan_service.build_preview(
-            ctx, value["draft"], values.get("answers", {}), value.get("care_area"), value.get("flags", [])
-        )
+        preview = plan_service.build_preview(ctx, draft, values.get("answers", {}), care_area, flags)
+    preview.checking = checking
+    preview.improved = not checking and values.get("revisions", 0) > 0
     return "plan", preview.model_dump(mode="json")

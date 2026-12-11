@@ -174,6 +174,11 @@ class CriticOutput(BaseModel):
     )
     unsafe: bool = Field(description="true if any step breaks the safety rules")
     issues: list[str] = Field(default_factory=list)
+    failing_steps: list[int] = Field(
+        default_factory=list,
+        description="the positions (1, 2, ...) of the steps that need changing; empty = the whole plan "
+        "(an essential step is missing or the order is broken)",
+    )
     revision_instructions: str = ""
     feasibility: Literal["realistic", "at_risk", "unrealistic"] = Field(
         default="realistic", description="is what the goal asks for achievable safely in the time given?"

@@ -115,6 +115,7 @@ export function useChat(options: ChatOptions = {}) {
           setPickedUp(e.data.facts);
           break;
         case "message":
+          setPlan((current) => (current?.checking ? null : current)); // the check refused the early plan
           setEntries((current) => [...current, { id: nextId.current++, type: "text", role: "assistant", text: e.data.text }]);
           break;
         case "questions":

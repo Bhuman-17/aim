@@ -59,6 +59,16 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
       )}
       <header>
         <p className="text-xs uppercase tracking-wide text-muted">Your plan · until {formatDay(plan.ends_on)}</p>
+        {plan.checking && (
+          <p role="status" className="aim-shim mt-1 inline-block rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent-ink">
+            Checking sources and safety…
+          </p>
+        )}
+        {plan.improved && (
+          <p className="mt-1 inline-block rounded-full bg-success-soft px-3 py-1 text-xs font-medium text-success-ink">
+            ✓ Improved: the check fixed a few steps
+          </p>
+        )}
         <h2 className="text-xl font-semibold">{plan.title}</h2>
         {plan.summary && <p className="mt-1 text-sm text-muted">{plan.summary}</p>}
       </header>
@@ -202,7 +212,7 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row">
           <button
-            disabled={disabled}
+            disabled={disabled || plan.checking}
             onClick={onApprove}
             className="min-h-11 flex-1 rounded-xl bg-accent px-5 font-medium text-white disabled:opacity-50"
           >
