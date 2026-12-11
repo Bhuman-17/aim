@@ -154,6 +154,8 @@ class ChatHistoryOut(BaseModel):
     lines: list[ChatLineOut]
     questions: list[dict[str, Any]] | None = None
     round: int = 0
+    assumed: list[dict[str, Any]] = Field(default_factory=list)  # "I assumed..." chips
+    optional: bool = False  # the pending questions are the optional extras
     plan: PlanPreviewOut | None = None
     goal_id: str | None = None  # set once the plan was booked
     picked_up: list[dict[str, str]] = Field(default_factory=list)  # facts AIm took from the user's words

@@ -229,6 +229,8 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
             onSubmit={chat.answer}
             initial={chat.changing ?? undefined}
             onCancel={chat.changing ? chat.cancelChange : undefined}
+            assumed={chat.changing ? [] : chat.questionMeta.assumed}
+            optional={!chat.changing && chat.questionMeta.optional}
           />
         )}
         {chat.plan && (

@@ -139,6 +139,12 @@ class ClarifierOutput(BaseModel):
         default=None, description="ONE question when what the user said contradicts itself"
     )
     questions: list[ClarifierQuestion] = Field(default_factory=list, max_length=5)
+    extras: list[ClarifierQuestion] = Field(
+        default_factory=list,
+        max_length=4,
+        description="up to 4 OPTIONAL questions that would tailor the plan further (pace, food, must-sees, "
+        "evenings...); the user may skip them, so never put anything the plan needs here",
+    )
 
 
 class CurriculumStep(BaseModel):

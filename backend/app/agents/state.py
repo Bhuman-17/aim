@@ -63,6 +63,14 @@ class PilotState(TypedDict, total=False):
     model_round_needed: bool  # round 1 asked about a contradiction / past date: the model looks again
     answers: dict[str, str]
     extracted: dict[str, str]  # facts the user already gave (destination, start_date, budget_inr, ...)
+    assumed: list[
+        dict[str, Any]
+    ]  # "I assumed..." chips: memory facts and playbook defaults (skills/assumptions.py)
+    extra_questions: list[
+        dict[str, Any]
+    ]  # up to 4 optional questions, offered after round 1 ("Answer 4 more")
+    extras_offered: bool
+    pending_optional: bool  # the pending questions are the optional extras (the user may skip them)
     # Research + Curriculum + Critic
     sources: list[dict[str, Any]]  # web results ("kind": "url") and note passages ("kind": "document")
     draft: PlanDraft | None

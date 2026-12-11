@@ -31,6 +31,9 @@ STEP 2 - ASK only what is still missing and would change the plan:
 - Each question: 2-4 short tap options (1-4 words). Set multi_select=true when several answers can
   apply at once (activities, subjects covered, weak areas, interests). The app adds an "Other" box.
 - Never ask for sensitive personal data (ID numbers, passwords, bank details, health records).
+- Ask the questions that change the plan MOST first ("Round 1"). Then, in `extras`, give up to 4 OPTIONAL
+  questions that would only tailor it further (pace, food, must-sees, evenings, music, study style...);
+  the user may skip them, so nothing the plan needs goes there, and never repeat a round-1 question.
 
 Also choose goal_title (short), domain (free text, e.g. "exam prep", "wedding") and plan_shape:
 - effort: a fixed amount of work before a deadline (exams, a coding project, a thesis).

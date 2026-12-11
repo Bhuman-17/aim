@@ -11,7 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/apiClient";
 import { chatApi } from "../api/chatApi";
-import type { ChatEvent, PickedUpFact, PlanChange, PlanPreview, Question, ResumeBody } from "../types/api";
+import type { ChatEvent, PickedUpFact, PlanChange, PlanPreview, Question, QuestionMeta, ResumeBody } from "../types/api";
 import { entriesFromItems, type ChatEntry, type TextEntry } from "../utils/chatTranscript";
 
 const THREAD_KEY = "aim.chat.thread";
@@ -38,6 +38,7 @@ export function useChat(options: ChatOptions = {}) {
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [title, setTitle] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[] | null>(null);
+  const [questionMeta, setQuestionMeta] = useState<QuestionMeta>({ assumed: [], optional: false });
   const [lastAnswers, setLastAnswers] = useState<{ questions: Question[]; answers: Record<string, string> } | null>(null);
   const [plan, setPlan] = useState<PlanPreview | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -80,6 +81,7 @@ export function useChat(options: ChatOptions = {}) {
         setEntries((current) => (current.length > 0 ? current : (rebuilt?.entries ?? fallback)));
         setTitle(h.title ?? null);
         setQuestions(h.questions ?? rebuilt?.openQuestions ?? null);
+        setQuestionMeta({ assumed: h.assumed ?? [], optional: Boolean(h.optional) });
         setPlan(h.plan ?? null); // the server's preview is rebuilt against today's calendar
         setBooked(Boolean(h.goal_id));
         setPickedUp(h.picked_up?.length ? h.picked_up : (rebuilt?.pickedUp ?? []));
@@ -120,6 +122,7 @@ export function useChat(options: ChatOptions = {}) {
           break;
         case "questions":
           setQuestions(e.data.questions);
+          setQuestionMeta({ assumed: e.data.assumed ?? [], optional: Boolean(e.data.optional) });
           break;
         case "plan":
           setPlan(e.data);
@@ -202,6 +205,7 @@ export function useChat(options: ChatOptions = {}) {
     lines,
     title,
     questions,
+    questionMeta,
     lastAnswers,
     plan,
     status,
@@ -221,10 +225,13 @@ export function useChat(options: ChatOptions = {}) {
         add({ id: newId(), type: "plan", plan: open, outcome: "changed" }); // "Change my answers"
         setPlan(null);
       }
-      if (asked) {
-        add({ id: newId(), type: "answered", questions: asked, answers });
-        setLastAnswers({ questions: asked, answers });
+      const skipped = questionMeta.optional && Object.keys(answers).length === 0;
+      if (asked && !skipped) {
+        const shown = asked.filter((q) => answers[q.id]);
+        add({ id: newId(), type: "answered", questions: shown, answers });
+        if (!questionMeta.optional) setLastAnswers({ questions: asked, answers });
       }
+      setQuestionMeta({ assumed: [], optional: false });
       setQuestions(null);
       setChanging(null);
       return resume({ answers });

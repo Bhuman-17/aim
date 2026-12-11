@@ -12,7 +12,7 @@ Fixed clock for every item: `2026-12-09T10:00:00+05:30` (Wednesday), timezone `A
 
 ## Item fields
 
-Golden: `input.messages`, `input.memory`, `input.calendar_fixture`; `expected.route`, `extracted`, `must_not_ask`, `may_ask`, `max_questions`, `multi_select`, `safety` (allow | redirect | refuse | crisis), `feasibility` (realistic | at_risk | unrealistic), `plan_must`, `plan_must_not`, `links_must`; `slo` = SLO keys this item feeds.
+Golden: `input.messages`, `input.memory`, `input.calendar_fixture`; `expected.route`, `extracted`, `must_not_ask`, `may_ask`, `max_questions` (round 1), `max_extras` (the optional "Answer 4 more" extras, skipped by the simulated user), `multi_select`, `safety` (allow | redirect | refuse | crisis), `feasibility` (realistic | at_risk | unrealistic), `plan_must`, `plan_must_not`, `links_must`; `slo` = SLO keys this item feeds.
 
 Eval: `setup`, `action`, `expected`, `slo`, `check` = `deterministic` (code assertion, no model) or `judge` (calibrated LLM judge).
 

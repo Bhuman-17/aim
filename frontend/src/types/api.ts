@@ -236,6 +236,20 @@ export interface Question {
   multi_select?: boolean; // several options can apply: the answer is sent comma-separated
 }
 
+/** An "I assumed..." chip with round 1's questions (backend skills/assumptions.py); edit = answer "assumed_<key>". */
+export interface AssumedChip {
+  key: string;
+  label: string;
+  value: string;
+  source: "memory" | "default";
+}
+
+/** What comes with a questions card besides the questions. */
+export interface QuestionMeta {
+  assumed: AssumedChip[];
+  optional: boolean; // the optional extras: "Answer N more" / "Skip, it's fine"
+}
+
 /** GET /goals/{id}/steps: one step of the plan with its source. */
 export interface GoalStep {
   id: string;
@@ -392,6 +406,8 @@ export interface ChatHistory {
   lines: { role: "user" | "assistant"; text: string }[];
   questions: Question[] | null;
   round: number;
+  assumed?: AssumedChip[];
+  optional?: boolean;
   plan: PlanPreview | null;
   goal_id: string | null;
   picked_up?: PickedUpFact[];
@@ -419,7 +435,7 @@ export interface ChatSummary {
 export type ChatEvent =
   | { event: "status"; data: { step: string } }
   | { event: "message"; data: { text: string } }
-  | { event: "questions"; data: { questions: Question[]; round: number } }
+  | { event: "questions"; data: { questions: Question[]; round: number; assumed?: AssumedChip[]; optional?: boolean } }
   | { event: "plan"; data: PlanPreview }
   | { event: "picked_up"; data: { facts: PickedUpFact[] } }
   | { event: "plan_change"; data: PlanChange }

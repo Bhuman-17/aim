@@ -28,7 +28,8 @@ without the booking.
 Events (each is "event: <name>" + one JSON "data:" line):
   status    {"step": "Checking your request"}     progress while agents work
   message   {"text": "..."}                       an assistant reply
-  questions {"questions": [...], "round": n}      tap-option questions (resume with answers)
+  questions {"questions": [...], "round": n,       tap-option questions (resume with answers); "assumed"
+             "assumed": [...], "optional": bool}   chips may be edited, "optional" extras may be skipped
   plan      {PlanPreviewOut}                      the preview card (resume with approve/feedback)
   picked_up {"facts": [{"key", "value"}]}        what AIm understood from the user's words
   plan_change {PlanChangeOut}                    a re-plan from chat (Approve / Reject / Undo card)
@@ -302,6 +303,8 @@ def get_history(
     if pending and pending.get("type") == "questions":
         history.questions = pending["questions"]
         history.round = pending.get("round", 0)
+        history.assumed = pending.get("assumed", [])
+        history.optional = bool(pending.get("optional"))
     elif pending and pending.get("type") == "plan":
         answers, care, flags = values.get("answers", {}), pending.get("care_area"), pending.get("flags", [])
         history.plan = plan_service.build_preview(ctx, pending["draft"], answers, care, flags)
@@ -504,7 +507,12 @@ def _interrupt_event(
     open_ctx: OpenContext, graph: Any, config: dict[str, Any], value: dict[str, Any]
 ) -> Event:
     if value.get("type") == "questions":
-        return "questions", {"questions": value["questions"], "round": value.get("round", 0)}
+        return "questions", {
+            "questions": value["questions"],
+            "round": value.get("round", 0),
+            "assumed": value.get("assumed", []),  # "I assumed..." chips (round 1)
+            "optional": bool(value.get("optional")),  # the extras: "Answer 4 more" / "Skip"
+        }
     return _plan_event(open_ctx, graph, config, checking=False, pending=value)
 
 

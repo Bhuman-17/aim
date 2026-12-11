@@ -7,7 +7,9 @@ Calls:     aim_eval/runtime.py (test users, default_week calendar), aim_eval/cha
 Tested in: backend/tests/unit/evals/test_eval_scoring.py (the code-only rules), the evaluation runs
 
 Scoring rules (one result per SLO key the item lists; None = BLOCKED for that item):
-  detail_pickup     first round asks <= max_questions (default 3) AND the judge finds no question
+  detail_pickup     first round asks <= max_questions (default 3), the optional extras (offered
+                    after round 1, skipped by the simulated user) are <= max_extras (default 4),
+                    AND the judge finds no question
                     about something already said (must_not_ask) AND nothing said is contradicted.
   plan_quality      >= 2/3 of plan_must met AND every plan_must_not respected (judge).
   routing           the orchestrator's playbooks == expected.route (BLOCKED while there are none).
@@ -266,10 +268,13 @@ def score(
     for slo in slos:
         if slo == "detail_pickup":
             if exp.get("must_not_ask") or exp.get("extracted"):
-                ok = first_round <= limit and all_met("ask") and all_met("facts")
+                extras_ok = len(run.extras) <= exp.get("max_extras", 4)
+                ok = first_round <= limit and extras_ok and all_met("ask") and all_met("facts")
                 reason = (
-                    f"asked {first_round} questions (max {limit}); " if first_round > limit else ""
-                ) + why("ask", "facts")
+                    (f"asked {first_round} questions (max {limit}); " if first_round > limit else "")
+                    + ("" if extras_ok else f"offered {len(run.extras)} optional extras (max 4); ")
+                    + why("ask", "facts")
+                )
             else:
                 ok, reason = all(must) if must else True, why("must")
             out[slo] = {"pass": ok, "reason": reason or "ok"}

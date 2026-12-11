@@ -34,6 +34,8 @@ from app.services import chat_service, document_service
 class ChatRun:
     events: list[dict[str, Any]] = field(default_factory=list)
     rounds: list[list[dict[str, Any]]] = field(default_factory=list)
+    extras: list[dict[str, Any]] = field(default_factory=list)  # the optional extras offered (skipped)
+    assumed: list[dict[str, Any]] = field(default_factory=list)  # round 1's "I assumed..." chips
     answers: list[dict[str, str]] = field(default_factory=list)
     plan: dict[str, Any] | None = None
     state: dict[str, Any] = field(default_factory=dict)
@@ -101,7 +103,8 @@ class Driver:
         out.events.append({"event": "user", "data": {"text": message}, "t": 0.0})
         body = ChatMessageIn(message=message, thread_id=thread_id, document_ids=document_ids or [])
         stream = chat_service.stream_message(open_ctx, body, **kwargs)
-        for round_no in range(max_rounds + 1):
+        answered = 0
+        for _ in range(max_rounds + 2):  # + the optional extras, which the simulated user skips
             pending: dict[str, Any] | None = None
             done_at: float | None = None
             for raw in stream:
@@ -115,19 +118,29 @@ class Driver:
                     done_at = time.perf_counter()
                 elif event["event"] == "questions":
                     pending = event["data"]
-                    out.rounds.append(pending.get("questions", []))
+                    if pending.get("optional"):
+                        out.extras = pending.get("questions", [])
+                    else:
+                        out.rounds.append(pending.get("questions", []))
+                        out.assumed = out.assumed or pending.get("assumed", [])
                 elif event["event"] == "plan":
                     _record_plan(out, event)
                 elif event["event"] == "error":
                     out.error = event["data"].get("message")
-            if pending is None or answer is None or round_no == max_rounds or not out.thread_id:
+            optional = bool(pending and pending.get("optional"))
+            last_round = answered == max_rounds and not optional
+            if pending is None or answer is None or not out.thread_id or last_round:
                 break
             if done_at is not None:
                 # The app lets the user answer as soon as "done" arrives (useChat.ts); work the server
                 # still does on that stream (the memory note) overlaps the user's turn, as in the app.
                 start += time.perf_counter() - done_at
             thinking = time.perf_counter()
-            answers = answer(out.transcript(), pending.get("questions", []))
+            if optional:  # "Skip, it's fine": the golden items score the plan built from round 1
+                answers: dict[str, str] = {}
+            else:
+                answered += 1
+                answers = answer(out.transcript(), pending.get("questions", []))
             start += time.perf_counter() - thinking  # server time only: plan_s excludes the user's turn
             out.answers.append(answers)
             out.events.append({"event": "user", "data": {"text": f"(answers) {answers}"}, "t": 0.0})

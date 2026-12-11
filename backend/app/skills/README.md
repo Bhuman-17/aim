@@ -28,3 +28,4 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `trace_mask.py`: what quality traces (Langfuse) may keep outside development: emails, phone numbers and cued names become [email] / [phone] / [name], long text is trimmed with its length; numbers, labels and timings stay. A negated injury ("no injuries") is not an injury (`care_rules.has_injury`).
 - `data_export.py`: rows → readable JSON (ids and dates as ISO strings), steps nested under their goal, a deterministic ZIP with a README.
 - `demo_data.py`: the demo account's fixed sample goals (GATE / 5K / Dubai), real public sources, minutes from `effort_estimator`, sessions laid out around today (past done, one missed).
+- `assumptions.py`: the "I assumed…" chips with round 1's questions (saved memory such as the home city, playbook defaults such as plan length), never health details; an edited chip comes back as `assumed_<key>` and replaces the assumption.

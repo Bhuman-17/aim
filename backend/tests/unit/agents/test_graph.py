@@ -64,10 +64,10 @@ STEPS = CurriculumOutput(
 APPROVED = CriticOutput(approved=True, unsafe=False)
 
 
-def run(script, moderation=None, search=None, notes=None):
+def run(script, moderation=None, search=None, notes=None, memory=None):
     llm = FakeLlm(script, moderation)
     graph = build_graph(InMemorySaver())
-    deps = AgentDeps(llm=llm, search=search or FakeSearch(), today=TODAY, notes=notes)
+    deps = AgentDeps(llm=llm, search=search or FakeSearch(), today=TODAY, notes=notes, memory=memory or {})
     config = {"configurable": {"thread_id": "user-1:thread-1", "deps": deps}}
     return graph, config, llm
 
@@ -135,6 +135,31 @@ def test_new_goal_questions_then_plan_then_approval():
     assert llm.count("SafetyVerdict") == 1
     assert all(trace is False for name, trace in llm.calls if name == "SafetyVerdict")
     assert llm.count("ClarifierOutput") == 1
+
+
+def test_round_one_shows_assumed_chips_then_offers_the_extras_once():
+    extras = [
+        ClarifierQuestion(id="pace", text="What pace?", options=["Relaxed", "Packed"]),
+        ClarifierQuestion(id="food", text="Food?", options=["Veg", "Anything"]),
+    ]
+    first_out = GATE_QUESTIONS.model_copy(update={"extras": extras})
+    graph, config, llm = run(planner_script(ClarifierOutput=[first_out]), memory={"home_city": "Pune"})
+    round1 = interrupt_of(say(graph, config, "I want to crack GATE"))
+    assert round1["optional"] is False and len(round1["questions"]) <= 3
+    assert round1["assumed"] == [
+        {"key": "origin", "label": "Starting from", "value": "Pune", "source": "memory"}
+    ]
+
+    answers = {"deadline": "2027-02-01", "level": "beginner", "q1_branch": "CSE", "assumed_origin": "Mumbai"}
+    offer = interrupt_of(resume(graph, config, {"answers": answers}))
+    assert offer["type"] == "questions" and offer["optional"] is True and offer["assumed"] == []
+    assert [q["id"] for q in offer["questions"]] == ["q1_x_pace", "q1_x_food"]
+    state = graph.get_state(config).values
+    assert state["extracted"]["origin"] == "Mumbai"  # the edited chip replaced the memory value
+
+    plan = interrupt_of(resume(graph, config, {"answers": {}}))  # "Skip, it's fine"
+    assert plan["type"] == "plan"
+    assert llm.count("ClarifierOutput") == 1  # the extras cost no second model round
 
 
 def test_typed_answers_pass_the_safety_gate_again():

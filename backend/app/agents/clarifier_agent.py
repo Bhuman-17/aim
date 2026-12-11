@@ -16,6 +16,9 @@ asks at most question_cap() questions (the playbook's max, 2 once 4+ details wer
     skills/plan_inputs.py, because dates and numbers must never come from the model;
   * plus the model's own context questions (multi_select where several answers apply), in the space left.
 After MAX_CLARIFY_ROUNDS, or when the model says it is ready, only missing fixed questions are asked.
+Round 1 also shows "I assumed..." chips (skills/assumptions.py: saved memory and playbook defaults),
+each editable. The model's up-to-4 optional `extras` are offered once after round 1 was answered
+("Answer 4 more" / "Skip"); anything known by then is dropped.
 The questions are shown by pausing the graph (LangGraph interrupt) in ask_questions(), a separate
 node, so resuming never calls the model a second time.
 """
@@ -42,6 +45,7 @@ from app.agents.llm import Tier
 from app.agents.playbook_library import chosen, fixed_defaults, focus_text, question_caps, skipped_fixed
 from app.agents.schemas import ClarifierOutput
 from app.agents.state import PilotState
+from app.skills import assumptions
 from app.skills.memory_rules import already_known, remembered_facts
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.question_filter import asks_known, question_cap
@@ -74,10 +78,8 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         )
         out = deps.llm.structured(Tier.SMART, ClarifierOutput, system, conversation(state))
         shape = Shape(out.plan_shape)
-        extracted = {
-            **state.get("extracted", {}),
-            **{f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()},
-        }
+        said = {f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()}
+        extracted = {**state.get("extracted", {}), **said}
         extracted = {**remembered_facts(deps.memory, extracted), **extracted}  # what the user just said wins
         filled = prefill(
             shape,
@@ -89,6 +91,12 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         )
         for key, value in filled.answers.items():  # never overwrite what the user answered
             answers.setdefault(key, value)
+        stated = out.stated.model_dump()
+        defaults_used = {
+            k: v
+            for k, v in fixed_defaults(playbooks).items()
+            if answers.get(k) == v and stated.get(k) in (None, "")
+        }
         first = [question_dict(q) for q in filled.questions]
         if out.conflict is not None and len(out.conflict.options) >= 2:
             first.insert(0, _model_question(out.conflict, rounds, "conflict"))
@@ -101,6 +109,12 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             clarify_rounds=rounds + 1,
             extracted=extracted,
             answers=answers,
+            assumed=assumptions.build(deps.memory, said, defaults_used),
+            extra_questions=[
+                _model_question(q, rounds, f"x_{q.id}")
+                for q in out.extras[:4]
+                if len(tap_options(q.options)) >= 2 and not asks_known(q.fact_key, q.id, extracted, answers)
+            ],
         )
         if not out.ready:
             model_questions = [
@@ -119,8 +133,23 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     facts = state.get("extracted", {}) | update.get("extracted", {})
     cap = min(MAX_QUESTIONS_PER_ROUND, question_cap(question_caps(playbooks), len(facts)))
     room = max(0, cap - len(asked))
-    update["pending_questions"] = (asked + model_questions[:room])[:cap]
+    pending = (asked + model_questions[:room])[:cap]
+    if not pending and not model_round:
+        pending = _extras_to_offer(state, facts, answers)
+        if pending:
+            update.update(extras_offered=True, pending_optional=True)
+    update["pending_questions"] = pending
     return update
+
+
+def _extras_to_offer(
+    state: PilotState, facts: dict[str, str], answers: dict[str, str]
+) -> list[dict[str, Any]]:
+    """After round 1 was answered: the optional extras, once, minus anything known by now."""
+    if state.get("extras_offered") or not state.get("questions_asked"):
+        return []
+    known = {k.lower() for k in [*facts, *answers]}
+    return [q for q in state.get("extra_questions", []) if q["id"].split("_", 2)[-1].lower() not in known]
 
 
 # The app adds its own "Other" box to every model question; the model's copy would show twice (E14 bug 2).
@@ -152,20 +181,39 @@ def _model_question(q: Any, rounds: int, prefix: str = "") -> dict[str, Any]:
 
 
 def ask_questions(state: PilotState) -> dict[str, Any]:
-    """Pause until the user answers. Resumed with {"answers": {question_id: value}}."""
+    """Pause until the user answers. Resumed with {"answers": {question_id: value}}; an edited
+    "I assumed..." chip comes back as "assumed_<key>". The optional extras may be skipped (no answers)."""
     pending = state.get("pending_questions", [])
-    reply = interrupt({"type": "questions", "questions": pending, "round": state.get("clarify_rounds", 0)})
+    optional = bool(state.get("pending_optional"))
+    chips = [] if optional or state.get("questions_asked") else state.get("assumed", [])
+    reply = interrupt(
+        {
+            "type": "questions",
+            "questions": pending,
+            "round": state.get("clarify_rounds", 0),
+            "assumed": chips,
+            "optional": optional,
+        }
+    )
     given = (reply or {}).get("answers", {}) if isinstance(reply, dict) else {}
     ids = {q["id"] for q in pending}
     new_answers = {k: str(v).strip()[:300] for k, v in given.items() if k in ids and str(v).strip()}
     tapped = all(is_tap(q, new_answers[q["id"]]) for q in pending if q["id"] in new_answers)
     answers = {**state.get("answers", {}), **new_answers}
-    summary = answers_text(pending, new_answers) or "(no answers)"
+    changed = assumptions.edits(given, chips)
+    answers.update({k: v for k, v in changed.items() if k in assumptions.FIXED_ANSWER_KEYS})
+    labels = {c["key"]: c["label"] for c in chips}
+    lines = [answers_text(pending, new_answers), *(f"{labels[k]}: {v} (changed)" for k, v in changed.items())]
+    summary = "\n".join(line for line in lines if line)
+    if not summary:
+        summary = "No extras, thanks: plan with what you have." if optional else "(no answers)"
     return {
         "answers": answers,
+        "extracted": {**state.get("extracted", {}), **changed},
         "pending_questions": [],
+        "pending_optional": False,
         "questions_asked": [*state.get("questions_asked", []), *pending],
-        "free_text_answers": not tapped,
+        "free_text_answers": not tapped or bool(changed),
         "messages": [HumanMessage(f"My answers:\n{summary}")],
     }
 
