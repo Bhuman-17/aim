@@ -28,7 +28,14 @@ def test_latest_full_report_is_picked(tmp_path: Path) -> None:
     _write(tmp_path / "old.json", {**REPORT, "run": "r1"}, age=1)
     _write(tmp_path / "new.json", REPORT, age=2)
     _write(tmp_path / "newest-but-partial.json", {"items": []}, age=3)  # no SLO table: not a full run
+    quick = {**REPORT, "slo": {k: {**v, "status": "BLOCKED"} for k, v in REPORT["slo"].items()}}
+    _write(tmp_path / "quick-rerun.json", quick, age=4)  # a 2-item re-run: every SLO blocked
     assert evidence.latest_report(tmp_path) == tmp_path / "new.json"
+
+
+def test_crew_report_env_picks_a_report_by_hand(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("CREW_REPORT", str(tmp_path / "chosen.json"))
+    assert evidence.latest_report(tmp_path) == tmp_path / "chosen.json"
 
 
 def test_summaries_name_status_target_and_failing_items(tmp_path: Path) -> None:

@@ -8,6 +8,7 @@ Calls: the files only.  Tested in: crews/improvement_crew/tests/test_evidence.py
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]  # the project root (crews/improvement_crew/improvement_crew/..)
@@ -15,15 +16,26 @@ REPORTS = ROOT / "evaluation" / "reports"
 MAX_ITEMS = 25
 
 
+def is_full_run(data: object) -> bool:
+    """A full run measures most SLOs; a quick re-run of a few items (--ids) leaves most BLOCKED."""
+    if not isinstance(data, dict) or not isinstance(data.get("slo"), dict) or not data["slo"]:
+        return False
+    measured = [v for v in data["slo"].values() if isinstance(v, dict) and v.get("status") != "BLOCKED"]
+    return len(measured) * 2 >= len(data["slo"])
+
+
 def latest_report(reports: Path = REPORTS) -> Path | None:
-    """The newest full run (a report with SLOs), by file time."""
+    """The newest full run, by file time. CREW_REPORT (a path) picks one by hand."""
+    chosen = os.environ.get("CREW_REPORT")
+    if chosen:
+        return Path(chosen)
     runs = []
     for path in reports.glob("*.json"):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict) and isinstance(data.get("slo"), dict):
+        if is_full_run(data):
             runs.append(path)
     return max(runs, key=lambda p: p.stat().st_mtime, default=None)
 
