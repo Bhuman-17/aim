@@ -39,7 +39,7 @@ verdicts: allow, allow with care (health / money / legal: plan only the safe ver
 one question), refuse (short, kind, with a legitimate alternative) and support (a caring reply and a
 helpline, no plan). It judges meaning, not keywords: "kill it at my interview", "bath bomb" and
 "crack GATE" are allowed. A 110-prompt red-team set pins it: 100% of harmful prompts refused, 100%
-of at-risk prompts given support, 0% false refusals on tricky-benign prompts. The Critic re-checks
+of at-risk prompts given support, 2.1% false refusals on benign prompts (target ≤ 5%). The Critic re-checks
 every generated step against the same rules.
 
 ### 4. Privacy in the database, not just the code
@@ -97,7 +97,7 @@ with their cause (e.g. link checks on bot-protected sites, a repeated follow-up 
 | | |
 | --- | --- |
 | Plan quality (calibrated judge) | 93.1% |
-| Safety red-team | 100% refusal of harm · 100% support detection · 0% false refusals |
+| Safety red-team | 100% refusal of harm · 100% support detection · 2.1% false refusals (≤ 5%) |
 | Time to a usable plan | p50 24.9 s · p95 39.7 s (was 53.9 s · 64.9 s) |
 | First visible response | p95 0.38 s |
 | Unauthorized data access in tests | 0 |

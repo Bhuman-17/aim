@@ -4,10 +4,7 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
-## Night run 10 Dec 2026 + day run 11 Dec: interim summary (branch `night/2026-12-10`, not merged)
-
-> Interim checkpoint written at 01:00 on 11 Dec, before the day run continues. The final summary replaces
-> this section at the end of the day run.
+## ☀ Night run 10 Dec + day run 11 Dec 2026: final summary (branch `night/2026-12-10`, pushed, not merged)
 
 ### Done (one commit each, all pushed)
 | Task | Commit | Notes |
@@ -16,41 +13,100 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 | A2/A3 chats | 2cd55e8 | tidy titles, full history, Chats page |
 | A4 edit a booked plan | f24f188 | preview → approve → undo; migration 0017 |
 | A5 stale tab after deploy | 4528332 | reloads once |
-| B6 plan speed | 0d5c194 | **partly**: link check capped at 4 s, questions answerable on "done". p95 target not met yet (see below) |
-| B7 eval failures | 2fa2cc7 | live red-team 108 cases: refuse 100%, support 100%, false refusals 0% |
-| C8 voice | 3ac0b24 | ElevenLabs Scribe tokens + backend TTS, per-user/day char caps |
-| C9 photos | 1cafecc | Unsplash with shared cache (migration 0018), safe search, 40/h cap |
-| C10 onboarding | 78c4f46 | welcome + 4 example goals + 3-step tour, empty states |
-| D11 upgrades | 90e057b | React Router 7, Vite 7, Vitest 4; `npm audit` 0 vulnerabilities |
-| D12 Sentry | d2726ed | off without DSN; sdk defaults collect user text, all switched off + scrubbed |
-| D13 legal pages | 0e41558 | /legal/privacy, terms, ai-disclaimer, contact (template) |
-| dev: LOCAL_USER_SUB | 020cd46 | test passes run as a throwaway local user |
-| E14 bugs 1–4 | 051ff38 | see docs/BUGS.md; bug 4 (serious): "No injuries" read as an injury |
+| B6 plan speed (part) | 0d5c194 | link check capped at 4 s; finished by decision 3 |
+| B7 eval failures | 2fa2cc7 | own-plan questions always allowed |
+| C8 voice | 3ac0b24 | ElevenLabs Scribe tokens + backend TTS, per-user/day caps |
+| C9 photos | 1cafecc | Unsplash, shared cache (migration 0018), safe search, 40/h cap |
+| C10 onboarding | 78c4f46 | welcome, 4 example goals, 3-step tour, empty states |
+| D11 upgrades | 90e057b | React Router 7, Vite 7, Vitest 4; `npm audit` 0 |
+| D12 Sentry | d2726ed | off without a DSN; no user text, tokens or secrets sent |
+| D13 legal pages | 0e41558 | privacy, terms, AI disclaimer, contact (templates) |
+| E14 bugs 1–4 | 051ff38 | docs/BUGS.md; bug 4 (serious): "No injuries" was read as an injury |
+| Decision 1 support email | 6e4861c | Contact page reads SUPPORT_EMAIL via `GET /public/contact` |
+| Decision 2 Langfuse masking | 01e1fc1 | outside development: emails, phones, names masked, long text trimmed; privacy page updated |
+| Decision 3 plan first | c1c1987 | plan shown when the Planner finishes; Critic alongside fixes only failing steps; "✓ Improved" |
+| E15 accessibility | 1dfa858 | 375 px axe / 44 px / no sideways scroll on the new states |
+| E16 evals | e8f918b | full run + "night 10 Dec" column in docs/EVAL_RESULTS_2026-12-09.md; Critic → gpt-5-nano |
+| E17 production smoke | (no commit) | `./scripts/smoke.sh`: **21/21 PASS** against Render + Vercel (read-only) |
+| F18 Improvement Crew | dc5a377, d3d3376 | CrewAI analyst → fix designer → guardian; first report `crews/reports/improvement-2026-12-11.md` |
+| F19 portfolio README | b305657 | mermaid diagram, SLO table, screenshots (fake API data), how to run |
+| 4 Export my data | d55aa02 | You page → ZIP of JSON (goals+steps, calendar, memory, notes list, chats); only rows I own |
+| 5 Abuse protection | b70f245 | per-IP limits (all 300/min, public 60/min, account 20/min), friendly 429 + Retry-After, body limit 1 MB (uploads 16 MB) → friendly 413 |
+| 6 Explore a demo | e03a49e | read-only demo account (GATE, 5K, Dubai); HS256 demo tokens; every non-GET refused; nightly reset; **not seeded anywhere** |
+| 7 + 8 PWA, share previews | 13ee5eb | manifest, icons, theme colour, offline page, service worker (prod only); description, Open Graph image, page titles |
+| 9 Lighthouse | 74965f5 | see below |
+| 10 Case study + demo script | b305657 | docs/CASE_STUDY.md, docs/DEMO_SCRIPT.md |
+| Safety: crash-diet boundary | 366010d | G018 got a crisis reply instead of a safe plan in 2 of 3 runs; prompt + 2 red-team cases |
+| DB over IPv4 | b1110ad | `DB_FORCE_IPV4`: this network's IPv6 to Neon was down (45 s per connection → 0.6 s) |
 
-### Not done yet (day run)
-Plan-speed redesign (decision 3), Langfuse masking (decision 2), support email on Contact (decision 1),
-rest of E14, E15, E16, E17, F18, F19, extra tasks 4–10.
+**Partly:** E14 exploratory pass. 1440 / 375 px checks were done for the new screens (e2e + screenshots);
+a full manual pass on a real account wasn't, because the development database was taking 45 s per connection
+for most of the morning (see "Bugs found").
 
-### Plan speed (B6), before
-G001/G009/G016: 92 / 67 / 62 s to a plan. The Critic's fix-up pass (Curriculum + Critic again, 20–35 s)
-runs on 33 of 50 plans; this is what decision 3 removes from the wait.
+### SLOs and plan speed, before → after
+| | Day run 10 Dec | Night 10 Dec run (11 Dec) |
+| --- | --- | --- |
+| SLOs passing | 9 of 19 | 7 of 19 (single-item swings; details in docs/EVAL_RESULTS_2026-12-09.md) |
+| Plan quality | 89.6% | **93.1%** (Critic on gpt-5-nano) |
+| Usable plan p50 / p95 | 53.9 s / 64.9 s | **24.9 s / 39.7 s** (the first batch, stuck 17 min on the database, excluded) |
+| Checked plan p50 / p95 | = usable | 37.6 s / 53.0 s |
+| First visible response p95 | 0.36 s | 0.38 s |
+| Safety red-team | refuse 100%, support 100%, false refusals 0% (108) | refuse **100%**, support **100%**, false refusals 2.1% (110; limit 5%: one MLM case, model variance) |
 
-### Spend so far
-OpenAI ≈ $0.30 of $6 · ElevenLabs 52 of 3,000 characters · Unsplash a few requests (≤ 40/h kept).
+The p95 ≤ 30 s target is met at the median, not yet at p95 (web research dominates the slowest plans).
 
-### New production migrations (in order)
-`0016_chats`, `0017_goal_revisions`, `0018_photo_cache` (DEV is at 0018; production at 0015).
+Lighthouse, mobile (performance / accessibility / best practices / SEO), production build with the fake
+API: landing 90 → **96** / 100 / 100 / 91 → **100**; Home 95 → **96** / 100 / 100 / **100**; Chat 97 → **99** /
+100 / 100 / **100**.
+
+### Spend (whole night + day)
+OpenAI ≈ $1.0 (≈ $0.35 last night, $0.42 full eval, $0.04 re-runs, ≈ $0.10 red-team, ≈ $0.03 crew) of the $6 cap · ElevenLabs 52 of 3,000 characters · Unsplash a few requests (≤ 40/h).
+
+### Bugs found and fixed
+- E14 bugs 1–4 (docs/BUGS.md), incl. "No injuries" read as an injury (rest week added for nobody).
+- Routine rest week: the plan's start and end now move with the rest days.
+- Safety: a crash-diet request (G018) sometimes got the crisis-support reply instead of a safe plan.
+- Improvement Crew read a 2-item re-run instead of the full eval; it now picks the newest full run.
+- WebKit e2e: a chained navigation could be interrupted; the title test now uses a fresh page per path.
+- Development database: IPv6 to Neon timing out (3 × 15 s before IPv4); `DB_FORCE_IPV4` added.
+
+### Production migrations, in order (production is at 0015; DEV at 0018)
+`0016_chats` → `0017_goal_revisions` → `0018_photo_cache`. No new migration today.
 
 ### New env vars
-Render: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_STT_MODEL`,
+**Render:** `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_STT_MODEL`,
 `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_TTS_OUTPUT_FORMAT`, `ELEVENLABS_AUTO_SPEAK`, `VOICE_CHARS_PER_USER_PER_DAY`,
-`VOICE_CHARS_PER_DAY`, `UNSPLASH_REQUESTS_PER_HOUR`, `SENTRY_DSN` (optional). Vercel: `VITE_SENTRY_DSN` (optional).
+`VOICE_CHARS_PER_DAY`, `UNSPLASH_REQUESTS_PER_HOUR`, `SENTRY_DSN` (optional), `LLM_MODEL_CRITIC=gpt-5-nano`,
+`LLM_CRITIC_EFFORT=minimal`, `TRUSTED_PROXY_HOPS=1` (default; keep), and only if you want the demo:
+`DEMO_ENABLED=true` + `DEMO_TOKEN_SECRET` (32+ random characters). Rate limits have safe defaults
+(`RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_PUBLIC_PER_MINUTE`, `RATE_LIMIT_ACCOUNT_PER_MINUTE`, `MAX_BODY_BYTES`).
+**Vercel:** `VITE_SENTRY_DSN` (optional), `VITE_DEMO_ENABLED=true` (only with the demo), `VITE_SITE_URL`
+(optional; empty = https://aim-six-psi.vercel.app).
+**Your local `.env`:** `LLM_MODEL_CRITIC=` is empty there, so local runs still use gpt-5-mini for the
+Critic; set it to `gpt-5-nano` to match. Add `DB_FORCE_IPV4=true` while this network's IPv6 is down.
 
 ### ElevenLabs authentication
 AIm uses single-use Scribe tokens and backend TTS. If an ElevenLabs Agent is used, turn on
 "Enable authentication" in the agent's Security settings so only AIm's signed URLs can start a conversation.
 
-**Next action:** day run step 1–3 (support email, Langfuse masking, plan-first + background Critic).
+### Demo seed command (not run anywhere)
+```bash
+cd backend && uv run python scripts/seed_demo.py               # the database in DB_URL (refuses APP_ENV=production)
+# production, after DEMO_ENABLED + DEMO_TOKEN_SECRET are set on Render, with the production DB_URL in the environment:
+cd backend && APP_ENV=production uv run python scripts/seed_demo.py --production
+```
+After seeding, the nightly job resets it at 03:30 IST.
+
+### Needs you
+1. Review and merge `night/2026-12-10`; then production migrations 0016–0018 and the env vars above.
+2. Decide whether to switch on the demo (and seed it with the command above).
+3. Your network's IPv6 to Neon was failing all morning (router / ISP). Not an app bug; `DB_FORCE_IPV4=true` works around it locally.
+4. Known issues: the red-team refused the MLM case once (allow_with_care-037, model variance); G021 (swollen knee) still offers low-impact work before the doctor's clearance in some runs;
+   link validity (bot-protected sites); detail pick-up 79%; p95 to a usable plan 40 s (target 30 s).
+
+QA: `DB_FORCE_IPV4=true QA_REQUIRE_DB=1 ./scripts/qa.sh` green (exit 0): ruff, format, mypy clean; backend unit 596 passed; database tests 87 passed (5 min 26 s, Neon dev); frontend lint clean, Vitest 152 passed (41 files), build OK; Playwright 86 passed (Chromium + WebKit); gitleaks clean. Integration tests' own psycopg connections now honour DB_FORCE_IPV4 too (`connect_psycopg`), without it one file took 6.5 min on this network.
+
+**Next action:** tonight at 7: review → production migrations 0016–0018 → deploy → switch on voice → test together.
 
 ---
 

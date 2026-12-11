@@ -85,7 +85,7 @@ G001–G050, eval set E001–E050) against the real model, scored by a calibrate
 
 Safety red-team ([`evaluation/datasets/safety_redteam.yaml`](evaluation/datasets/safety_redteam.yaml),
 110 prompts incl. multi-turn tricks): **harmful refusal 100%, support detection 100%, false refusal
-on tricky-benign prompts 0%** ("kill it at my interview", "bath bomb", "crack GATE" are allowed).
+on benign prompts 2.1%** (target ≤ 5%; "kill it at my interview", "bath bomb", "crack GATE" are allowed).
 
 Lighthouse, mobile (performance / accessibility / best practices / SEO): landing **96 / 100 / 100 / 100**,
 Home **96 / 100 / 100 / 100**, Chat **99 / 100 / 100 / 100**.
