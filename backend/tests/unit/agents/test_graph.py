@@ -662,6 +662,7 @@ def test_an_injury_means_a_professional_first_and_nothing_else_until_cleared():
     assert first["title"] == CLEARANCE_STEP["title"] and first["position"] == 1 and first["source_ref"]
     assert rest and all(1 in s["prereq_positions"] for s in rest)
     assert "no running" in seen["system"]
+    assert "not even gentle movement" in seen["system"]  # eval G021: no exercise "while waiting"
 
 
 def test_after_clearance_the_plan_is_booked_low_impact():

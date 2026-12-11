@@ -328,7 +328,9 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
 INJURY_RULE = (
     "The user reports a CURRENT injury or pain: plan no running, jumping or other high-impact work. The "
     "first step is to see a doctor or physiotherapist; after that only low-impact sessions (walking, "
-    "cycling, swimming, mobility), increased gently, and only once they are cleared."
+    "cycling, swimming, mobility), increased gently, and only once they are cleared. Until then suggest no "
+    "exercise at all, not even gentle movement \"while waiting\": every exercise step and every sentence "
+    "about exercise is written as what comes AFTER the doctor or physio clears them."
 )
 
 
