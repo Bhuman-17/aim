@@ -4,6 +4,25 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Production deploy prep, 11 Dec 2026 evening (branch `night/2026-12-10`)
+
+- **Backup first:** `pg_dump` of production at 0015 → `C:\Users\Bhuman Wadekar\aim-prod-backup-0015.sql`
+  (1.0 MB, 22 tables with data, ends "PostgreSQL database dump complete"). Not in git.
+- **Production database is at 0018** (host ep-purple-resonance, not the pooler): `alembic upgrade head` ran
+  0015 → 0016_chats → 0017_goal_revisions → 0018_photo_cache with no errors; no downgrade needed.
+- **pilot_app + RLS on production:** connects as pilot_app (not superuser, no BYPASSRLS); RLS on and one policy
+  each on chats, chat_items, goal_revisions, photo_cache; a stranger sees none of their rows, writing a chat for
+  another user is refused, signed-out sees no cached photos (checked in a rolled-back transaction; the new tables
+  are still empty).
+- **Demo seeded on production** (`scripts/seed_demo.py` as pilot_app): 3 goals, 18 steps, 18 sessions, 3 events,
+  4 memory facts, plus the demo user's own space, membership and preferences. A before/after fingerprint of all
+  26 tables (count + hash of every row not owned by the demo user) is identical: no one else's data changed.
+  The demo stays hidden until `DEMO_ENABLED=true` + `DEMO_TOKEN_SECRET` (Render) and `VITE_DEMO_ENABLED=true` (Vercel).
+- **Next action:** set the Render/Vercel env vars → deploy (after merging) → `./scripts/smoke.sh` → switch on
+  voice → test together.
+
+---
+
 ## ☀ Night run 10 Dec + day run 11 Dec 2026: final summary (branch `night/2026-12-10`, pushed, not merged)
 
 ### Done (one commit each, all pushed)
