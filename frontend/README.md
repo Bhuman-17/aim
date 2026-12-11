@@ -48,6 +48,14 @@ fake API served locally (steps in its header). 11 Dec 2026: landing 96 / 100 / 1
 96 / 100 / 100 / 100, Chat 99 / 100 / 100 / 100 (performance / accessibility / best practices / SEO).
 The app code loads after sign-in (`main.tsx`), fonts don't block the first paint, and `robots.txt` exists.
 
+`scripts/speed.mjs [goalId]` times the built app (`npm run build && npx vite preview --port 5173`) against
+the real local API: first load (empty cache) and revisit, on a laptop and on a throttled phone (1.6 Mbps,
+150 ms, CPU ×4). 12 Dec 2026 phone numbers: first paint 1.3–1.8 s, page ready 3.8–8.1 s (it waits for
+the DEV database over the internet); revisit first paint 0.4–0.6 s with about 1 kB of JS fetched.
+
+`scripts/user-test.mjs <out-dir> [T1,T4,…]` is the real-user test driver (throwaway user, real API and
+models); results are in `docs/USER_TEST_2026-12-12.md`.
+
 ## Hosting (Vercel)
 
 `vercel.json` sends every path to `/index.html`, so links such as `/teams/<id>` and `/join/<token>`
