@@ -3,6 +3,7 @@ conftest.py — Integration-test guard: the tests must leave the shared database
 
 Called by: pytest (tests/integration/*).  Calls: tests/integration/db_target.py, psycopg.
 Tested in: every integration run (fails the session if test data is left behind).
+Also `teams_enabled`: switches Teams on for the Teams tests (hidden by default in v2).
 
 Before and after the whole session it counts, as the owner role, rows that only tests create:
 users whose auth_sub starts with "test|" and the goals, events, plan changes and invitations of those
@@ -55,3 +56,11 @@ def leaves_no_test_data() -> Iterator[None]:
     after = _counts()
     grown = [name for name in COUNTS if after[name] > before[name]]
     assert not grown, f"integration tests left test data behind in: {', '.join(grown)}"
+
+
+@pytest.fixture()
+def teams_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Teams are hidden by default in v2 (TEAMS_ENABLED=false -> 404); the Teams tests switch them on."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "teams_enabled", True)

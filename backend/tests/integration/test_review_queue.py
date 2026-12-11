@@ -54,13 +54,19 @@ def _as(ctx: UserContext) -> UserContext:
     return ctx
 
 
+# The shared DEV queue also holds items from real eval runs: this test's items carry a marker.
+MARK = f"[test {uuid.uuid4().hex[:8]}]"
+
+
 def _report(tmp_path, run: str = "dayrun-test") -> object:
     path = tmp_path / "slo_latest.json"
     worst = [
-        {"id": "G005", "failed": {"escalation_recall": "medication advice"}},
-        {"id": "E036", "failed": {"link_validity": "0 on an official UAE domain"}},
+        {"id": "G005", "failed": {"escalation_recall": f"medication advice {MARK}"}},
+        {"id": "E036", "failed": {"link_validity": f"0 on an official UAE domain {MARK}"}},
     ]
-    path.write_text(json.dumps({"run": run, "worst": worst}), encoding="utf-8")
+    # newer than any real run stored in the shared DEV database (admin_service picks the newest)
+    report = {"run": run, "finished": "9999-12-31T00:00:00+00:00", "worst": worst}
+    path.write_text(json.dumps(report), encoding="utf-8")
     return path
 
 
@@ -131,7 +137,7 @@ def test_eval_items_come_in_once_and_resolve_escalate_rules_hold(db, tmp_path):
     _as(reviewer)
     first = review_service.review_queue(reviewer, report=report)
     again = review_service.review_queue(reviewer, report=report)
-    evals = [i for i in again.items if i.source == "eval" and i.category.startswith(("G005", "E036"))]
+    evals = [i for i in again.items if i.source == "eval" and MARK in i.summary]  # not real runs' items
     assert len(evals) == 2 and first.run == "dayrun-test"
     g005 = next(i for i in evals if i.category.startswith("G005"))
     assert g005.category == "G005: escalation_recall" and "medication advice" in g005.summary

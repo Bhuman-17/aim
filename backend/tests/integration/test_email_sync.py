@@ -36,7 +36,7 @@ from tests.fakes.fake_auth0 import AUDIENCE, DOMAIN, NAMESPACE, FakeAuth0
 from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
 DB_URL = OWNER_URL
-pytestmark = pytest.mark.skipif(not DB_URL, reason=SKIP_REASON)
+pytestmark = [pytest.mark.skipif(not DB_URL, reason=SKIP_REASON), pytest.mark.usefixtures("teams_enabled")]
 
 
 class FakeMailer:
