@@ -8,6 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_AUTH0_AUDIENCE: string;
   readonly VITE_SENTRY_DSN?: string;
   readonly VITE_DEMO_ENABLED?: string;
+  readonly VITE_SITE_URL?: string;
 }
 
 interface ImportMeta {

@@ -29,6 +29,18 @@ of failing.
 
 Settings come from the ONE root `.env` (`vite.config.ts` → `envDir: ".."`); only `VITE_*` values reach the browser.
 
+## Installable app and share previews
+
+- `public/manifest.webmanifest` + `public/icons/` (192, 512, maskable 512, Apple touch 180) make AIm
+  installable ("Add to Home Screen"); theme colour `#4338CA`.
+- `public/sw.js` (registered only in production builds by `src/utils/registerServiceWorker.ts`) shows
+  `public/offline.html` when a page is opened without a connection. It never caches API answers or old builds.
+- `index.html` holds the description and the Open Graph / X tags; `__SITE_URL__` becomes `VITE_SITE_URL`
+  (empty = the Vercel address) at build time, because share previews need absolute image URLs.
+  `public/og-image.png` is the 1200 x 630 preview image.
+- Redraw the icons and the share image after a logo change: `node scripts/make_icons.mjs`.
+- Every page names itself in the browser tab (`components/common/PageTitle.tsx`, e.g. "Calendar · AIm").
+
 ## Hosting (Vercel)
 
 `vercel.json` sends every path to `/index.html`, so links such as `/teams/<id>` and `/join/<token>`
