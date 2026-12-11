@@ -10,6 +10,7 @@ from app.models.event import Event
 from app.models.feedback import Feedback, ReviewItem
 from app.models.goal import Goal, GoalAnswer
 from app.models.invitation import Invitation
+from app.models.lookup_cache import LookupCache
 from app.models.photo_cache import PhotoCache
 from app.models.plan_change import PlanChange
 from app.models.preference import Preference
@@ -26,6 +27,7 @@ __all__ = [
     "Goal",
     "GoalAnswer",
     "Invitation",
+    "LookupCache",
     "Membership",
     "PhotoCache",
     "PlanChange",

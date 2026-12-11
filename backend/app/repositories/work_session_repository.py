@@ -13,7 +13,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.models.goal import Goal
@@ -144,3 +144,14 @@ def delete_sessions(db: Session, session_ids: list[uuid.UUID]) -> None:
     if session_ids:
         db.execute(delete(WorkSession).where(WorkSession.id.in_(session_ids)))
         db.flush()
+
+
+def first_starts_by_step(db: Session, goal_id: uuid.UUID) -> dict[uuid.UUID, datetime]:
+    """When each step of a goal first starts (any status): the date of an itinerary's day card."""
+    query = (
+        select(WorkSession.step_id, func.min(WorkSession.starts_at))
+        .join(Step, Step.id == WorkSession.step_id)
+        .where(Step.goal_id == goal_id)
+        .group_by(WorkSession.step_id)
+    )
+    return {step_id: starts for step_id, starts in db.execute(query).all()}

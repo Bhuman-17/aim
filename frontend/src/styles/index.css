@@ -111,3 +111,42 @@ textarea {
   h1, h2, h3 { break-after: avoid; }
   main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: #444; word-break: break-all; }
 }
+
+/* Trip map pins (components/plan/TripMap.tsx) and the same numbers in the stop list: Travel ink, white text (AA). */
+.aim-trip-pin,
+.aim-trip-pin-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #9a3412;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+}
+.aim-trip-pin span {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+.aim-trip-pin {
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.aim-trip-pin-inline {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+/* Leaflet's zoom buttons at a 44 px tap size (CLAUDE.md rule 8); three classes, so Leaflet's own CSS
+   (loaded later, with the map's chunk) doesn't win. */
+.leaflet-container .leaflet-control-zoom.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 20px;
+}

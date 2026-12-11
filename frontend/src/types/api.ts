@@ -24,6 +24,38 @@ export interface Goal {
   area?: Area | null; // life area (personal goals); null for a team goal
 }
 
+/** A travel plan's extras (GET /goals/{id}/trip, backend services/trip_service.py). */
+export interface TripPin {
+  n: number; // the day number on the pin
+  title: string;
+  place: string;
+  lat: number;
+  lon: number;
+}
+export interface TripDay {
+  position: number;
+  title: string;
+  date: string | null; // YYYY-MM-DD
+  weather: { max: number; min: number; rain: number | null } | null; // Open-Meteo, °C and %
+}
+export interface TripMoney {
+  code: string; // local currency, ISO 4217
+  inr_per_unit: number; // Frankfurter, on `date`
+  date: string;
+  budget_inr: number | null;
+  budget_local: number | null;
+}
+export interface Trip {
+  place: string | null;
+  found: boolean;
+  lat: number | null;
+  lon: number | null;
+  pins: TripPin[];
+  days: TripDay[];
+  forecast_note: string | null;
+  money: TripMoney | null;
+}
+
 /** The six life areas (backend skills/life_areas.py). */
 export type Area = "office" | "learning" | "travel" | "fitness" | "family" | "personal";
 

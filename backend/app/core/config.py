@@ -139,6 +139,10 @@ class Settings(BaseSettings):
         default=40, ge=0
     )  # the demo key allows 50; cached answers are free
 
+    # ===== Trip extras (map, weather, exchange rate; free services, no key) =====
+    # OpenStreetMap Nominatim (1 request a second), Open-Meteo, Frankfurter; cached (integrations/places.py).
+    trip_extras_enabled: bool = True
+
     # ===== RAG =====
     retrieval_candidate_k: int = 24
     retrieval_answer_top_k: int = 6

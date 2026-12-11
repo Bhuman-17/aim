@@ -35,6 +35,10 @@ export const useGoal = (goalId: string) =>
 export const useGoalSteps = (goalId: string) =>
   useQuery({ queryKey: ["goal-steps", goalId], queryFn: () => goalsApi.steps(goalId) });
 
+/** A travel plan's extras. The server caches places, weather and rates, so 30 minutes fresh is plenty. */
+export const useTrip = (goalId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["goal-trip", goalId], queryFn: () => goalsApi.trip(goalId), enabled, staleTime: 30 * 60_000 });
+
 /** Move a goal to another life area; Plans, Today and Insights refresh. */
 export function useSetArea(goalId: string) {
   const client = useQueryClient();

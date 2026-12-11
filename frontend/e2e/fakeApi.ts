@@ -249,6 +249,8 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler, options: 
 
     // The plan page's Changes tab: no edits or re-plans yet.
     if (method === "GET" && /^\/goals\/[^/]+\/(revisions|replans)$/.test(path)) return json(route, []);
+    // Trip extras (map, weather, money): none unless a spec gives a trip (e2e/trip.spec.ts).
+    if (method === "GET" && /^\/goals\/[^/]+\/trip$/.test(path)) return json(route, null);
 
     api.unknown.push(`${method} ${path}`);
     return json(route, { code: "not_found", message: `The fake API doesn't know ${method} ${path}` }, 404);

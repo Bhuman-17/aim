@@ -20,6 +20,7 @@ import os
 
 os.environ["REDIS_ENABLED"] = "false"
 os.environ["R2_ENABLED"] = "false"
+os.environ["TRIP_EXTRAS_ENABLED"] = "false"  # no Nominatim / Open-Meteo / Frankfurter calls in tests
 os.environ["REMINDER_ENGINE_ENABLED"] = "false"  # no background job in tests; they call it directly
 
 import pytest  # noqa: E402

@@ -22,6 +22,7 @@ import type {
   Me,
   OccurrenceScope,
   PlanChange,
+  Trip,
   Preferences,
   SessionMark,
   SessionUpdated,
@@ -72,6 +73,8 @@ export const goalsApi = {
   revisions: (goalId: string) => apiRequest<GoalRevision[]>(`/goals/${goalId}/revisions`),
   /** Re-plans that moved this plan's sessions, newest first (the plan page's Changes tab). */
   replans: (goalId: string) => apiRequest<PlanChange[]>(`/goals/${goalId}/replans`),
+  /** A travel plan's map pins, weather per day and local money (null for other plans). */
+  trip: (goalId: string) => apiRequest<Trip | null>(`/goals/${goalId}/trip`),
   actOnRevision: (revisionId: string, action: PlanChangeAction) =>
     apiRequest<GoalRevision>(`/goal-revisions/${revisionId}/${action}`, { method: "POST" }),
 };

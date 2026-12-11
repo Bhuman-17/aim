@@ -1,0 +1,132 @@
+"""
+test_places.py — Nominatim / Open-Meteo / Frankfurter client: parsing, 1 request a second, caching
+(process and shared store), errors not cached, off switch. HTTP is mocked; nothing leaves the machine.
+
+Tests: app/integrations/places.py
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+import httpx
+
+from app.integrations.places import PlaceFinder, lookup_key
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 100.0
+        self.slept: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+class Store:
+    def __init__(self) -> None:
+        self.rows: dict[str, Any] = {}
+
+    def get(self, key: str, max_age: int) -> tuple[bool, Any]:
+        return (key in self.rows, self.rows.get(key))
+
+    def put(self, key: str, kind: str, value: Any) -> None:
+        self.rows[key] = value
+
+
+def finder(
+    handler, clock: Clock | None = None, enabled: bool = True
+) -> tuple[PlaceFinder, list[httpx.Request]]:
+    calls: list[httpx.Request] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return handler(request)
+
+    clock = clock or Clock()
+    client = httpx.Client(transport=httpx.MockTransport(record))
+    return PlaceFinder(
+        enabled=enabled, user_agent="AIm test", client=client, clock=clock, sleep=clock.sleep
+    ), calls
+
+
+DUBAI = [{"lat": "25.07", "lon": "55.18", "name": "Dubai", "address": {"country_code": "ae"}}]
+
+
+def test_geocode_parses_and_sends_a_user_agent() -> None:
+    places, calls = finder(lambda r: httpx.Response(200, json=DUBAI))
+    assert places.geocode("Dubai") == {"name": "Dubai", "lat": 25.07, "lon": 55.18, "country_code": "ae"}
+    assert calls[0].headers["User-Agent"] == "AIm test"
+    assert calls[0].url.params["accept-language"] == "en"
+
+
+def test_geocode_waits_one_second_between_requests() -> None:
+    clock = Clock()
+    places, calls = finder(lambda r: httpx.Response(200, json=DUBAI), clock)
+    places.geocode("Dubai")
+    places.geocode("Dubai Marina")
+    assert len(calls) == 2
+    assert clock.slept == [1.0]
+
+
+def test_answers_are_cached_in_process_and_in_the_store() -> None:
+    store = Store()
+    places, calls = finder(lambda r: httpx.Response(200, json=DUBAI))
+    places.geocode("Dubai", store)
+    places.geocode(" dubai ", store)  # same words: the process cache answers
+    assert len(calls) == 1
+    assert store.rows[lookup_key("place", "Dubai")]["name"] == "Dubai"
+    fresh, fresh_calls = finder(lambda r: httpx.Response(500))
+    assert fresh.geocode("Dubai", store)["lat"] == 25.07  # another process: the shared store answers
+    assert fresh_calls == []
+
+
+def test_not_found_is_cached_but_errors_are_not() -> None:
+    places, calls = finder(lambda r: httpx.Response(200, json=[]))
+    assert places.geocode("Atlantisss") is None
+    assert places.geocode("Atlantisss") is None
+    assert len(calls) == 1
+    broken, broken_calls = finder(lambda r: httpx.Response(503))
+    assert broken.geocode("Dubai") is None
+    assert broken.geocode("Dubai") is None
+    assert len(broken_calls) == 2
+
+
+def test_forecast_parses_daily_values() -> None:
+    body = {
+        "daily": {
+            "time": ["2026-12-25", "2026-12-26"],
+            "temperature_2m_max": [26.4, 27.0],
+            "temperature_2m_min": [18.6, None],
+            "precipitation_probability_max": [0, 10],
+        }
+    }
+    places, calls = finder(lambda r: httpx.Response(200, json=body))
+    out = places.forecast(25.07, 55.18, date(2026, 12, 25), date(2026, 12, 26))
+    assert out == {"2026-12-25": {"max": 26, "min": 19, "rain": 0}}  # a day without a low is left out
+    assert calls[0].url.params["start_date"] == "2026-12-25"
+
+
+def test_rate_reads_the_rate_and_its_date_and_404_means_no_rate() -> None:
+    places, _ = finder(
+        lambda r: httpx.Response(
+            200, json={"date": "2026-12-11", "base": "AED", "quote": "INR", "rate": 25.196}
+        )
+    )
+    assert places.rate("AED", "INR") == {"rate": 25.196, "date": "2026-12-11"}
+    missing, calls = finder(lambda r: httpx.Response(404, json={"message": "not found"}))
+    assert missing.rate("XYZ", "INR") is None
+    assert missing.rate("XYZ", "INR") is None
+    assert len(calls) == 1  # "no such currency" is an answer: cached
+
+
+def test_off_switch_makes_no_calls() -> None:
+    places, calls = finder(lambda r: httpx.Response(200, json=DUBAI), enabled=False)
+    assert places.geocode("Dubai") is None
+    assert places.rate("AED", "INR") is None
+    assert calls == []

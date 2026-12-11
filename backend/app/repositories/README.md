@@ -17,3 +17,4 @@ All SQL lives here (`<subject>_repository.py`). Functions take a database sessio
 - `chat_repository.py`: past chats (migration 0016): get / create / list with search over titles and messages, add transcript items, items in order, delete.
 - `goal_revision_repository.py`: goal revisions (migration 0017): add / get / list / latest applied, plus the goal's sessions and the deletes an edit needs.
 - `photo_cache_repository.py`: the shared Unsplash cache (migration 0018): get, upsert.
+- `lookup_cache_repository.py`: the shared trip-extras cache (migration 0022): get a fresh row, upsert.

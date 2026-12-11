@@ -1,0 +1,192 @@
+"""
+trip_extras.py — The pure rules behind a trip's map, weather and money line: which place a trip is
+about, which place each day card is about, which days the weather forecast can cover, the local
+currency of a country, and rupees to local money.
+
+Called by: services/trip_service.py
+Calls:     nothing (pure)
+Tested in: tests/unit/skills/test_trip_extras.py
+
+Numbers never come from the model: coordinates come from OpenStreetMap (Nominatim), temperatures from
+Open-Meteo, exchange rates from Frankfurter; this file only decides what to ask and does the arithmetic.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+
+MAX_PINS = 6  # one geocode a second (Nominatim's rule): a week's trip costs at most 7 requests, once
+FORECAST_DAYS = 16  # Open-Meteo forecasts today + 15 days
+
+_DAY = re.compile(r"^\s*day\s*\d+\s*(?:[:\-–—.,)]\s*|\s+)", re.I)
+_SPLIT = re.compile(r"\s*(?:\+|&|,|;|/|\band\b|\bthen\b|\bwith\b|\bplus\b|\(|·|–|—|-\s)\s*", re.I)
+_DAY_FILLER = re.compile(
+    r"\b(?:arrive|arrival|arriving|depart|departure|fly|flight|home|check[- ]?in|check[- ]?out|"
+    r"at sunset|at sunrise|at night|in the evening|evening|morning|afternoon|night|sunset|sunrise|"
+    r"walk|tour|visit|explore|exploring|relax|relaxing|free time|rest|day trip to|trip to|"
+    r"leisure|shopping at|dinner at|lunch at|breakfast at|private|guided|half[- ]day|full[- ]day)\b",
+    re.I,
+)
+_TRIP_PATTERNS = (
+    re.compile(r"\b(?:trip|travel|journey|holiday|vacation|honeymoon|getaway|tour|visit)\s+to\s+(.+)", re.I),
+    re.compile(r"\b(?:days?|nights?|weekend|week)\s+in\s+(.+)", re.I),
+    re.compile(r"\bvisit(?:ing)?\s+(.+)", re.I),
+    re.compile(r"^(.+?)\s+(?:trip|travel|holiday|vacation|honeymoon|getaway|tour|itinerary)\b", re.I),
+)
+_TITLE_FILLER = re.compile(
+    r"\b(?:plan|my|a|an|the|our|family|solo|luxury|budget|cheap|relaxed|romantic|weekend|week|"
+    r"days?|nights?|\d+|for|with|kids|friends|parents|wife|husband|in|on|from|of|december|january|"
+    r"february|march|april|may|june|july|august|september|october|november|dec|jan|feb|mar|apr|jun|"
+    r"jul|aug|sep|sept|oct|nov)\b",
+    re.I,
+)
+
+# ISO 3166-1 alpha-2 (Nominatim's country_code) -> ISO 4217. Places Indians travel to most, plus neighbours.
+COUNTRY_CURRENCY: dict[str, str] = {
+    "in": "INR",
+    "ae": "AED",
+    "th": "THB",
+    "sg": "SGD",
+    "my": "MYR",
+    "id": "IDR",
+    "lk": "LKR",
+    "np": "NPR",
+    "bt": "BTN",
+    "mv": "MVR",
+    "bd": "BDT",
+    "vn": "VND",
+    "kh": "KHR",
+    "ph": "PHP",
+    "jp": "JPY",
+    "kr": "KRW",
+    "cn": "CNY",
+    "hk": "HKD",
+    "tw": "TWD",
+    "mo": "MOP",
+    "us": "USD",
+    "ca": "CAD",
+    "mx": "MXN",
+    "br": "BRL",
+    "ar": "ARS",
+    "gb": "GBP",
+    "ie": "EUR",
+    "fr": "EUR",
+    "de": "EUR",
+    "it": "EUR",
+    "es": "EUR",
+    "pt": "EUR",
+    "nl": "EUR",
+    "be": "EUR",
+    "at": "EUR",
+    "gr": "EUR",
+    "fi": "EUR",
+    "hr": "EUR",
+    "si": "EUR",
+    "sk": "EUR",
+    "ee": "EUR",
+    "lv": "EUR",
+    "lt": "EUR",
+    "lu": "EUR",
+    "mt": "EUR",
+    "cy": "EUR",
+    "ch": "CHF",
+    "no": "NOK",
+    "se": "SEK",
+    "dk": "DKK",
+    "is": "ISK",
+    "cz": "CZK",
+    "pl": "PLN",
+    "hu": "HUF",
+    "ro": "RON",
+    "bg": "BGN",
+    "tr": "TRY",
+    "ge": "GEL",
+    "az": "AZN",
+    "am": "AMD",
+    "kz": "KZT",
+    "uz": "UZS",
+    "ru": "RUB",
+    "sa": "SAR",
+    "qa": "QAR",
+    "om": "OMR",
+    "kw": "KWD",
+    "bh": "BHD",
+    "jo": "JOD",
+    "il": "ILS",
+    "eg": "EGP",
+    "ma": "MAD",
+    "za": "ZAR",
+    "ke": "KES",
+    "tz": "TZS",
+    "mu": "MUR",
+    "sc": "SCR",
+    "au": "AUD",
+    "nz": "NZD",
+    "fj": "FJD",
+}
+
+
+def destination(title: str) -> str | None:
+    """The place a trip is about, from its title ("Dubai luxury trip" -> "Dubai"), or None."""
+    text = " ".join(title.split())
+    for pattern in _TRIP_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            place = _clean_place(match.group(1))
+            if place:
+                return place
+    return _clean_place(text)
+
+
+def _clean_place(text: str) -> str | None:
+    text = re.split(r"\s+(?:for|with|in|on|from|by|before|after|this|next)\s+", text, maxsplit=1, flags=re.I)[
+        0
+    ]
+    text = re.sub(
+        r"\b(?:trip|travel|holiday|vacation|honeymoon|getaway|tour|itinerary)\b", " ", text, flags=re.I
+    )
+    words = _TITLE_FILLER.sub(" ", re.sub(r"[^\w\s'.-]", " ", text))
+    place = " ".join(words.split()).strip(" .-'")
+    return place[:80] or None
+
+
+def day_place(title: str) -> str | None:
+    """The first place a day card names ("Day 2: Burj Khalifa at sunset + Dubai Mall" -> "Burj Khalifa").
+
+    None when the step isn't a day card ("Book flights") or names no place ("Day 6: Rest").
+    """
+    match = _DAY.match(title)
+    if not match:
+        return None
+    for part in _SPLIT.split(title[match.end() :]):  # "Arrive · Dubai Marina": skip the empty "Arrive"
+        words = _DAY_FILLER.sub(" ", re.sub(r"[^\w\s'.-]", " ", part or ""))
+        place = " ".join(words.split()[:6]).strip(" .-'")
+        if len(place) >= 3:
+            return place
+    return None
+
+
+def day_number(title: str) -> int | None:
+    """The N of "Day N: ..." (the map pin's number), or None."""
+    match = re.match(r"^\s*day\s*(\d+)", title, re.I)
+    return int(match.group(1)) if match else None
+
+
+def forecast_window(days: list[date], today: date) -> tuple[date, date] | None:
+    """(first, last) of the trip days Open-Meteo can forecast now, or None (all past or too far ahead)."""
+    last_forecast = date.fromordinal(today.toordinal() + FORECAST_DAYS - 1)
+    usable = sorted(d for d in days if today <= d <= last_forecast)
+    return (usable[0], usable[-1]) if usable else None
+
+
+def currency_for(country_code: str | None) -> str | None:
+    """ISO 4217 code for a Nominatim country code, or None when unknown."""
+    return COUNTRY_CURRENCY.get((country_code or "").lower())
+
+
+def to_local(amount_inr: int, inr_per_unit: float) -> int:
+    """Rupees in local money at `inr_per_unit` rupees for one unit, rounded to whole units."""
+    if inr_per_unit <= 0:
+        raise ValueError("rate must be positive")
+    return round(amount_inr / inr_per_unit)

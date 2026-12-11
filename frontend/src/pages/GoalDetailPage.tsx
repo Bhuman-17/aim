@@ -1,6 +1,6 @@
 // GoalDetailPage.tsx — One plan, in tabs (design V2PlanDetail): Overview / Conversation / Files / Changes
 // (?tab=, components/plan/PlanTabs.tsx). Overview: Edit plan · Make it cheaper (asks the plan's chat) ·
-// Download PDF · .ics, then a completion ring, plan vs actual (components/insights/DeviationChart), its steps with their
+// Download PDF · .ics, then for a trip its map, weather and money (components/plan/TripPanel), a completion ring, plan vs actual (components/insights/DeviationChart), its steps with their
 // sources, the saved "Book and do" links and budget, its next sessions, how much AIm may do on its own, and "Add to my phone's calendar" (.ics,
 // with a reminder before each session). Sessions are moved or marked on the Calendar; plans are made
 // in the Chat. "Download PDF" opens the browser's print window (Save as PDF) with the print styles in
@@ -15,6 +15,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { DeviationChart } from "../components/insights/DeviationChart";
 import { PlanChanges, PlanConversation, PlanFiles } from "../components/plan/PlanTabs";
+import { TripPanel } from "../components/plan/TripPanel";
 import { ApiError } from "../api/apiClient";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { goalsApi } from "../api/pilotApi";
@@ -170,6 +171,12 @@ export function GoalDetailPage() {
             Add to my calendar (.ics)
           </a>
         </div>
+      )}
+
+      {(g.plan_shape === "itinerary" || g.area === "travel") && (
+        <ErrorBoundary>
+          <TripPanel goalId={g.id} />
+        </ErrorBoundary>
       )}
 
       {progress.isPending && (
