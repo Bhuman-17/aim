@@ -86,6 +86,13 @@ class Settings(BaseSettings):
     chat_reasoning_effort: str = "low"
     chat_agent_planner_effort: str = "medium"
     provider_requests_per_minute: int = 60
+    # Abuse protection (core/abuse_guard.py): requests per minute per IP, and the largest request body.
+    rate_limit_per_minute: int = Field(default=300, ge=1)
+    rate_limit_public_per_minute: int = Field(default=60, ge=1)
+    rate_limit_account_per_minute: int = Field(default=20, ge=1)
+    max_body_bytes: int = Field(default=1_000_000, ge=1024)
+    # X-Forwarded-For entries added by our own proxies (Render adds 1); 0 = use the socket address.
+    trusted_proxy_hops: int = Field(default=1, ge=0)
     # Cost guard (core/usage_limit.py): paid model calls per day; 0 = off (refused in production).
     ai_calls_per_user_per_day: int = Field(default=150, ge=0)
     ai_calls_per_day: int = Field(default=1500, ge=0)

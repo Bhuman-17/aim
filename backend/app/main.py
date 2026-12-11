@@ -1,5 +1,5 @@
 """
-main.py — Creates the FastAPI app: settings, logging, errors, CORS, security headers, routers.
+main.py — Creates the FastAPI app: settings, logging, errors, abuse guard, CORS, security headers, routers.
 
 Called by: uvicorn (`uv run uvicorn app.main:app --reload`) and the Dockerfile
 Calls:     core/*, api/routes/*, jobs/reminders.py (the reminder job, in the lifespan)
@@ -40,6 +40,7 @@ from app.api.routes import (
     team_routes,
     voice_routes,
 )
+from app.core.abuse_guard import GuardLimits, add_abuse_guard
 from app.core.config import get_settings
 from app.core.error_reporting import init_error_reporting
 from app.core.errors import add_error_handlers
@@ -78,6 +79,16 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,
         lifespan=lifespan,
+    )
+    add_abuse_guard(  # inside CORS, so a browser can read the friendly 429 / 413
+        app,
+        GuardLimits(
+            per_minute=settings.rate_limit_per_minute,
+            public_per_minute=settings.rate_limit_public_per_minute,
+            account_per_minute=settings.rate_limit_account_per_minute,
+            max_body_bytes=settings.max_body_bytes,
+            trusted_proxy_hops=settings.trusted_proxy_hops,
+        ),
     )
     app.add_middleware(
         CORSMiddleware,
