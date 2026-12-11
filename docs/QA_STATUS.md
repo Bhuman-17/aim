@@ -4,6 +4,33 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## ☀ Night run 11→12 Dec 2026: AIm v2 (branch `night/2026-12-11`, pushed, not merged) — IN PROGRESS
+
+_Interim summary, written early so the branch is always explained; the final one replaces it._
+
+### Done so far (one commit each, pushed)
+| Task | Commit | Notes |
+| --- | --- | --- |
+| 1 Operations crash | 004509d | SLO rows without a `failing` list crashed the page; reports now also stored in the DB (migration 0019), friendly empty states, a test that boots the API like the Dockerfile |
+| 2 Safety | c20af65 | swollen knee: only the doctor/physio check-up is booked until "I'm cleared"; MLM/direct selling = money care, not fraud; 3 red-team cases |
+| 3 Navigation v2 | f1d7c50 | Today · Plans · Calendar · Insights (+ hints), More → Library, profile menu, Teams behind `TEAMS_ENABLED` (default false), old URLs redirect |
+| 8 Life areas | f1d7c50 (backend), c110ebf | migration 0020; colours + names (renamable on You), Plans filters, "My life at a glance" + balance warning + Preview the move, area picker on a plan, area colours in the calendar |
+| 9 Insights | c110ebf | one line + Preview a fix, KPI cards, deviation chart per plan (ideal, actual, gap, today, forecast, Preview a catch-up), life balance, Am I on track?, 12-week heatmap + streak, 30-day deadlines |
+| 12 Weekly check-in | c110ebf, a30ed2e | Sunday–Tuesday card on Today; opt-in Sunday-evening email (migration 0021, off by default) |
+| 13 Landing | a30ed2e | "One buddy for every side of your life" with the six areas |
+| 6 Plan page | 508b786 | tabs Overview / Conversation / Files / Changes (with Undo), Edit plan, Make it cheaper, Download PDF, .ics |
+
+### Production migrations to run (in order)
+`0019_eval_reports` → `0020_life_areas` → `0021_weekly_checkin` (all additive). DEV (ep-bitter-band) is at 0021.
+
+### New env vars
+Render: `TEAMS_ENABLED=false` (default false anyway; set true to show Teams).
+
+### Spend so far
+OpenAI ≈ $0.01 (red-team spot check) · ElevenLabs 0 chars · Unsplash 0 · Nominatim 0.
+
+---
+
 ## Production deploy prep, 11 Dec 2026 evening (branch `night/2026-12-10`)
 
 - **Backup first:** `pg_dump` of production at 0015 → `C:\Users\Bhuman Wadekar\aim-prod-backup-0015.sql`
