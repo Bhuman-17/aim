@@ -28,7 +28,7 @@ export const PROVIDERS: { name: string; role: string }[] = [
   { name: "Auth0", role: "sign-in: your email address and the sign-in details your login method gives (for example your Google name)." },
   { name: "Neon", role: "the database (Postgres) that stores your account, goals, plans, calendar and chats." },
   { name: "Cloudflare R2", role: "file storage for PDFs you attach as notes." },
-  { name: "Langfuse", role: "quality tracing: how each plan was built (the prompts and model answers, which can include what you wrote), to find and fix mistakes. The safety check is never traced, only its verdict category." },
+  { name: "Langfuse", role: "quality tracing: how each plan was built (timings, scores, the kind of goal and the steps), to find and fix mistakes. Email addresses, phone numbers and names are removed and long passages you wrote are cut short before anything is sent. The safety check is never traced, only its verdict category." },
   { name: "ElevenLabs", role: "voice, only when you use \"Talk to AIm\": your speech is turned into text and replies are read aloud." },
   { name: "Tavily and Exa", role: "web search: short search queries made from your goal (for example \"GATE CSE syllabus\") to find sources for plan steps." },
   { name: "Unsplash", role: "photos for plan headers and trip days: a short query such as a place or activity, never your name or your messages." },

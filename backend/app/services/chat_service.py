@@ -76,6 +76,7 @@ from app.services import (
     replan_service,
     review_service,
 )
+from app.skills.trace_mask import mask_for_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +103,12 @@ def default_notes(open_ctx: OpenContext) -> NotesSearch:
     return document_service.NotesSearcher(open_ctx)
 
 
+def langfuse_mask(app_env: str) -> Callable[..., Any] | None:
+    """Full text in traces only in development (for evals); everywhere else no emails, phones, names or
+    long user text (skills/trace_mask.py, decision of 11 Dec 2026)."""
+    return None if app_env == "development" else mask_for_tracing
+
+
 @lru_cache
 def _langfuse_ready() -> bool:
     settings = get_settings()
@@ -114,6 +121,7 @@ def _langfuse_ready() -> bool:
         secret_key=settings.langfuse_secret_key,
         base_url=settings.langfuse_base_url,
         environment=settings.app_env,
+        mask=langfuse_mask(settings.app_env),
     )
     return True
 
