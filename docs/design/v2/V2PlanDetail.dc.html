@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIm v2: a plan (Dubai trip)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FB}
+a{color:#4338CA}a:hover{color:#312E81}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes dash{to{stroke-dashoffset:0}}
+@keyframes drop{0%{transform:translateY(-14px);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+.up{animation:up .5s ease both}.d1{animation-delay:.08s}.d2{animation-delay:.16s}
+.route{stroke-dasharray:600;stroke-dashoffset:600;animation:dash 2s ease .4s forwards}.pin{animation:drop .5s ease both}}
+</style>
+</helmet>
+<div style="font-family:Inter,system-ui,sans-serif;color:#15152B;padding:22px 32px 60px;box-sizing:border-box">
+<div style="max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+<a href="V2Plans.dc.html" style="font-size:13px;text-decoration:none">← All plans</a>
+
+<div class="up" style="border-radius:18px;overflow:hidden;position:relative;min-height:190px;background:#1E293B;display:flex;align-items:flex-end">
+<svg width="100%" height="190" viewBox="0 0 1160 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position:absolute;inset:0">
+<rect width="1160" height="190" fill="#F59E0B"/><rect y="0" width="1160" height="110" fill="#FDBA74"/><circle cx="880" cy="70" r="34" fill="#FEF3C7"/>
+<polygon points="560,190 575,20 590,190" fill="#1E293B"/><rect x="520" y="110" width="20" height="80" fill="#334155"/><rect x="610" y="90" width="26" height="100" fill="#334155"/><rect x="660" y="125" width="34" height="65" fill="#475569"/><rect x="440" y="130" width="40" height="60" fill="#475569"/><rect x="380" y="150" width="30" height="40" fill="#334155"/><rect x="720" y="140" width="40" height="50" fill="#334155"/>
+</svg>
+<div style="position:relative;width:100%;padding:18px 22px;background:linear-gradient(transparent,rgba(15,23,42,.75));color:#fff;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px">
+<div><span style="font-size:12px;font-weight:600;background:#FFF7ED;color:#9A3412;padding:3px 9px;border-radius:99px">Travel</span>
+<h1 style="margin:8px 0 2px;font-family:'Space Grotesk';font-size:32px">Solo luxury trip to Dubai</h1>
+<div style="font-size:14px;opacity:.9">25–31 Dec 2026 · 7 days · flying from Pune</div></div>
+<div style="font-size:11px;opacity:.8">Photo by [photographer] on Unsplash</div>
+</div>
+</div>
+
+<div role="tablist" aria-label="Plan sections" style="display:flex;gap:4px;background:#ECEEF6;padding:4px;border-radius:12px;align-self:flex-start;flex-wrap:wrap">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+</div>
+
+<sc-if value="{{isOverview}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start">
+<div style="flex:3 1 520px;display:flex;flex-direction:column;gap:14px">
+<section class="up" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:18px 20px">
+<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-family:'Space Grotesk';font-size:18px">Day by day</h2><span style="font-size:12px;color:#5B5F78">Weather: Open-Meteo forecast</span></div>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="4">
+<div style="display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid #F0F1F7">
+<span style="width:28px;height:28px;border-radius:50%;background:#EA580C;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{d.n}}</span>
+<div style="flex:1;min-width:0"><div style="font-size:12px;color:#5B5F78">{{d.date}}</div><div style="font-size:15px;font-weight:600">{{d.title}}</div><div style="font-size:12px;color:#4A4E6A">{{d.sub}}</div></div>
+<div style="text-align:right;flex:none"><div style="font-size:15px;font-weight:600">{{d.temp}}</div><div style="font-size:11px;color:#5B5F78">{{d.rain}}</div></div>
+</div>
+</sc-for>
+<a href="#" style="font-size:13px;display:inline-block;margin-top:6px">Show all 7 days</a>
+</section>
+<section class="up d1" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:18px 20px">
+<h2 style="margin:0 0 10px;font-family:'Space Grotesk';font-size:18px">Book and do</h2>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<sc-for list="{{links}}" as="l" hint-placeholder-count="4">
+<a href="#" style="display:flex;gap:10px;align-items:center;border:1px solid #E6E8F0;border-radius:12px;padding:11px 13px;text-decoration:none;color:#15152B">
+<span style="width:34px;height:34px;border-radius:10px;background:#FFF7ED;color:#9A3412;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none">{{l.icon}}</span>
+<span style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:600">{{l.title}}</span><span style="display:block;font-size:12px;color:#5B5F78">{{l.sub}}</span></span></a>
+</sc-for>
+</div>
+</section>
+</div>
+<div style="flex:2 1 330px;display:flex;flex-direction:column;gap:14px">
+<section class="up" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:14px">
+<svg width="100%" height="230" viewBox="0 0 360 230" role="img" aria-label="Map of Dubai with 4 numbered stops joined by a route">
+<rect width="360" height="230" rx="10" fill="#EEF4F7"/><path d="M0 170 Q90 150 160 175 T360 160 L360 230 L0 230 Z" fill="#BFDBFE"/>
+<path d="M30 40 L330 40 M30 100 L330 100 M90 10 L90 160 M210 10 L210 160 M300 10 L300 160" stroke="#FFFFFF" stroke-width="6"/>
+<path class="route" d="M70 150 L140 95 L230 70 L300 120" fill="none" stroke="#EA580C" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6"/>
+<g class="pin"><circle cx="70" cy="150" r="11" fill="#EA580C"/><text x="70" y="154" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Inter">1</text></g>
+<g class="pin" style="animation-delay:.15s"><circle cx="140" cy="95" r="11" fill="#EA580C"/><text x="140" y="99" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Inter">2</text></g>
+<g class="pin" style="animation-delay:.3s"><circle cx="230" cy="70" r="11" fill="#EA580C"/><text x="230" y="74" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Inter">3</text></g>
+<g class="pin" style="animation-delay:.45s"><circle cx="300" cy="120" r="11" fill="#EA580C"/><text x="300" y="124" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Inter">4</text></g>
+</svg>
+<div style="font-size:11px;color:#5B5F78;margin-top:4px">Map illustration. The app uses Leaflet with © OpenStreetMap contributors.</div>
+</section>
+<section class="up d1" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:18px 20px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-family:'Space Grotesk';font-size:18px">Budget</h2><span style="font-size:12px;color:#5B5F78">1 AED = ₹22.9 · 11 Dec</span></div>
+<div style="font-family:'Space Grotesk';font-size:26px;font-weight:700;margin-top:6px">₹2,86,000 <span style="font-size:15px;color:#5B5F78;font-weight:500">≈ AED 12,490</span></div>
+<div style="font-size:13px;color:#0F766E;font-weight:600">Within your ₹3,00,000 budget</div>
+<sc-for list="{{budget}}" as="b" hint-placeholder-count="4">
+<div style="display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-top:1px solid #F0F1F7"><span>{{b.k}}</span><span style="font-variant-numeric:tabular-nums">{{b.v}}</span></div>
+</sc-for>
+</section>
+<section class="up d2" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:16px 20px;display:flex;gap:8px;flex-wrap:wrap">
+<button style="border:0;background:#4F46E5;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer">Edit plan</button>
+<button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer;color:#15152B">Make it cheaper</button>
+<button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer;color:#15152B">Download PDF</button>
+<button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer;color:#15152B">Add to Google Calendar (.ics)</button>
+</section>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isChat}}" hint-placeholder-val="{{ false }}">
+<div style="max-width:780px;display:flex;flex-direction:column;gap:14px">
+<div style="align-self:flex-end;max-width:80%;background:#4F46E5;color:#fff;padding:12px 16px;border-radius:16px 16px 4px 16px;font-size:15px">I want to plan a trip to Dubai from 25 to 31 December 2026.</div>
+<section style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:18px 20px">
+<div style="font-size:13px;color:#5B5F78;margin-bottom:8px">Round 1 · the 3 things that change your plan most</div>
+<sc-for list="{{answers}}" as="q" hint-placeholder-count="3">
+<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #F0F1F7;font-size:14px"><span style="color:#4A4E6A">{{q.q}}</span><span style="font-weight:600">{{q.a}}</span></div>
+</sc-for>
+<div style="margin-top:12px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:12px;padding:12px 14px">
+<div style="font-size:13px;font-weight:600">I assumed these. Tap to change:</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+<sc-for list="{{assumed}}" as="s" hint-placeholder-count="4"><button style="border:1px solid #CBD5E1;background:#fff;border-radius:99px;padding:7px 12px;font-size:13px;cursor:pointer;color:#15152B">{{s}} ✎</button></sc-for>
+</div>
+</div>
+<div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#EEF2FF;border-radius:12px;padding:12px 14px">
+<span style="font-size:14px;color:#312E81;flex:1 1 300px">Want it more tailored? 4 quick extras: pace, food, must-sees, evenings.</span>
+<button style="border:0;background:#4F46E5;color:#fff;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer">Answer 4 more</button>
+<button style="border:1px solid #C7D2FE;background:#fff;color:#3730A3;border-radius:10px;padding:9px 14px;font-size:13px;cursor:pointer">Skip, it's fine</button>
+</div>
+<button style="margin-top:12px;border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:9px 14px;font-size:13px;cursor:pointer;color:#15152B">Change my answers</button>
+</section>
+<div style="display:flex;gap:10px;background:#fff;border:1px solid #DADCEB;border-radius:14px;padding:8px 8px 8px 14px">
+<label for="msg" style="position:absolute;left:-9999px">Message about this plan</label>
+<input id="msg" placeholder="Change anything: “make it cheaper”, “add a desert safari”…" style="flex:1;min-width:0;border:0;outline:0;font-size:14px;font-family:Inter">
+<button style="border:0;background:#4F46E5;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer">Send</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isFiles}}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:900px">
+<sc-for list="{{files}}" as="f" hint-placeholder-count="3">
+<div style="background:#fff;border:1px solid #E6E8F0;border-radius:14px;padding:14px">
+<div style="height:90px;border-radius:10px;background:{{f.bg}};color:{{f.ink}};display:flex;align-items:center;justify-content:center;font-weight:700">{{f.kind}}</div>
+<div style="font-size:14px;font-weight:600;margin-top:10px">{{f.name}}</div><div style="font-size:12px;color:#5B5F78">{{f.meta}}</div></div>
+</sc-for>
+</div>
+<div style="font-size:13px;color:#4A4E6A">Ask about these from any Ask AIm box: “When does my flight land?” finds it in the e-ticket.</div>
+</sc-if>
+
+<sc-if value="{{isTimeline}}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:18px 20px;max-width:780px">
+<sc-for list="{{history}}" as="h" hint-placeholder-count="3"><div style="display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid #F0F1F7;font-size:14px"><span>{{h.t}}</span><span style="color:#5B5F78">{{h.w}}</span></div></sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'Overview' }; }
+  renderVals() {
+    const tab = this.state.tab;
+    const tabs = ['Overview', 'Conversation', 'Files', 'Changes'].map((label) => {
+      const on = tab === label;
+      return { label, on: on ? 'true' : 'false', pick: () => this.setState({ tab: label }),
+        style: 'border:0;border-radius:9px;padding:10px 16px;font-size:14px;cursor:pointer;font-family:Inter;' + (on ? 'background:#fff;color:#15152B;font-weight:600' : 'background:transparent;color:#4A4E6A') };
+    });
+    const days = [
+      { n: 1, date: 'Fri 25 Dec', title: 'Arrive · Dubai Marina evening walk', sub: 'Check in to Atlantis, The Royal', temp: '26° / 19°', rain: '0% rain' },
+      { n: 2, date: 'Sat 26 Dec', title: 'Burj Khalifa at sunset + Dubai Mall', sub: 'At the Top SKY, 4:30 pm slot', temp: '27° / 19°', rain: '0% rain' },
+      { n: 3, date: 'Sun 27 Dec', title: 'Private desert safari and dinner', sub: 'Pick-up 3 pm', temp: '25° / 17°', rain: '10% rain' },
+      { n: 4, date: 'Mon 28 Dec', title: 'Old Dubai, souks and abra ride', sub: 'Al Fahidi, Gold Souk', temp: '26° / 18°', rain: '0% rain' }
+    ];
+    const links = [
+      { icon: 'FL', title: 'Flights Pune → Dubai', sub: '25 Dec, back 31 Dec · 1 adult' },
+      { icon: 'HT', title: 'Luxury hotels, 6 nights', sub: 'Palm Jumeirah and Marina' },
+      { icon: 'VI', title: 'UAE visa, official portal', sub: 'Apply by 17 Dec' },
+      { icon: 'TK', title: 'Burj Khalifa tickets', sub: 'Sunset slots sell out' }
+    ];
+    const budget = [{ k: 'Flights', v: '₹42,000' }, { k: 'Hotel, 6 nights', v: '₹1,74,000' }, { k: 'Experiences', v: '₹38,000' }, { k: 'Food and transport', v: '₹32,000' }];
+    const answers = [{ q: 'Flying from?', a: 'Pune' }, { q: 'Budget?', a: 'About ₹3 lakh' }, { q: 'What do you love?', a: 'Luxury, views, desert' }];
+    const assumed = ['Solo traveller', 'Luxury hotel', 'Relaxed pace', 'Vegetarian-friendly food'];
+    const files = [
+      { kind: 'PDF', name: 'Emirates e-ticket.pdf', meta: '2 pages · added today', bg: '#FEF2F2', ink: '#991B1B' },
+      { kind: 'IMG', name: 'Hotel booking screenshot', meta: 'Image · text read', bg: '#F0FDFA', ink: '#115E59' },
+      { kind: 'PDF', name: 'UAE visa checklist.pdf', meta: '1 page', bg: '#FEF2F2', ink: '#991B1B' }
+    ];
+    const history = [{ t: 'Plan created from chat', w: '11 Dec, 8:42 pm' }, { t: 'Hotel changed to luxury (your answer)', w: '11 Dec, 8:44 pm' }, { t: 'Desert safari moved to Sun 27', w: '11 Dec, 8:51 pm · Undo' }];
+    return { tabs, isOverview: tab === 'Overview', isChat: tab === 'Conversation', isFiles: tab === 'Files', isTimeline: tab === 'Changes',
+      days, links, budget, answers, assumed, files, history };
+  }
+}
+</script>
+</body>
+</html>

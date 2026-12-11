@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIm v2: Insights</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FB}
+a{color:#4338CA}a:hover{color:#312E81}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes fill{from{width:0}}
+@keyframes draw{from{stroke-dashoffset:1200}to{stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){.up{animation:up .5s ease both}.d1{animation-delay:.1s}.d2{animation-delay:.2s}.d3{animation-delay:.3s}
+.col{transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}.bar{animation:fill 1.2s cubic-bezier(.2,.8,.2,1) both}
+.draw{stroke-dasharray:1200;animation:draw 1.6s ease both}.cell{animation:pop .4s ease both}}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:#15152B">
+<aside style="flex:1 1 248px;max-width:272px;background:#fff;border-right:1px solid #E6E8F0;padding:20px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 8px 14px"><div style="width:34px;height:34px;border-radius:10px;background:#4F46E5;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Space Grotesk';font-weight:700">A</div><span style="font-family:'Space Grotesk';font-weight:700;font-size:21px">AIm</span></div>
+<a href="V2PlanDetail.dc.html" style="display:flex;justify-content:center;padding:12px;border-radius:12px;background:#4F46E5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;margin-bottom:10px">+ New plan</a>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+<a href="{{n.href}}" style="{{n.style}}"><span style="display:block;font-size:14px;font-weight:600">{{n.label}}</span><span style="display:block;font-size:12px;color:{{n.hintInk}};margin-top:1px">{{n.hint}}</span></a>
+</sc-for>
+<div style="font-size:11px;color:#5B5F78;padding:14px 12px 4px;font-weight:600;letter-spacing:.04em">MORE</div>
+<a href="V2Library.dc.html" style="padding:8px 12px;font-size:14px;color:#3B3F5C;text-decoration:none">Library <span style="font-size:12px;color:#5B5F78">· your files</span></a>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;padding:26px 32px 60px;box-sizing:border-box">
+<div style="max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+<div class="up"><h1 style="margin:0;font-family:'Space Grotesk';font-size:34px">Insights</h1>
+<p style="margin:6px 0 0;font-size:15px;color:#4A4E6A">Am I on track, and is my week balanced? Honest answers from your own plans and calendar.</p></div>
+
+<div class="up d1" style="background:#15152B;color:#fff;border-radius:16px;padding:18px 22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+<div style="flex:1 1 420px"><div style="font-size:12px;color:#A5B4FC;font-weight:600">THIS WEEK IN ONE LINE</div>
+<div style="font-size:16px;margin-top:6px;line-height:1.5">Office took 58% of your planned time and two runs slipped. GATE is 11 points behind; Dubai is on track.</div></div>
+<button style="border:0;background:#fff;color:#15152B;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer">Preview a fix for next week</button>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+<div class="up d1" style="background:#fff;border:1px solid #E6E8F0;border-radius:14px;padding:14px 16px">
+<div style="font-size:12px;color:#5B5F78">{{k.label}}</div>
+<div style="font-family:'Space Grotesk';font-size:26px;font-weight:700;margin-top:2px">{{k.value}}</div>
+<div style="font-size:12px;color:{{k.tone}}">{{k.sub}}</div></div>
+</sc-for>
+</div>
+
+<section class="up d2" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+<div><h2 style="margin:0;font-family:'Space Grotesk';font-size:18px">Plan vs actual</h2><div style="font-size:12px;color:#5B5F78;margin-top:2px">Where you should be (dashed) vs where you are (solid)</div></div>
+<div role="group" aria-label="Choose a plan" style="display:flex;gap:6px;flex-wrap:wrap">
+<sc-for list="{{planChips}}" as="c" hint-placeholder-count="3"><button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+</div>
+</div>
+<svg width="100%" height="230" viewBox="0 0 700 230" preserveAspectRatio="none" role="img" aria-label="{{dev.aria}}" style="margin-top:12px">
+<line x1="40" y1="200" x2="690" y2="200" stroke="#E6E8F0"/><line x1="40" y1="140" x2="690" y2="140" stroke="#F3F4F9"/><line x1="40" y1="80" x2="690" y2="80" stroke="#F3F4F9"/><line x1="40" y1="20" x2="690" y2="20" stroke="#F3F4F9"/>
+<polygon points="{{dev.gap}}" fill="{{dev.gapFill}}"/>
+<polyline points="{{dev.ideal}}" fill="none" stroke="#9CA3C4" stroke-width="2" stroke-dasharray="6 6"/>
+<polyline class="draw" points="{{dev.actual}}" fill="none" stroke="{{dev.color}}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="{{dev.forecast}}" fill="none" stroke="{{dev.color}}" stroke-width="2" stroke-dasharray="2 6" opacity=".7"/>
+<line x1="{{dev.todayX}}" y1="14" x2="{{dev.todayX}}" y2="200" stroke="#15152B" stroke-width="1" stroke-dasharray="3 4"/>
+</svg>
+<div style="display:flex;justify-content:space-between;font-size:11px;color:#5B5F78;padding:0 4px 0 40px"><span>Start</span><span>Today</span><span>Deadline</span></div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:13px">
+<span style="font-weight:600;color:{{dev.tone}}">{{dev.status}}</span>
+<span style="color:#4A4E6A">{{dev.forecastText}}</span>
+<a href="#" style="font-weight:600">{{dev.cta}}</a>
+</div>
+</section>
+
+<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:stretch">
+<section class="up d2" style="flex:3 1 460px;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px">
+<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-family:'Space Grotesk';font-size:18px">Life balance · hours per area</h2><span style="font-size:12px;color:#5B5F78">Planned vs done, this week</span></div>
+<div style="display:flex;align-items:flex-end;gap:22px;height:190px;margin-top:16px;padding:0 6px;border-bottom:1px solid #E6E8F0">
+<sc-for list="{{balance}}" as="b" hint-placeholder-count="5">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
+<div style="font-size:12px;font-weight:600">{{b.done}} / {{b.plan}} h</div>
+<div style="display:flex;gap:4px;align-items:flex-end;height:140px;width:100%;justify-content:center">
+<div class="col" style="width:40%;max-width:26px;border-radius:6px 6px 0 0;background:{{b.light}};height:{{b.planH}}"></div>
+<div class="col" style="width:40%;max-width:26px;border-radius:6px 6px 0 0;background:{{b.color}};height:{{b.doneH}}"></div>
+</div></div>
+</sc-for>
+</div>
+<div style="display:flex;gap:22px;padding:8px 6px 0"><sc-for list="{{balance}}" as="b" hint-placeholder-count="5"><div style="flex:1;text-align:center;font-size:12px;color:#3B3F5C">{{b.area}}</div></sc-for></div>
+<div style="font-size:12px;color:#5B5F78;margin-top:8px">Light bar: planned · dark bar: done</div>
+</section>
+<section class="up d2" style="flex:2 1 320px;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px">
+<h2 style="margin:0 0 12px;font-family:'Space Grotesk';font-size:18px">Am I on track?</h2>
+<sc-for list="{{track}}" as="t" hint-placeholder-count="4">
+<div style="margin-bottom:13px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600">{{t.name}}</span><span style="color:{{t.tone}};font-weight:600">{{t.status}}</span></div>
+<div style="height:8px;background:#EEF0F6;border-radius:99px;margin-top:6px;overflow:hidden"><div class="bar" style="height:8px;border-radius:99px;background:{{t.color}};width:{{t.pct}}"></div></div>
+<div style="font-size:12px;color:#5B5F78;margin-top:4px">{{t.note}}</div></div>
+</sc-for>
+</section>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:stretch">
+<section class="up d3" style="flex:3 1 460px;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px">
+<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-family:'Space Grotesk';font-size:18px">Consistency · last 12 weeks</h2><span style="font-size:12px;color:#5B5F78">Sessions done per day · 12-day streak</span></div>
+<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;margin-top:14px">
+<sc-for list="{{heat}}" as="h" hint-placeholder-count="12">
+<div style="display:grid;grid-template-rows:repeat(7,14px);gap:5px"><sc-for list="{{h.days}}" as="c" hint-placeholder-count="7"><div class="cell" title="{{c.t}}" style="border-radius:3px;background:{{c.bg}}"></div></sc-for></div>
+</sc-for>
+</div>
+<div style="display:flex;gap:6px;align-items:center;font-size:11px;color:#5B5F78;margin-top:10px">Less <span style="width:12px;height:12px;border-radius:3px;background:#EEF0F6"></span><span style="width:12px;height:12px;border-radius:3px;background:#C7D2FE"></span><span style="width:12px;height:12px;border-radius:3px;background:#818CF8"></span><span style="width:12px;height:12px;border-radius:3px;background:#4F46E5"></span> More</div>
+</section>
+<section class="up d3" style="flex:2 1 320px;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px">
+<h2 style="margin:0 0 12px;font-family:'Space Grotesk';font-size:18px">Coming up · next 30 days</h2>
+<div style="position:relative;height:8px;background:#EEF0F6;border-radius:99px;margin:18px 4px 30px">
+<sc-for list="{{deadlines}}" as="d" hint-placeholder-count="4"><span title="{{d.t}}" style="position:absolute;top:-5px;left:{{d.left}};width:18px;height:18px;border-radius:50%;background:{{d.color}};border:3px solid #fff;box-sizing:border-box"></span></sc-for>
+</div>
+<sc-for list="{{deadlines}}" as="d" hint-placeholder-count="4">
+<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #F0F1F7;font-size:13px"><span style="width:10px;height:10px;border-radius:50%;background:{{d.color}};flex:none"></span><span style="flex:1">{{d.t}}</span><span style="color:#5B5F78">{{d.when}}</span></div>
+</sc-for>
+</section>
+</div>
+<div style="font-size:11px;color:#6B6F88">Sample data for the design.</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { plan: 'GATE CSE' }; }
+  renderVals() {
+    const nav = [['Today', 'V2Today.dc.html', 'Your day at a glance'], ['Plans', 'V2Plans.dc.html', 'Everything you’re working on'],
+      ['Calendar', '#', 'Your schedule'], ['Insights', 'V2Insights.dc.html', 'Am I on track?', 1]]
+      .map(([label, href, hint, on]) => ({ label, href, hint, hintInk: on ? '#4338CA' : '#5B5F78',
+        style: 'display:block;padding:9px 12px;border-radius:10px;text-decoration:none;' + (on ? 'background:#EEF2FF;color:#312E81' : 'color:#15152B') }));
+    const kpis = [
+      { label: 'Sessions done', value: '9 / 11', sub: 'This week · 82%', tone: '#0F766E' },
+      { label: 'Hours focused', value: '27.5 h', sub: '+3.5 h vs last week', tone: '#0F766E' },
+      { label: 'Plans on track', value: '3 of 5', sub: '1 behind · 1 at risk', tone: '#B45309' },
+      { label: 'Streak', value: '12 days', sub: 'Best: 19 days', tone: '#5B5F78' }
+    ];
+    const X0 = 40, X1 = 690, Y0 = 200, Y1 = 20, todayT = 0.55;
+    const px = (t, v) => Math.round(X0 + t * (X1 - X0)) + ',' + Math.round(Y0 - v * (Y0 - Y1));
+    const P = {
+      'GATE CSE': { color: '#4F46E5', vals: [0, .08, .17, .26, .33, .39, .44], end: .82, status: 'Slightly behind · 11 points', tone: '#B45309',
+        forecast: 'At this pace you finish on 9 Feb, 8 days after the exam.', cta: 'Preview 2 extra sessions a week' },
+      'Couch-to-5K': { color: '#0D9488', vals: [0, .07, .15, .2, .22, .25, .28], end: .55, status: 'At risk · 2 runs missed', tone: '#B91C1C',
+        forecast: 'At this pace you reach 5K in week 11, not week 8.', cta: 'Preview a catch-up week' },
+      'Q4 deliverable': { color: '#2563EB', vals: [0, .1, .22, .34, .45, .56, .66], end: 1.05, status: 'On track · ahead by 3 points', tone: '#0F766E',
+        forecast: 'At this pace you finish 2 days early.', cta: 'See remaining tasks' }
+    };
+    const sel = this.state.plan, p = P[sel];
+    const ts = p.vals.map((_, i) => (i / (p.vals.length - 1)) * todayT);
+    const actual = p.vals.map((v, i) => px(ts[i], v)).join(' ');
+    const idealAt = (t) => t;
+    const gap = ts.map((t) => px(t, idealAt(t))).concat(ts.slice().reverse().map((t, j) => px(t, p.vals[p.vals.length - 1 - j]))).join(' ');
+    const dev = { color: p.color, actual, gap, gapFill: p.tone === '#0F766E' ? 'rgba(14,165,164,.12)' : 'rgba(217,119,6,.14)',
+      ideal: px(0, 0) + ' ' + px(1, 1), forecast: px(todayT, p.vals[p.vals.length - 1]) + ' ' + px(1, Math.min(p.end, 1.08)),
+      todayX: Math.round(X0 + todayT * (X1 - X0)), status: p.status, tone: p.tone, forecastText: p.forecast, cta: p.cta,
+      aria: sel + ': actual progress compared with the ideal line' };
+    const planChips = Object.keys(P).map((label) => {
+      const on = sel === label;
+      return { label, on: on ? 'true' : 'false', pick: () => this.setState({ plan: label }),
+        style: 'border:1px solid ' + (on ? P[label].color : '#DADCEB') + ';background:' + (on ? P[label].color : '#fff') + ';color:' + (on ? '#fff' : '#3B3F5C') + ';border-radius:99px;padding:8px 13px;font-size:13px;font-weight:600;cursor:pointer;font-family:Inter' };
+    });
+    const max = 16;
+    const balance = [['Office', 14, 14, '#2563EB', '#BFDBFE'], ['Learning', 11, 9, '#4F46E5', '#C7D2FE'], ['Travel', 1.5, 1, '#EA580C', '#FED7AA'],
+      ['Fitness', 2.5, 1.5, '#0D9488', '#99F6E4'], ['Personal', 2, 1.5, '#64748B', '#CBD5E1']]
+      .map(([area, plan, done, color, light]) => ({ area, plan, done, color, light,
+        planH: Math.round((plan / max) * 140) + 'px', doneH: Math.round((done / max) * 140) + 'px' }));
+    const track = [
+      { name: 'GATE CSE 2027', status: 'Slightly behind', tone: '#B45309', pct: '64%', color: '#4F46E5', note: '11 points behind · 2 extra sessions fix it' },
+      { name: 'Q4 client deliverable', status: 'On track', tone: '#0F766E', pct: '75%', color: '#2563EB', note: 'Due Fri 18 Dec' },
+      { name: 'Couch-to-5K', status: 'At risk', tone: '#B91C1C', pct: '28%', color: '#0D9488', note: '2 runs missed in 10 days' },
+      { name: 'Dubai trip', status: 'On track', tone: '#0F766E', pct: '43%', color: '#EA580C', note: 'Visa due Thursday' }
+    ];
+    const shades = ['#EEF0F6', '#C7D2FE', '#818CF8', '#4F46E5'];
+    const heat = Array.from({ length: 12 }, (_, w) => ({ days: Array.from({ length: 7 }, (_, d) => {
+      const n = (w * 7 + d * 3 + (w % 3)) % 5 === 0 ? 0 : ((w * 5 + d * 2) % 4) + (w > 8 ? 1 : 0);
+      const lvl = Math.min(3, n); return { bg: shades[lvl], t: 'Week ' + (w + 1) + ', day ' + (d + 1) + ': ' + lvl + ' sessions' };
+    }) }));
+    const deadlines = [
+      { t: 'UAE visa application', when: 'Thu 17 Dec', left: '18%', color: '#EA580C' },
+      { t: 'Q4 client deliverable', when: 'Fri 18 Dec', left: '22%', color: '#2563EB' },
+      { t: 'Dubai trip starts', when: 'Fri 25 Dec', left: '45%', color: '#EA580C' },
+      { t: 'GATE full mock test 3', when: 'Sat 2 Jan', left: '72%', color: '#4F46E5' }
+    ];
+    return { nav, kpis, dev, planChips, balance, track, heat, deadlines };
+  }
+}
+</script>
+</body>
+</html>

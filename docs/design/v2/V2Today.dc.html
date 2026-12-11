@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIm v2: Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FB}
+a{color:#4338CA}a:hover{color:#312E81}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(79,70,229,.45)}50%{box-shadow:0 0 0 7px rgba(79,70,229,0)}}
+@keyframes fill{from{width:0}}
+@media (prefers-reduced-motion:no-preference){
+.up{animation:up .55s ease both}.d1{animation-delay:.06s}.d2{animation-delay:.12s}.d3{animation-delay:.18s}.d4{animation-delay:.24s}
+.now{animation:pulse 1.8s ease-in-out infinite}.bar{animation:fill 1.2s cubic-bezier(.2,.8,.2,1) both}}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:#15152B">
+
+<aside style="flex:1 1 248px;max-width:272px;background:#fff;border-right:1px solid #E6E8F0;padding:20px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 8px 14px">
+<div style="width:34px;height:34px;border-radius:10px;background:#4F46E5;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Space Grotesk';font-weight:700">A</div>
+<span style="font-family:'Space Grotesk';font-weight:700;font-size:21px">AIm</span>
+</div>
+<a href="V2PlanDetail.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;background:#4F46E5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;margin-bottom:10px">+ New plan</a>
+<nav aria-label="Main" style="display:flex;flex-direction:column;gap:2px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+<a href="{{n.href}}" style="{{n.style}}"><span style="display:block;font-size:14px;font-weight:600">{{n.label}}</span><span style="display:block;font-size:12px;color:{{n.hintInk}};margin-top:1px">{{n.hint}}</span></a>
+</sc-for>
+</nav>
+<div style="font-size:11px;color:#5B5F78;padding:14px 12px 4px;font-weight:600;letter-spacing:.04em">MORE</div>
+<a href="V2Library.dc.html" style="padding:8px 12px;font-size:14px;color:#3B3F5C;text-decoration:none;border-radius:10px">Library <span style="font-size:12px;color:#5B5F78">· your files</span></a>
+<div style="margin-top:auto;border:1px solid #E6E8F0;border-radius:14px;padding:12px">
+<div style="display:flex;align-items:center;gap:10px">
+<div style="width:34px;height:34px;border-radius:50%;background:#E0E7FF;color:#3730A3;display:flex;align-items:center;justify-content:center;font-weight:600">B</div>
+<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">Bhuman</div><div style="font-size:11px;color:#5B5F78">You, settings, memory</div></div>
+</div>
+<div style="display:flex;flex-direction:column;margin-top:10px;font-size:13px">
+<a href="#" style="padding:6px 4px;color:#3B3F5C;text-decoration:none">You and settings</a>
+<a href="Admin.dc.html" style="padding:6px 4px;color:#3B3F5C;text-decoration:none">Operations <span style="font-size:11px;color:#3730A3;background:#EEF2FF;padding:1px 6px;border-radius:99px">admin</span></a>
+<a href="#" style="padding:6px 4px;color:#3B3F5C;text-decoration:none">Sign out</a>
+</div>
+</div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;padding:26px 32px 60px;box-sizing:border-box">
+<div style="max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:20px">
+
+<div class="up" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+<div>
+<div style="font-size:13px;color:#5B5F78">Today · Friday, 11 December</div>
+<h1 style="margin:4px 0 0;font-family:'Space Grotesk';font-size:34px;line-height:1.15">Good evening, Bhuman</h1>
+<p style="margin:6px 0 0;font-size:15px;color:#4A4E6A">Your day, what needs you, and every part of your life in one place.</p>
+</div>
+<button aria-label="Notifications, 3 unread" style="position:relative;border:1px solid #DADCEB;background:#fff;border-radius:10px;width:44px;height:44px;cursor:pointer;color:#3B3F5C"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg><span style="position:absolute;top:-6px;right:-6px;background:#DC2626;color:#fff;font-size:11px;font-weight:600;border-radius:99px;padding:1px 6px">3</span></button>
+</div>
+
+<div class="up d1" style="background:#fff;border:1px solid #C7D2FE;border-radius:16px;padding:12px 12px 12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 6px 20px rgba(79,70,229,.08)">
+<button aria-label="Attach a file or photo" style="border:0;background:#F1F2F8;border-radius:10px;width:42px;height:42px;cursor:pointer;color:#3B3F5C;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button>
+<label for="ask" style="position:absolute;left:-9999px">Ask AIm</label>
+<input id="ask" placeholder="Ask AIm: a new goal, a change to today, or a question about your files…" style="flex:1 1 280px;min-width:0;border:0;outline:0;font-size:15px;font-family:Inter;padding:10px 4px">
+<span style="font-size:12px;background:#F1F2F8;color:#3B3F5C;padding:6px 10px;border-radius:99px">Searching: all my files</span>
+<button style="border:1px solid #C7D2FE;background:#EEF2FF;color:#3730A3;border-radius:10px;padding:10px 14px;font-weight:600;font-size:13px;cursor:pointer">Talk</button>
+<button style="border:0;background:#4F46E5;color:#fff;border-radius:10px;padding:11px 16px;font-weight:600;font-size:14px;cursor:pointer">Ask</button>
+</div>
+
+<section class="up d2" aria-labelledby="glance">
+<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+<h2 id="glance" style="margin:0;font-family:'Space Grotesk';font-size:19px">My life at a glance</h2>
+<a href="V2Insights.dc.html" style="font-size:13px">See balance in Insights →</a>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<sc-for list="{{areas}}" as="a" hint-placeholder-count="4">
+<a href="V2Plans.dc.html" style="display:block;text-decoration:none;color:#15152B;background:#fff;border:1px solid #E6E8F0;border-top:4px solid {{a.color}};border-radius:0 0 14px 14px;padding:14px 16px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:600;color:{{a.ink}};background:{{a.bg}};padding:3px 9px;border-radius:99px">{{a.area}}</span><span style="font-size:12px;color:#5B5F78">{{a.hours}}</span></div>
+<div style="font-size:15px;font-weight:600;margin-top:10px">{{a.headline}}</div>
+<div style="font-size:13px;color:#4A4E6A;margin-top:4px;line-height:1.45">{{a.detail}}</div>
+<div style="height:6px;background:#EEF0F6;border-radius:99px;margin-top:12px;overflow:hidden"><div class="bar" style="height:6px;border-radius:99px;background:{{a.color}};width:{{a.pct}}"></div></div>
+</a>
+</sc-for>
+</div>
+<div style="margin-top:12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+<span style="font-size:14px;color:#78350F;flex:1 1 360px">Office is taking 58% of your time this week and your runs are slipping. Move Thursday's run to 6:30 am?</span>
+<button style="border:0;background:#B45309;color:#fff;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer">Preview the move</button>
+</div>
+</section>
+
+<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start">
+<section class="up d3" style="flex:3 1 420px;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:17px;font-family:'Space Grotesk'">Your day</h2><a href="#" style="font-size:13px">Open calendar</a></div>
+<sc-for list="{{day}}" as="d" hint-placeholder-count="5">
+<div style="display:flex;gap:14px;align-items:center;padding:11px 0;border-top:1px solid #F0F1F7">
+<div style="width:52px;font-size:13px;color:#5B5F78;font-variant-numeric:tabular-nums">{{d.time}}</div>
+<div class="{{d.cls}}" style="width:11px;height:11px;border-radius:50%;background:{{d.dot}};flex:none"></div>
+<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:{{d.ink}}">{{d.title}}</div><div style="font-size:12px;color:#5B5F78">{{d.sub}}</div></div>
+<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:{{d.bg}};color:{{d.tagInk}}">{{d.area}}</span>
+</div>
+</sc-for>
+<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+<button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer;color:#15152B">I'm busy for 30 min</button>
+<button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer;color:#15152B">Clear my evening</button>
+</div>
+</section>
+<div style="flex:2 1 300px;display:flex;flex-direction:column;gap:18px">
+<section class="up d4" style="background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:20px 22px">
+<h2 style="margin:0 0 10px;font-size:17px;font-family:'Space Grotesk'">Needs your attention</h2>
+<sc-for list="{{alerts}}" as="x" hint-placeholder-count="3">
+<div style="padding:10px 0;border-top:1px solid #F0F1F7"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:11px;padding:2px 8px;border-radius:99px;background:{{x.bg}};color:{{x.ink}}">{{x.area}}</span><span style="font-size:14px;font-weight:600">{{x.title}}</span></div><div style="font-size:12px;color:#4A4E6A;margin-top:4px">{{x.body}}</div><a href="#" style="font-size:12px;font-weight:600;display:inline-block;margin-top:5px">{{x.cta}}</a></div>
+</sc-for>
+</section>
+<section class="up d4" style="background:#15152B;color:#fff;border-radius:16px;padding:18px 20px">
+<div style="font-size:12px;color:#A5B4FC;font-weight:600">SUNDAY CHECK-IN · LAST WEEK</div>
+<div style="font-size:15px;margin-top:6px;line-height:1.5">9 of 11 sessions done. GATE OS revision finished, 1 run missed. Next week: DBMS + 3 runs.</div>
+<a href="V2Insights.dc.html" style="color:#C7D2FE;font-size:13px;display:inline-block;margin-top:8px">Read the full check-in →</a>
+</section>
+</div>
+</div>
+<div style="font-size:11px;color:#6B6F88">Sample data for the design.</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const A = {
+      Office: ['#2563EB', '#EFF6FF', '#1E40AF'], Learning: ['#4F46E5', '#EEF2FF', '#3730A3'],
+      Travel: ['#EA580C', '#FFF7ED', '#9A3412'], Fitness: ['#0D9488', '#F0FDFA', '#115E59'],
+      Personal: ['#64748B', '#F1F5F9', '#334155']
+    };
+    const nav = [['Today', 'V2Today.dc.html', 'Your day at a glance', 1], ['Plans', 'V2Plans.dc.html', 'Everything you’re working on'],
+      ['Calendar', '#', 'Your schedule'], ['Insights', 'V2Insights.dc.html', 'Am I on track?']]
+      .map(([label, href, hint, on]) => ({ label, href, hint, hintInk: on ? '#4338CA' : '#5B5F78',
+        style: 'display:block;padding:9px 12px;border-radius:10px;text-decoration:none;' + (on ? 'background:#EEF2FF;color:#312E81' : 'color:#15152B') }));
+    const areas = [
+      { area: 'Office', hours: '14 h this week', headline: 'Deliverable due Friday', detail: '2 tasks left · review call Thu 4 pm', pct: '70%' },
+      { area: 'Learning', hours: '9 h', headline: 'GATE: 64%, slightly behind', detail: 'Next: DBMS practice set 4 tonight, 9 pm', pct: '64%' },
+      { area: 'Travel', hours: '1 h', headline: 'Dubai in 14 days', detail: 'Visa due Thursday · ₹2.9 L of ₹3 L', pct: '43%' },
+      { area: 'Fitness', hours: '1.5 h', headline: '5K, week 2', detail: '2 of 3 runs done · next Sat 6:30 am', pct: '66%' }
+    ].map((a) => ({ ...a, color: A[a.area][0], bg: A[a.area][1], ink: A[a.area][2] }));
+    const day = [
+      ['06:30', 'Easy run, 25 min', 'Couch-to-5K · done', 'Fitness', 'done'],
+      ['10:00', 'Project status meeting', 'Office · done', 'Office', 'done'],
+      ['19:45', 'Compare Dubai hotels', 'Travel · 30 min', 'Travel', 'now'],
+      ['21:00', 'DBMS practice set 4', 'GATE CSE · 60 min', 'Learning', 'next'],
+      ['22:15', 'Plan tomorrow', '10 min', 'Personal', 'next']
+    ].map(([time, title, sub, area, st]) => ({ time, title, sub, area, bg: A[area][1], tagInk: A[area][2],
+      dot: st === 'done' ? '#C9CCDD' : A[area][0], cls: st === 'now' ? 'now' : '', ink: st === 'done' ? '#6B6F88' : '#15152B' }));
+    const alerts = [
+      { area: 'Travel', title: 'Visa: apply by Thursday', body: 'Processing takes 3–4 working days. Trip starts 25 Dec.', cta: 'Open visa checklist' },
+      { area: 'Learning', title: 'GATE is 11 points behind', body: 'Two extra 60-min sessions this week close the gap.', cta: 'Preview 2 extra sessions' },
+      { area: 'Office', title: 'Clash tomorrow at 18:00', body: 'New meeting overlaps OS revision. 20:00 is free.', cta: 'Preview the move' }
+    ].map((x) => ({ ...x, bg: A[x.area][1], ink: A[x.area][2] }));
+    return { nav, areas, day, alerts };
+  }
+}
+</script>
+</body>
+</html>

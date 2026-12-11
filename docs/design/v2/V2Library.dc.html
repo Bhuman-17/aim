@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIm v2: Library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FB}
+a{color:#4338CA}a:hover{color:#312E81}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes type{from{opacity:.2}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){.up{animation:up .5s ease both}.d1{animation-delay:.1s}.d2{animation-delay:.2s}}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:#15152B">
+<aside style="flex:1 1 248px;max-width:272px;background:#fff;border-right:1px solid #E6E8F0;padding:20px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 8px 14px"><div style="width:34px;height:34px;border-radius:10px;background:#4F46E5;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Space Grotesk';font-weight:700">A</div><span style="font-family:'Space Grotesk';font-weight:700;font-size:21px">AIm</span></div>
+<a href="V2PlanDetail.dc.html" style="display:flex;justify-content:center;padding:12px;border-radius:12px;background:#4F46E5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;margin-bottom:10px">+ New plan</a>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+<a href="{{n.href}}" style="display:block;padding:9px 12px;border-radius:10px;text-decoration:none;color:#15152B"><span style="display:block;font-size:14px;font-weight:600">{{n.label}}</span><span style="display:block;font-size:12px;color:#5B5F78;margin-top:1px">{{n.hint}}</span></a>
+</sc-for>
+<div style="font-size:11px;color:#5B5F78;padding:14px 12px 4px;font-weight:600;letter-spacing:.04em">MORE</div>
+<a href="V2Library.dc.html" style="padding:8px 12px;font-size:14px;color:#312E81;background:#EEF2FF;border-radius:10px;text-decoration:none;font-weight:600">Library <span style="font-size:12px;color:#4338CA;font-weight:400">· your files</span></a>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;padding:26px 32px 60px;box-sizing:border-box">
+<div style="max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+<div class="up"><h1 style="margin:0;font-family:'Space Grotesk';font-size:34px">Library</h1>
+<p style="margin:6px 0 0;font-size:15px;color:#4A4E6A">Your notes, PDFs, photos and screenshots. AIm reads them, so you can ask questions and get answers with the exact page.</p></div>
+
+<div class="up d1" style="border:2px dashed #C7D2FE;background:#F8F9FF;border-radius:16px;padding:22px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+<div style="width:48px;height:48px;border-radius:14px;background:#EEF2FF;color:#4338CA;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg></div>
+<div style="flex:1 1 300px"><div style="font-size:15px;font-weight:600">Drop files here, or choose files</div><div style="font-size:13px;color:#4A4E6A">PDFs, photos of handwritten notes, whiteboards, screenshots, tickets · up to 15 MB each</div></div>
+<button style="border:0;background:#4F46E5;color:#fff;border-radius:10px;padding:11px 16px;font-weight:600;font-size:14px;cursor:pointer">Choose files</button>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start">
+<section class="up d1" style="flex:3 1 480px">
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}</button></sc-for>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
+<sc-for list="{{files}}" as="x" hint-placeholder-count="6">
+<div style="background:#fff;border:1px solid #E6E8F0;border-radius:14px;padding:12px">
+<div style="height:96px;border-radius:10px;background:{{x.bg}};color:{{x.ink}};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">{{x.kind}}</div>
+<div style="font-size:14px;font-weight:600;margin-top:10px">{{x.name}}</div>
+<div style="font-size:12px;color:#5B5F78">{{x.meta}}</div>
+<span style="display:inline-block;margin-top:8px;font-size:11px;padding:2px 8px;border-radius:99px;background:{{x.planBg}};color:{{x.planInk}}">{{x.plan}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="up d2" style="flex:2 1 340px;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font-family:'Space Grotesk';font-size:18px">Ask your files</h2>
+<div style="display:flex;gap:6px;flex-wrap:wrap">
+<span style="font-size:12px;background:#4F46E5;color:#fff;padding:5px 10px;border-radius:99px">All my files</span>
+<span style="font-size:12px;background:#F1F2F8;color:#3B3F5C;padding:5px 10px;border-radius:99px">GATE notes only</span>
+<span style="font-size:12px;background:#F1F2F8;color:#3B3F5C;padding:5px 10px;border-radius:99px">Dubai trip files</span>
+</div>
+<div style="align-self:flex-end;background:#4F46E5;color:#fff;padding:10px 14px;border-radius:14px 14px 4px 14px;font-size:14px">What are the four deadlock conditions?</div>
+<div style="font-size:14px;line-height:1.6;color:#15152B">Deadlock needs all four at once: <b>mutual exclusion</b>, <b>hold and wait</b>, <b>no preemption</b> and <b>circular wait</b>. Breaking any one prevents it <a href="#" style="font-weight:600">[p. 1]</a>. Your whiteboard photo adds an example with two printers <a href="#" style="font-weight:600">[photo]</a>.</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<span style="font-size:12px;border:1px solid #E6E8F0;border-radius:10px;padding:6px 10px">GATE revision notes.pdf · p. 1</span>
+<span style="font-size:12px;border:1px solid #E6E8F0;border-radius:10px;padding:6px 10px">Whiteboard, 9 Dec (photo)</span>
+</div>
+<div style="display:flex;gap:8px">
+<button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;color:#15152B">Quiz me on this</button>
+<button style="border:1px solid #DADCEB;background:#fff;border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;color:#15152B">Make flashcards</button>
+</div>
+<div style="display:flex;gap:8px;border:1px solid #DADCEB;border-radius:12px;padding:6px 6px 6px 12px">
+<label for="q" style="position:absolute;left:-9999px">Ask your files</label>
+<input id="q" placeholder="Ask about your files…" style="flex:1;min-width:0;border:0;outline:0;font-size:14px;font-family:Inter">
+<button style="border:0;background:#4F46E5;color:#fff;border-radius:9px;padding:9px 12px;font-size:13px;font-weight:600;cursor:pointer">Ask</button>
+</div>
+</section>
+</div>
+<div style="font-size:11px;color:#6B6F88">Sample data for the design.</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { f: 'All' }; }
+  renderVals() {
+    const nav = [['Today', 'V2Today.dc.html', 'Your day at a glance'], ['Plans', 'V2Plans.dc.html', 'Everything you’re working on'],
+      ['Calendar', '#', 'Your schedule'], ['Insights', 'V2Insights.dc.html', 'Am I on track?']].map(([label, href, hint]) => ({ label, href, hint }));
+    const sel = this.state.f;
+    const filters = ['All', 'PDFs', 'Photos', 'Screenshots'].map((label) => {
+      const on = sel === label;
+      return { label, on: on ? 'true' : 'false', pick: () => this.setState({ f: label }),
+        style: 'border:1px solid ' + (on ? '#4F46E5' : '#DADCEB') + ';background:' + (on ? '#EEF2FF' : '#fff') + ';color:' + (on ? '#312E81' : '#3B3F5C') + ';border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:Inter' };
+    });
+    const P = { Learning: ['#EEF2FF', '#3730A3'], Travel: ['#FFF7ED', '#9A3412'], Office: ['#EFF6FF', '#1E40AF'] };
+    const all = [
+      ['PDFs', 'PDF', 'GATE revision notes.pdf', '6 pages · 9 Dec', 'GATE CSE 2027', 'Learning', '#FEF2F2', '#991B1B'],
+      ['Photos', 'PHOTO', 'Whiteboard, 9 Dec', 'Handwriting read · 1 image', 'GATE CSE 2027', 'Learning', '#F0FDFA', '#115E59'],
+      ['PDFs', 'PDF', 'Emirates e-ticket.pdf', '2 pages · today', 'Dubai trip', 'Travel', '#FEF2F2', '#991B1B'],
+      ['Screenshots', 'SCREEN', 'Hotel booking', 'Text read · today', 'Dubai trip', 'Travel', '#F5F3FF', '#5B21B6'],
+      ['PDFs', 'PDF', 'Q4 deliverable brief.pdf', '12 pages · 2 Dec', 'Q4 client deliverable', 'Office', '#FEF2F2', '#991B1B'],
+      ['Photos', 'PHOTO', 'DBMS notebook, p. 14', 'Handwriting read', 'GATE CSE 2027', 'Learning', '#F0FDFA', '#115E59']
+    ].map(([type, kind, name, meta, plan, area, bg, ink]) => ({ type, kind, name, meta, plan, bg, ink, planBg: P[area][0], planInk: P[area][1] }));
+    return { nav, filters, files: sel === 'All' ? all : all.filter((x) => x.type === sel) };
+  }
+}
+</script>
+</body>
+</html>

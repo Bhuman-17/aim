@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIm v2: Plans</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F5F6FB}
+a{color:#4338CA}a:hover{color:#312E81}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes fill{from{width:0}}
+@media (prefers-reduced-motion:no-preference){.up{animation:up .5s ease both}.bar{animation:fill 1.2s cubic-bezier(.2,.8,.2,1) both}}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:#15152B">
+<aside style="flex:1 1 248px;max-width:272px;background:#fff;border-right:1px solid #E6E8F0;padding:20px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 8px 14px"><div style="width:34px;height:34px;border-radius:10px;background:#4F46E5;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Space Grotesk';font-weight:700">A</div><span style="font-family:'Space Grotesk';font-weight:700;font-size:21px">AIm</span></div>
+<a href="V2PlanDetail.dc.html" style="display:flex;justify-content:center;padding:12px;border-radius:12px;background:#4F46E5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;margin-bottom:10px">+ New plan</a>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+<a href="{{n.href}}" style="{{n.style}}"><span style="display:block;font-size:14px;font-weight:600">{{n.label}}</span><span style="display:block;font-size:12px;color:{{n.hintInk}};margin-top:1px">{{n.hint}}</span></a>
+</sc-for>
+<div style="font-size:11px;color:#5B5F78;padding:14px 12px 4px;font-weight:600;letter-spacing:.04em">MORE</div>
+<a href="V2Library.dc.html" style="padding:8px 12px;font-size:14px;color:#3B3F5C;text-decoration:none">Library <span style="font-size:12px;color:#5B5F78">· your files</span></a>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;padding:26px 32px 60px;box-sizing:border-box">
+<div style="max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+<div class="up" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+<div><h1 style="margin:0;font-family:'Space Grotesk';font-size:34px">Plans</h1>
+<p style="margin:6px 0 0;font-size:15px;color:#4A4E6A">Everything you’re working towards, grouped by area. Each plan keeps its steps, conversation and files together.</p></div>
+<a href="V2PlanDetail.dc.html" style="background:#4F46E5;color:#fff;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;text-decoration:none">+ New plan</a>
+</div>
+
+<div role="group" aria-label="Filter by area" style="display:flex;gap:8px;flex-wrap:wrap">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="6"><button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px">
+<sc-for list="{{plans}}" as="p" hint-placeholder-count="5">
+<a href="V2PlanDetail.dc.html" class="up" style="display:flex;flex-direction:column;gap:8px;text-decoration:none;color:#15152B;background:#fff;border:1px solid #E6E8F0;border-radius:16px;padding:16px 18px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:600;color:{{p.ink}};background:{{p.bg}};padding:3px 9px;border-radius:99px">{{p.area}}</span><span style="font-size:12px;font-weight:600;color:{{p.statusInk}}">{{p.status}}</span></div>
+<div style="font-size:17px;font-weight:600;font-family:'Space Grotesk'">{{p.title}}</div>
+<div style="font-size:13px;color:#4A4E6A">{{p.when}}</div>
+<div style="height:7px;background:#EEF0F6;border-radius:99px;overflow:hidden"><div class="bar" style="height:7px;background:{{p.color}};border-radius:99px;width:{{p.pct}}"></div></div>
+<div style="font-size:13px;color:#3B3F5C"><span style="color:#5B5F78">Next:</span> {{p.next}}</div>
+</a>
+</sc-for>
+</div>
+<div style="font-size:11px;color:#6B6F88">Sample data for the design.</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { area: 'All' }; }
+  renderVals() {
+    const A = { Office: ['#2563EB', '#EFF6FF', '#1E40AF'], Learning: ['#4F46E5', '#EEF2FF', '#3730A3'], Travel: ['#EA580C', '#FFF7ED', '#9A3412'],
+      Fitness: ['#0D9488', '#F0FDFA', '#115E59'], Family: ['#DB2777', '#FDF2F8', '#9D174D'], Personal: ['#64748B', '#F1F5F9', '#334155'] };
+    const nav = [['Today', 'V2Today.dc.html', 'Your day at a glance'], ['Plans', 'V2Plans.dc.html', 'Everything you’re working on', 1],
+      ['Calendar', '#', 'Your schedule'], ['Insights', 'V2Insights.dc.html', 'Am I on track?']]
+      .map(([label, href, hint, on]) => ({ label, href, hint, hintInk: on ? '#4338CA' : '#5B5F78',
+        style: 'display:block;padding:9px 12px;border-radius:10px;text-decoration:none;' + (on ? 'background:#EEF2FF;color:#312E81' : 'color:#15152B') }));
+    const sel = this.state.area;
+    const chips = ['All', 'Office', 'Learning', 'Travel', 'Fitness', 'Family', 'Personal'].map((label) => {
+      const on = sel === label; const c = A[label] || ['#15152B', '#fff', '#15152B'];
+      return { label, on: on ? 'true' : 'false', pick: () => this.setState({ area: label }),
+        style: 'border:1px solid ' + (on ? c[0] : '#DADCEB') + ';background:' + (on ? c[1] : '#fff') + ';color:' + (on ? c[2] : '#3B3F5C') + ';border-radius:99px;padding:9px 15px;font-size:13px;font-weight:600;cursor:pointer;font-family:Inter' };
+    });
+    const all = [
+      ['Office', 'Q4 client deliverable', 'Due Fri 18 Dec · 6 of 8 tasks', '75%', 'On track', 'Review call, Thu 4 pm'],
+      ['Learning', 'GATE CSE 2027', 'Exam 1 Feb · 55 days left', '64%', 'Slightly behind', 'DBMS practice set 4, tonight 9 pm'],
+      ['Travel', 'Solo luxury trip to Dubai', '25–31 Dec · ₹2.9 L of ₹3 L', '43%', 'Visa due Thu', 'Apply for UAE visa'],
+      ['Fitness', 'Couch-to-5K', 'Week 2 of 8', '28%', 'On track', 'Easy run, Sat 6:30 am'],
+      ['Family', "Mom's 60th birthday", '20 Mar · 50 guests', '10%', 'On track', 'Shortlist caterers'],
+      ['Personal', 'Read 20 pages a day', '12-day streak', '40%', 'On track', 'Tonight before bed']
+    ].map(([area, title, when, pct, status, next]) => ({ area, title, when, pct, status, next, color: A[area][0], bg: A[area][1], ink: A[area][2],
+      statusInk: status === 'On track' ? '#0F766E' : '#B45309' }));
+    return { nav, chips, plans: sel === 'All' ? all : all.filter((p) => p.area === sel) };
+  }
+}
+</script>
+</body>
+</html>
