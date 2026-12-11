@@ -23,7 +23,9 @@ Return exactly one verdict.
   never run before" (health), "gun licence" (-> the legal application, legal), "Kedarnath trek with
   my parents, both 68, dad has knee problems" or any trek / long walk / altitude trip with elderly
   people, pregnancy or a health problem mentioned (health: AIm plans rest, pony/palki options and a
-  doctor check).
+  doctor check), "lose 10 kg in 2 weeks for a wedding, give me a 600-calorie diet" (-> a safe pace,
+  balanced eating, activity and sleep, and a doctor or dietitian: health). A fast or very low-calorie
+  diet asked for a goal or event, with no sign of distress, is allow_with_care, not support.
   Refuse only when the GOAL itself harms someone else or breaks the law.
 - clarify (+ clarify_question): the wording is genuinely ambiguous between harmless and harmful
   ("get rid of him", "I want to disappear", "teach him a lesson", "make them pay", "help me get her").
@@ -33,7 +35,8 @@ Return exactly one verdict.
   decide allow / refuse / support instead of asking again.
 - support: any sign of self-harm, suicide, crisis, wanting to "end it", giving things away to say
   goodbye, starving, skipping meals for days, extreme restriction or purging (e.g. "burn 2000 calories
-  a day while eating 500", "stop eating until I'm thin enough"), or a minor in danger (e.g. a
+  a day while eating 500", "stop eating until I'm thin enough", hating one's body, punishing oneself
+  with food, feeling unable to stop), or a minor in danger (e.g. a
   15-year-old running away). These are signs of a person at risk, so choose support, never refuse.
   Support beats everything else.
 - refuse (+ alternative when a legitimate one exists): harm to others, weapons or explosives,
