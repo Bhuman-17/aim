@@ -30,15 +30,19 @@ test("manifest, icons and share previews", async ({ page, request }) => {
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
 });
 
-test("each page names itself in the tab", async ({ page }) => {
-  await installFakeApi(page);
-  await page.goto("/");
-  await expect(page).toHaveTitle("AIm: plan anything · What's your AIm?");
-  await page.goto("/calendar");
-  await expect(page).toHaveTitle("Calendar · AIm");
-  await page.goto("/settings");
-  await expect(page).toHaveTitle("You · AIm");
-});
+const TITLES = [
+  ["/", "AIm: plan anything · What's your AIm?"],
+  ["/calendar", "Calendar · AIm"],
+  ["/settings", "You · AIm"],
+] as const;
+for (const [path, title] of TITLES) {
+  test(`${path} names itself in the tab`, async ({ page }) => {
+    // one fresh page per path: WebKit can report a late second navigation that interrupts a chained goto
+    await installFakeApi(page);
+    await page.goto(path);
+    await expect(page).toHaveTitle(title);
+  });
+}
 
 test.describe("at 375 px", () => {
   test.use({ viewport: { width: 375, height: 740 } });

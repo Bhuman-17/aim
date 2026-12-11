@@ -14,7 +14,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="AIm" />
-    <!-- Share previews (Open Graph / X). __SITE_URL__ is filled in by vite.config.ts (VITE_SITE_URL). -->
+    <!-- Share previews (Open Graph / X): vite.config.ts fills in the site address from VITE_SITE_URL. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="AIm" />
     <meta property="og:title" content="AIm: What's your AIm?" />
@@ -36,10 +36,19 @@
     <meta name="twitter:image" content="__SITE_URL__/og-image.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts load without blocking the first paint (system fonts show until they arrive). -->
     <link
-      rel="stylesheet"
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      />
+    </noscript>
   </head>
   <body>
     <noscript>AIm needs JavaScript to plan your goals.</noscript>

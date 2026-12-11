@@ -41,6 +41,13 @@ Settings come from the ONE root `.env` (`vite.config.ts` → `envDir: ".."`); on
 - Redraw the icons and the share image after a logo change: `node scripts/make_icons.mjs`.
 - Every page names itself in the browser tab (`components/common/PageTitle.tsx`, e.g. "Calendar · AIm").
 
+## Lighthouse (mobile)
+
+`scripts/lighthouse.mjs` measures the landing page, Home and Chat of a production build with the e2e
+fake API served locally (steps in its header). 11 Dec 2026: landing 96 / 100 / 100 / 100, Home
+96 / 100 / 100 / 100, Chat 99 / 100 / 100 / 100 (performance / accessibility / best practices / SEO).
+The app code loads after sign-in (`main.tsx`), fonts don't block the first paint, and `robots.txt` exists.
+
 ## Hosting (Vercel)
 
 `vercel.json` sends every path to `/index.html`, so links such as `/teams/<id>` and `/join/<token>`
