@@ -195,3 +195,19 @@ def test_missed_days_are_re_spread_once(ctx):
     assert change is not None and len(change.items) == 2
     assert all(i.action == "rebook" for i in change.items)
     assert replan_service.respread_missed(ctx) is None  # already re-booked by the proposal
+
+
+def test_busy_time_told_in_chat_is_reported_in_the_users_time_zone(ctx):
+    """T4 (user test 12 Dec): the reply said 03:30-13:30 (UTC) for a 09:00-19:00 offsite in India."""
+    from contextlib import contextmanager
+
+    from app.services.chat_service import ChatReplanner
+
+    @contextmanager
+    def open_ctx():
+        yield ctx
+
+    day = (ctx.now() + timedelta(days=2)).date().isoformat()
+    out = ChatReplanner(open_ctx).add_busy("Office offsite", day, "09:00", "19:00", False)
+    assert out["event"]["starts_at"].startswith(f"{day}T09:00:00+05:30")
+    assert out["event"]["ends_at"].startswith(f"{day}T19:00:00+05:30")

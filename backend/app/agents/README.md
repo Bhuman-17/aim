@@ -2,7 +2,7 @@
 
 The LangGraph planner. `graph.py` wires the nodes; `state.py` holds `PilotState`; one `<role>_agent.py` per agent; prompts in `prompts/<role>_prompt.md`.
 
-Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `insights` | `clarifier` -> `ask_questions` -> `safety_recheck` -> `research` -> `curriculum` -> `early_screen` -> `critic` -> `await_approval`).
+Flow of one message: `safety_gate` -> `router` -> (`conversation` | `notes` | `insights` | `replan` | `busy` | `clarifier` -> `ask_questions` -> `safety_recheck` -> `research` -> `curriculum` -> `early_screen` -> `critic` -> `await_approval`).
 
 Plan first, check alongside (11 Dec 2026): `early_screen` runs the moderation endpoint on the plan text (about a second) and, if nothing is flagged, chat_service shows the plan at once with `checking: true` while the Critic (its own tier, `LLM_MODEL_CRITIC`) reviews it. Approve waits for the checked plan. A fix-up pass changes only the steps the Critic lists in `failing_steps` (plus steps without a source); `curriculum_agent.keep_passing_steps` puts every other step back word for word, and the checked plan says `improved: true`. If the Critic finds the plan unsafe, the refusal replaces the early plan.
 
@@ -19,3 +19,5 @@ Plan first, check alongside (11 Dec 2026): `early_screen` runs the moderation en
 - `interrupt()` is only called in nodes that do nothing else (`ask_questions`, `await_approval`), so resuming never repeats a model call.
 - Agents choose labels (shape, step size, lead time, source index) and write text. Every number comes from `skills/`. No SQL here: booking happens in `services/plan_service.py`.
 - `memory_agent.py` (FAST, outside the graph): proposes lasting facts from the user's latest message; `services/memory_service.py` applies `skills/memory_rules.py` and saves them. A saved home city answers the departure-city question (`memory_rules.remembered_facts`).
+
+`busy_agent.py`: a busy time told in the chat ("office offsite tomorrow 9 to 7", intent quick_event): the FAST model copies the user's own day and times, `skills/busy_time.py` checks them, the event goes into the calendar like the Calendar's Quick event, and clashing sessions are re-planned (proposed, with Approve, under approval mode ask).

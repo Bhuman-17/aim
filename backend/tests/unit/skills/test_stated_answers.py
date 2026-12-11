@@ -25,6 +25,14 @@ def test_a_past_date_is_asked_about_with_next_year_suggested():
     assert prefill(Shape.EFFORT, {"date": "2026-12-09"}, TODAY).questions[0].id == "deadline"  # today too
 
 
+def test_a_date_more_than_a_year_ago_suggests_the_next_one_after_today():
+    """User test T10 (12 Dec 2026): "3 March 2025" suggested 3 Mar 2026, which had passed too."""
+    (question,) = prefill(Shape.EFFORT, {"date": "2025-03-03"}, date(2026, 12, 12)).questions
+    assert question.options[0].value == "2027-03-03"
+    (leap,) = prefill(Shape.EFFORT, {"date": "2024-02-29"}, date(2026, 12, 12)).questions
+    assert leap.options[0].value == "2027-02-28"
+
+
 def test_impossible_values_are_ignored():
     out = prefill(
         Shape.ROUTINE, {"date": "2031-01-01", "level": "guru", "sessions_per_week": 9, "weeks": 0}, TODAY

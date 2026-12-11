@@ -516,7 +516,11 @@ class ChatReplanner:
                 ctx,
                 EventCreate(title=(title or "Busy").strip()[:80] or "Busy", starts_at=starts, ends_at=ends),
             )
-            return created.model_dump(mode="json")
+            out = created.model_dump(mode="json")
+            # the reply quotes these times: the user's clock, not UTC (user test T4)
+            out["event"]["starts_at"] = created.event.starts_at.astimezone(ctx.tz).isoformat()
+            out["event"]["ends_at"] = created.event.ends_at.astimezone(ctx.tz).isoformat()
+            return out
 
 
 def _interrupt_event(

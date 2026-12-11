@@ -62,11 +62,18 @@ def _day(value: date) -> str:
     return f"{value.day} {value:%b %Y}"
 
 
-def _next_year(value: date) -> date:
-    try:
-        return value.replace(year=value.year + 1)
-    except ValueError:  # 29 Feb
-        return value.replace(year=value.year + 1, day=28)
+def _next_year(value: date, today: date | None = None) -> date:
+    """The same day and month a year later; with `today`, the first such day AFTER today
+    ("3 Mar 2025" asked on 12 Dec 2026 -> 3 Mar 2027, not the also-past 3 Mar 2026: user test T10)."""
+    year = value.year + 1
+    while True:
+        try:
+            nxt = value.replace(year=year)
+        except ValueError:  # 29 Feb
+            nxt = value.replace(year=year, day=28)
+        if today is None or nxt > today:
+            return nxt
+        year += 1
 
 
 _UNIT_DAYS = {"days": 1, "weeks": 7}
@@ -134,7 +141,7 @@ def prefill(
     end = _date(stated.get("end_date"))  # type: ignore[arg-type]
     if start is not None:
         if start <= today:
-            suggestion = _next_year(start)
+            suggestion = _next_year(start, today)
             out.questions.append(
                 Question(
                     date_id,
