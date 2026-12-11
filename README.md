@@ -54,7 +54,7 @@ flowchart LR
     end
 
     G -. traces, masked .-> LF[Langfuse]
-    G --> OAI[OpenAI<br/>gpt-5-mini / gpt-5-nano]
+    G --> OAI[OpenAI<br/>gpt-5.4-mini / gpt-5.4-nano]
 ```
 
 Calls only go down: routes → services → repositories / skills / agents. Routes hold no logic,

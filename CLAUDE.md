@@ -52,7 +52,7 @@ test results, the new Next action), commit, and push the branch.
 ## Models
 
 - `LLM_MODEL_SMART` (Safety Gate review, Clarifier, Curriculum, Critic) and `LLM_MODEL_FAST`
-  (first-pass Safety Gate, Router, Conversation, chart wording). Both are `gpt-5-mini` for now.
+  (first-pass Safety Gate, Router, Conversation, chart wording). Both are `gpt-5.4-mini` (`gpt-5-mini` was retired by OpenAI in Dec 2026); the Critic uses `LLM_MODEL_CRITIC` = `gpt-5.4-nano`.
   Read them from `app.core.config.get_settings()`.
 - Embeddings: `text-embedding-3-small`, 1536 dimensions.
 - Call OpenAI through `langchain-openai` (`ChatOpenAI`, `OpenAIEmbeddings`), with structured output

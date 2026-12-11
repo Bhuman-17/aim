@@ -17,7 +17,7 @@ What one run does:
      (also stored in the eval_reports table of the DEV database, migration 0019)
      (the SLO table only, read by GET /api/v1/admin/slo-report).
 
-Spend: REAL OpenAI calls (gpt-5-mini for AIm, gpt-5-nano for the judge). --cap (USD) is a hard stop:
+Spend: REAL OpenAI calls (LLM_MODEL_* for AIm, gpt-5.4-nano for the judge). --cap (USD) is a hard stop:
 items that would pass it are recorded as "skipped: budget". The default test run never runs this.
 Only the Neon DEV database is accepted; nothing is committed to it.
 """
@@ -152,6 +152,7 @@ def main() -> int:
     from aim_eval.judge import Judge, calibrate
     from aim_eval.links import LinkChecker
     from aim_eval.runtime import (
+        JUDGE_MODEL,
         BudgetExceeded,
         CostMeter,
         CountingEmbedder,
@@ -320,7 +321,7 @@ def main() -> int:
         "minutes": round((time.time() - started) / 60, 1),
         "commit": commit,
         "clock": "2026-12-09T10:00:00+05:30",
-        "models": {"aim": settings.llm_model_smart, "judge": "gpt-5-nano"},
+        "models": {"aim": settings.llm_model_smart, "judge": JUDGE_MODEL},
         "judge_calibration": calibration,
         "cost": meter.summary(),
         "slo": table,
