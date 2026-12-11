@@ -37,6 +37,8 @@ export interface FakeOptions {
   me?: Partial<Me>;
   /** Show the first-run welcome (onboarding/Welcome.tsx). Off by default: other specs start in the app. */
   welcome?: boolean;
+  /** Stop at the plan shown while the Critic checks it (checking: true, Approve waits). */
+  checkingPlan?: boolean;
 }
 
 export async function installFakeApi(page: Page, extra?: ExtraHandler, options: FakeOptions = {}): Promise<FakeApi> {
@@ -193,7 +195,10 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler, options: 
       ]);
     }
     if (method === "POST" && path === "/chat/u1%3At1/resume") {
-      if (body?.answers) return sse(route, [{ event: "plan", data: plan }, { event: "done", data: { thread_id: "u1:t1", goal_id: null } }]);
+      if (body?.answers) {
+        const shown = options.checkingPlan ? { ...plan, checking: true } : plan;
+        return sse(route, [{ event: "plan", data: shown }, { event: "done", data: { thread_id: "u1:t1", goal_id: null } }]);
+      }
       if (body?.approve) {
         state.booked = true;
         return sse(route, [
