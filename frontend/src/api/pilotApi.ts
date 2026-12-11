@@ -70,6 +70,8 @@ export const goalsApi = {
   proposeEdit: (goalId: string, edit: GoalEdit) =>
     apiRequest<GoalRevision>(`/goals/${goalId}/edits`, { method: "POST", body: JSON.stringify(edit) }),
   revisions: (goalId: string) => apiRequest<GoalRevision[]>(`/goals/${goalId}/revisions`),
+  /** Re-plans that moved this plan's sessions, newest first (the plan page's Changes tab). */
+  replans: (goalId: string) => apiRequest<PlanChange[]>(`/goals/${goalId}/replans`),
   actOnRevision: (revisionId: string, action: PlanChangeAction) =>
     apiRequest<GoalRevision>(`/goal-revisions/${revisionId}/${action}`, { method: "POST" }),
 };

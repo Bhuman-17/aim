@@ -54,6 +54,8 @@ const PAGES: { path: string; ready: (page: Page) => Promise<void> }[] = [
   { path: "/calendar", ready: (p) => expect(p.locator(".fc-timegrid-body")).toBeVisible({ timeout: 30_000 }) },
   { path: "/plans", ready: (p) => expect(p.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible() },
   { path: "/plans/g1", ready: (p) => expect(p.getByRole("heading", { name: "Upcoming sessions" })).toBeVisible({ timeout: 30_000 }) },
+  { path: "/plans/g1?tab=Changes", ready: (p) => expect(p.getByText("Plan created")).toBeVisible({ timeout: 30_000 }) },
+  { path: "/plans/g1?tab=Files", ready: (p) => expect(p.getByRole("button", { name: "+ Add a PDF" })).toBeVisible({ timeout: 30_000 }) },
   { path: "/insights", ready: (p) => expect(p.getByRole("region", { name: "Plan vs actual" })).toBeVisible({ timeout: 30_000 }) },
   { path: "/teams", ready: (p) => expect(p.getByRole("heading", { name: "Teams" })).toBeVisible() },
   { path: "/teams/t1", ready: (p) => expect(p.getByRole("heading", { name: "Running club" })).toBeVisible({ timeout: 30_000 }) },

@@ -1,4 +1,6 @@
-// GoalDetailPage.tsx — One goal: a completion ring, expected vs actual (burndown), its steps with their
+// GoalDetailPage.tsx — One plan, in tabs (design V2PlanDetail): Overview / Conversation / Files / Changes
+// (?tab=, components/plan/PlanTabs.tsx). Overview: Edit plan · Make it cheaper (asks the plan's chat) ·
+// Download PDF · .ics, then a completion ring, plan vs actual (components/insights/DeviationChart), its steps with their
 // sources, the saved "Book and do" links and budget, its next sessions, how much AIm may do on its own, and "Add to my phone's calendar" (.ics,
 // with a reminder before each session). Sessions are moved or marked on the Calendar; plans are made
 // in the Chat. "Download PDF" opens the browser's print window (Save as PDF) with the print styles in
@@ -10,20 +12,21 @@
 //        components/progress/ProgressCards + StepProgressList + BurndownChart, components/chat/BookAndBudget.
 // Tested in: pages/GoalDetailPage.test.tsx.
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { DeviationChart } from "../components/insights/DeviationChart";
+import { PlanChanges, PlanConversation, PlanFiles } from "../components/plan/PlanTabs";
 import { ApiError } from "../api/apiClient";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { goalsApi } from "../api/pilotApi";
 import { BookLinks, BudgetSplit } from "../components/chat/BookAndBudget";
 import { AreaPicker } from "../components/goals/AreaPicker";
 import { PlanEditor } from "../components/goals/PlanEditor";
-import { BurndownChart } from "../components/progress/BurndownChart";
 import { ProgressCards } from "../components/progress/ProgressCards";
 import { StepProgressList } from "../components/progress/StepProgressList";
 import { minutesText } from "../components/progress/format";
 import { AUTONOMY } from "../content/autonomy";
 import { PLAN_PREVIEW_LINE } from "../content/disclaimers";
-import { useCalendarRange, useGoal, useGoalSteps, useMe, useUpdatePreferences } from "../hooks/usePilotData";
+import { useCalendarRange, useChats, useGoal, useGoalSteps, useMe, useUpdatePreferences } from "../hooks/usePilotData";
 import { useProgress } from "../hooks/useProgress";
 import type { CalendarItem, Goal, GoalStep } from "../types/api";
 import { addDays, formatDay, formatTime } from "../utils/time";
@@ -32,6 +35,9 @@ import { SHAPE_TEXT, STATUS_TEXT, statusTone } from "./goalText";
 /** How far ahead "upcoming sessions" looks, and how many it lists. */
 export const UPCOMING_DAYS = 28;
 export const UPCOMING_MAX = 10;
+
+const TABS = ["Overview", "Conversation", "Files", "Changes"] as const;
+type Tab = (typeof TABS)[number];
 
 const card = "rounded-2xl border border-border bg-surface p-4";
 
@@ -42,6 +48,11 @@ export function GoalDetailPage() {
   // Fixed once per visit, so the calendar query key doesn't change on every render.
   const [range] = useState(() => ({ start: new Date(), end: addDays(new Date(), UPCOMING_DAYS) }));
   const { items } = useCalendarRange(range.start, range.end);
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const chats = useChats();
+  const tab = TABS.find((t) => t === params.get("tab")) ?? "Overview";
+  const pick = (t: Tab) => setParams(t === "Overview" ? {} : { tab: t }, { replace: true });
 
   if (goal.error) {
     const missing = goal.error instanceof ApiError && (goal.error.status === 404 || goal.error.status === 403);
@@ -88,6 +99,79 @@ export function GoalDetailPage() {
         </div>
       </header>
 
+      <div role="tablist" aria-label="Plan" className="aim-no-print flex gap-1 overflow-x-auto rounded-xl bg-routine p-1">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            role="tab"
+            id={`tab-${t}`}
+            aria-selected={tab === t}
+            aria-controls={`panel-${t}`}
+            onClick={() => pick(t)}
+            className={`min-h-11 flex-1 rounded-lg px-3 text-sm whitespace-nowrap ${tab === t ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-soft"}`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {tab === "Conversation" && (
+        <div role="tabpanel" id="panel-Conversation" aria-labelledby="tab-Conversation">
+          <ErrorBoundary>
+            <PlanConversation goal={g} />
+          </ErrorBoundary>
+        </div>
+      )}
+      {tab === "Files" && (
+        <div role="tabpanel" id="panel-Files" aria-labelledby="tab-Files">
+          <ErrorBoundary>
+            <PlanFiles goalId={g.id} />
+          </ErrorBoundary>
+        </div>
+      )}
+      {tab === "Changes" && (
+        <div role="tabpanel" id="panel-Changes" aria-labelledby="tab-Changes">
+          <ErrorBoundary>
+            <PlanChanges goal={g} />
+          </ErrorBoundary>
+        </div>
+      )}
+
+      {tab === "Overview" && (
+      <div role="tabpanel" id="panel-Overview" aria-labelledby="tab-Overview" className="flex flex-col gap-4">
+      {g.status === "planned" && (
+        <div className="aim-no-print flex flex-wrap gap-2">
+          <a href="#edit-plan" className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-ink no-underline">
+            Edit plan
+          </a>
+          {(g.budget?.lines.length ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const thread = chats.data?.find((c) => c.goal_id === g.id)?.thread_id;
+                navigate(thread ? `/plans/new?thread=${encodeURIComponent(thread)}` : `/plans/new?new=${Date.now()}`, {
+                  state: { message: `Make my plan "${g.title}" cheaper: keep what matters most and lower the cost.` },
+                });
+              }}
+              className="min-h-11 rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-ink"
+            >
+              Make it cheaper
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            title="Choose “Save as PDF” in the print window"
+            className="min-h-11 rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-ink"
+          >
+            Download PDF
+          </button>
+          <a href="#export-title" className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-ink no-underline">
+            Add to my calendar (.ics)
+          </a>
+        </div>
+      )}
+
       {progress.isPending && (
         <p role="status" className="text-muted">
           Loading progress…
@@ -112,7 +196,7 @@ export function GoalDetailPage() {
           </ErrorBoundary>
           {goalProgress.burndown.length > 0 && (
             <ErrorBoundary>
-              <BurndownChart points={goalProgress.burndown} />
+              <DeviationChart goals={[goalProgress]} />
             </ErrorBoundary>
           )}
           {goalProgress.steps.length > 0 && (
@@ -127,9 +211,11 @@ export function GoalDetailPage() {
         <PlanSteps goalId={g.id} />
       </ErrorBoundary>
       {g.status === "planned" && (
-        <ErrorBoundary>
-          <EditSection goal={g} />
-        </ErrorBoundary>
+        <div id="edit-plan" className="scroll-mt-4">
+          <ErrorBoundary>
+            <EditSection goal={g} />
+          </ErrorBoundary>
+        </div>
       )}
 
       {((g.links?.length ?? 0) > 0 || (g.budget?.lines.length ?? 0) > 0) && (
@@ -168,6 +254,8 @@ export function GoalDetailPage() {
 
       <ExportSection goalId={g.id} />
       <AutonomySection />
+      </div>
+      )}
       <p className="aim-print-only text-xs">
         {PLAN_PREVIEW_LINE} Printed from AIm on {formatDay(new Date().toISOString())}.
       </p>
@@ -319,16 +407,6 @@ function ExportSection({ goalId }: { goalId: string }) {
           The calendar file couldn't be made. Please try again.
         </p>
       )}
-      <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center">
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="min-h-11 rounded-xl border border-border px-5 text-sm font-semibold text-accent-ink hover:border-accent"
-        >
-          Download PDF
-        </button>
-        <p className="text-sm text-muted">Choose “Save as PDF” in the print window.</p>
-      </div>
     </section>
   );
 }

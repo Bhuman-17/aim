@@ -105,6 +105,11 @@ def test_clash_propose_approve_undo(ctx):
     ctx.db.refresh(session)
     assert (session.starts_at, session.ends_at) == original
 
+    # The plan page's Changes tab finds the re-plan through the moved session.
+    goal_id = ctx.db.get(Step, session.step_id).goal_id
+    (listed,) = replan_service.list_for_goal(ctx, goal_id)
+    assert listed.id == change.id and listed.status == "undone" and listed.created_at is not None
+
 
 def test_missed_session_is_rebooked(ctx):
     (session,) = _plan(ctx, [ctx.now() - timedelta(hours=3)])

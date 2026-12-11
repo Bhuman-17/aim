@@ -14,6 +14,7 @@ Tested in: tests/integration/test_goal_routes.py
   GET    /api/v1/goals/{goal_id}/export.ics   my upcoming sessions as a calendar file (?reminder=15)
   POST   /api/v1/goals/{goal_id}/edits        preview a change to the plan (migration 0017)
   GET    /api/v1/goals/{goal_id}/revisions    the plan's changes, newest first
+  GET    /api/v1/goals/{goal_id}/replans      re-plans that moved its sessions, newest first
   POST   /api/v1/goal-revisions/{id}/approve | reject | undo
 """
 
@@ -24,7 +25,8 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from app.api.deps import get_user_context
 from app.core.user_context import UserContext
 from app.schemas.goal_schemas import GoalAreaIn, GoalCreate, GoalEditIn, GoalOut, GoalRevisionOut, GoalStepOut
-from app.services import goal_edit_service, goal_service
+from app.schemas.replan_schemas import PlanChangeOut
+from app.services import goal_edit_service, goal_service, replan_service
 
 router = APIRouter(prefix="/goals", tags=["goals"])
 revisions_router = APIRouter(prefix="/goal-revisions", tags=["goals"])
@@ -77,6 +79,12 @@ def propose_edit(
     goal_id: uuid.UUID, data: GoalEditIn, ctx: UserContext = Depends(get_user_context)
 ) -> GoalRevisionOut:
     return goal_edit_service.propose(ctx, goal_id, data)
+
+
+@router.get("/{goal_id}/replans", response_model=list[PlanChangeOut])
+def list_replans(goal_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) -> list[PlanChangeOut]:
+    """Re-plans that moved this plan's sessions, newest first (the plan page's Changes tab)."""
+    return replan_service.list_for_goal(ctx, goal_id)
 
 
 @router.get("/{goal_id}/revisions", response_model=list[GoalRevisionOut])

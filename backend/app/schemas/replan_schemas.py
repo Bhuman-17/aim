@@ -42,6 +42,7 @@ class PlanChangeOut(BaseModel):
     items: list[PlanChangeItem]
     fits: bool
     leftover_minutes: int
+    created_at: datetime | None = None  # when it was proposed (the plan page's Changes tab)
 
 
 class WorkSessionOut(BaseModel):

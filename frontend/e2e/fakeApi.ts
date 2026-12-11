@@ -247,6 +247,9 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler, options: 
       return json(route, state.change);
     }
 
+    // The plan page's Changes tab: no edits or re-plans yet.
+    if (method === "GET" && /^\/goals\/[^/]+\/(revisions|replans)$/.test(path)) return json(route, []);
+
     api.unknown.push(`${method} ${path}`);
     return json(route, { code: "not_found", message: `The fake API doesn't know ${method} ${path}` }, 404);
   });

@@ -34,6 +34,7 @@ from app.models.notification import Notification
 from app.models.plan_change import PlanChange, PlanChangeStatus
 from app.models.work_session import WorkSession, WorkSessionStatus
 from app.repositories import (
+    goal_repository,
     notification_repository,
     plan_change_repository,
     user_repository,
@@ -412,6 +413,14 @@ def _range(b: TimeBlock) -> TimeRange:
     return TimeRange(starts_at=b.start, ends_at=b.end)
 
 
+def list_for_goal(ctx: UserContext, goal_id: uuid.UUID) -> list[PlanChangeOut]:
+    """Re-plans that touched this plan (its own, or a shared re-plan that moved one of its sessions),
+    newest first: the plan page's Changes tab."""
+    if goal_repository.get_goal(ctx.db, goal_id) is None:
+        raise NotFoundError("Goal")
+    return [_out(c) for c in plan_change_repository.list_for_goal(ctx.db, goal_id)]
+
+
 def _dt(value: str) -> datetime:
     return datetime.fromisoformat(value)
 
@@ -426,4 +435,5 @@ def _out(change: PlanChange) -> PlanChangeOut:
         items=items,
         fits=leftover == 0,
         leftover_minutes=leftover,
+        created_at=change.created_at,
     )

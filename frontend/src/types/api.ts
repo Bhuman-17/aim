@@ -164,6 +164,7 @@ export interface PlanChange {
   items: PlanChangeItem[];
   fits: boolean;
   leftover_minutes: number;
+  created_at?: string | null; // when it was proposed
 }
 
 /** Moving or deleting a repeating event: only the occurrence that starts at `occurrence_start`, or all. */
