@@ -191,7 +191,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
               const current = i === chat.steps.length - 1;
               return (
                 <li
-                  key={step}
+                  key={`${i}-${step}`} // a step can come back (the fix-up pass): the list only grows
                   className={`rounded-full border px-3 py-1 text-xs ${
                     current ? "aim-shim border-accent-line bg-accent-soft text-accent-ink" : "border-success-line bg-success-soft text-success-ink"
                   }`}
@@ -203,10 +203,10 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
           </ol>
         )}
         {chat.status && (
-          <p role="status" className="flex items-center gap-2 text-sm text-muted">
+          <div role="status" className="flex items-center gap-2 text-sm text-muted">
             <Animation name="plane" className="h-10 w-10 flex-none" />
             {chat.status}…
-          </p>
+          </div>
         )}
         <Celebration burst={chat.celebrate} />
         {chat.error && (

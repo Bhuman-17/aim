@@ -390,3 +390,34 @@ test("questions can be answered as soon as 'done' arrives, even while the stream
   fireEvent.click(build);
   await waitFor(() => expect(resume).toHaveBeenCalled());
 });
+
+test("the working line is not a paragraph, so the animation inside it is valid HTML (E14 bug 1)", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation((...args: unknown[]) => {
+    const onEvent = args.find((a) => typeof a === "function") as (e: ChatEvent) => void;
+    onEvent({ event: "status", data: { step: "Checking your request" } });
+    return new Promise(() => {}); // the stream stays open, so the working line stays
+  });
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Run 5 km" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const status = await screen.findByText("Checking your request…");
+  expect(status.closest('[role="status"]')).toBe(status);
+  expect(status.tagName).toBe("DIV");
+  expect(status.closest("p")).toBeNull();
+});
+
+test("a step that comes back (the fix-up pass) is shown again without a duplicate key (E14 bug 3)", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(chatApi, "send").mockImplementation((...args: unknown[]) => {
+    const onEvent = args.find((a) => typeof a === "function") as (e: ChatEvent) => void;
+    for (const step of ["Building your plan", "Checking the plan", "Building your plan"]) onEvent({ event: "status", data: { step } });
+    return new Promise(() => {});
+  });
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Run 5 km" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("Building your plan…");
+  const steps = within(screen.getByRole("list", { name: "What AIm is doing" })).getAllByRole("listitem");
+  expect(steps.map((li) => li.textContent)).toEqual(["✓ Building your plan", "✓ Checking the plan", "Building your plan"]);
+  expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+});

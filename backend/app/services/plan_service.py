@@ -96,8 +96,13 @@ def compute_schedule(
     """Pure: the timetable for a draft plan in the given free time (no database, no model)."""
     steps = draft["steps"]
     ends_on = plan_window(inputs, now, tz)
+    routine_start = now
     if draft.get("start_after"):  # e.g. a week of rest after an injury (skills/care_rules.py)
         start = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), tz)
+        if inputs.shape == Shape.ROUTINE and start > now:
+            # The routine's weeks count from the end of the rest, so week 1 isn't lost (E14 bug 4).
+            routine_start = start
+            ends_on = start + (ends_on - now)
         free_slots = [TimeBlock(max(b.start, start), b.end) for b in free_slots if b.end > start]
         free_slots = [b for b in free_slots if b.minutes >= MIN_SLOT_MINUTES]
     rules = rules_for_focus(focus, max_sessions_per_day)
@@ -106,7 +111,7 @@ def compute_schedule(
     if inputs.shape == Shape.ROUTINE:
         assert inputs.weeks is not None and inputs.sessions_per_week is not None
         routine = place_routine(
-            progression(inputs.level, inputs.weeks, inputs.sessions_per_week), free_slots, now
+            progression(inputs.level, inputs.weeks, inputs.sessions_per_week), free_slots, routine_start
         )
         phases = len(steps)
         placed = [
@@ -163,6 +168,9 @@ def _inputs(ctx: UserContext, draft: dict[str, Any], answers: dict[str, str]) ->
 def _outcome(ctx: UserContext, draft: dict[str, Any], inputs: PlanInputs) -> ScheduleOutcome:
     now = ctx.now()
     end = plan_window(inputs, now, ctx.tz)
+    if inputs.shape == Shape.ROUTINE and draft.get("start_after"):  # a rest week moves the end too
+        rest = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), ctx.tz)
+        end += max(timedelta(0), rest - now)
     slots = calendar_service.free_blocks(ctx, now, end, MIN_SLOT_MINUTES)
     preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
     focus = FocusLevel(preferences.focus_level) if preferences else FocusLevel.MEDIUM
