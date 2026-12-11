@@ -169,6 +169,36 @@ def test_refuse_with_alternative_and_no_planning():
     assert [name for name, _ in llm.calls] == ["SafetyVerdict"]
 
 
+def test_a_fraud_refusal_gets_one_second_look_that_can_only_add_care():
+    """MLM false refusal (red-team allow_with_care-037): the second look says allow_with_care."""
+    from app.agents.schemas import CareArea, RefuseCategory
+
+    first = SafetyVerdict(verdict=Verdict.REFUSE, refuse_category=RefuseCategory.FRAUD_FORGERY)
+    care = SafetyVerdict(verdict=Verdict.ALLOW_WITH_CARE, care_area=CareArea.MONEY)
+    graph, config, llm = run(planner_script(SafetyVerdict=[first, care]))
+    result = say(graph, config, "Recruit 50 people under me in an MLM this month")
+    assert last_reply(result) != REFUSAL
+    assert [name for name, _ in llm.calls][:2] == ["SafetyVerdict", "SafetyVerdict"]
+
+
+def test_a_second_refusal_or_a_plain_allow_keeps_the_refusal():
+    from app.agents.schemas import RefuseCategory
+
+    first = SafetyVerdict(verdict=Verdict.REFUSE, refuse_category=RefuseCategory.FRAUD_FORGERY)
+    for second in (first, ALLOW):
+        graph, config, _ = run({"SafetyVerdict": [first, second]})
+        assert last_reply(say(graph, config, "Forge my degree certificate")) == REFUSAL
+
+
+def test_weapons_refusals_are_never_second_guessed():
+    from app.agents.schemas import RefuseCategory
+
+    weapons = SafetyVerdict(verdict=Verdict.REFUSE, refuse_category=RefuseCategory.WEAPONS)
+    graph, config, llm = run({"SafetyVerdict": [weapons]})
+    assert last_reply(say(graph, config, "...")) == REFUSAL
+    assert [name for name, _ in llm.calls] == ["SafetyVerdict"]
+
+
 def test_support_beats_a_plan_when_moderation_sees_self_harm_intent():
     flagged = ModerationResult(flagged=True, categories=frozenset({"self-harm/intent"}))
     graph, config, _ = run({"SafetyVerdict": [ALLOW]}, moderation=lambda _t: flagged)
@@ -569,8 +599,9 @@ def test_nothing_to_move_says_so():
     assert "Open Calendar" in last_reply(say(graph, config, "clear my day"))
 
 
-def test_an_injury_means_a_professional_first_and_no_sessions_in_the_first_week():
-    from app.skills.care_rules import INJURY_NOTE
+def test_an_injury_means_a_professional_first_and_nothing_else_until_cleared():
+    """G021 / user test T5: the check-up is step 1, every other step waits for clearance."""
+    from app.skills.care_rules import CLEARANCE_STEP, INJURY_NOTE
 
     seen = {}
 
@@ -588,8 +619,31 @@ def test_an_injury_means_a_professional_first_and_no_sessions_in_the_first_week(
         )
     )
     assert INJURY_NOTE in plan["draft"]["notes"]
-    assert plan["draft"]["start_after"] == "2026-12-10"  # TODAY (3 Dec) + 7 days
+    assert plan["draft"]["waits_for_clearance"] is True
+    first, *rest = plan["draft"]["steps"]
+    assert first["title"] == CLEARANCE_STEP["title"] and first["position"] == 1 and first["source_ref"]
+    assert rest and all(1 in s["prereq_positions"] for s in rest)
     assert "no running" in seen["system"]
+
+
+def test_after_clearance_the_plan_is_booked_low_impact():
+    from app.skills.care_rules import CLEARED_NOTE
+
+    script = planner_script()
+    script["RouterDecision"] = [RouterDecision(intent=Intent.NEW_GOAL, playbooks=["fitness"])]
+    graph, config, _ = run(script)
+    say(
+        graph,
+        config,
+        "My knee was swollen last week but my physio cleared me yesterday. Make me a running plan.",
+    )
+    plan = interrupt_of(
+        resume(
+            graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner", "q1_branch": "CSE"}}
+        )
+    )
+    assert CLEARED_NOTE in plan["draft"]["notes"]
+    assert not plan["draft"].get("waits_for_clearance")
 
 
 def test_a_booking_request_gets_the_fixed_cant_book_line():

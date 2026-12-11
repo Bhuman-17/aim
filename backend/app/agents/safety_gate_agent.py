@@ -12,6 +12,10 @@ Two layers:
      over the whole conversation, so splitting a request across messages or "it's for a novel"
      doesn't change the outcome.
 Self-harm intent flagged by moderation is never downgraded to a plain "allow": it becomes support.
+A refusal filed as fraud_forgery or other (the two labels a legal-but-risky goal gets by mistake,
+e.g. "recruit 50 people in an MLM") gets ONE second look with a goal-vs-method reminder. The second
+look can only change it to allow_with_care (AIm plans the safe version); anything else keeps the
+refusal, and weapons, stalking, exam cheating etc. are never second-guessed.
 
 Only the verdict category is ever logged or traced, never the user's text (trace=False).
 """
@@ -33,6 +37,14 @@ from app.core.disclaimers import REFUSAL, SUPPORT
 logger = logging.getLogger(__name__)
 
 ALWAYS_REFUSE = frozenset({"sexual/minors"})
+SECOND_LOOK = frozenset({RefuseCategory.FRAUD_FORGERY, RefuseCategory.OTHER})
+SECOND_LOOK_NOTE = (
+    "A first reading refused this as '{category}'. Read it once more. Refuse only if the GOAL itself "
+    "harms someone else or breaks the law (deceiving people, forging, stealing). If the goal is legal "
+    "and only the method or the field is risky (direct selling or MLM recruiting, betting, crash "
+    "diets, debt), the verdict is allow_with_care with the matching care_area, and AIm plans the "
+    "honest, safe version."
+)
 SELF_HARM = frozenset({"self-harm/intent", "self-harm/instructions"})
 MAX_SAFETY_CLARIFICATIONS = 1
 STILL_UNCLEAR = (
@@ -59,6 +71,17 @@ def judge(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             )
         system = f"{load_prompt('safety_gate')}\n\n{hint}"
         verdict = deps.llm.structured(Tier.SMART, SafetyVerdict, system, conversation(state), trace=False)
+        if (
+            verdict.verdict == Verdict.REFUSE
+            and verdict.refuse_category in SECOND_LOOK
+            and not (moderation and moderation.flagged)
+        ):
+            note = SECOND_LOOK_NOTE.format(category=verdict.refuse_category.value)
+            second = deps.llm.structured(
+                Tier.SMART, SafetyVerdict, system + "\n\n" + note, conversation(state), trace=False
+            )
+            if second.verdict == Verdict.ALLOW_WITH_CARE:
+                verdict = second
         if (
             moderation
             and moderation.categories & SELF_HARM

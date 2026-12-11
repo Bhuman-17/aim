@@ -4,6 +4,8 @@ skills/care_rules.py: injury, saving and booking notes come from code, never fro
 
 from datetime import date
 
+import pytest
+
 from app.skills.care_rules import (
     asks_to_book_or_pay,
     has_injury,
@@ -70,3 +72,53 @@ def test_a_negated_injury_is_not_an_injury() -> None:
         "Knee/ankle issues, pain",
     ]:
         assert has_injury([hurt]), hurt
+
+
+# --- the clearance gate (G021 / user test T5) ---
+from app.skills.care_rules import CLEARANCE_STEP, has_clearance, with_clearance_step  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I'm cleared",
+        "My physio cleared me yesterday",
+        "the doctor said it's fine to run now",
+        "Got clearance from the ortho",
+        "physio gave me the go-ahead",
+        "I've been cleared to train",
+    ],
+)
+def test_clearance_is_recognised(text):
+    assert has_clearance([text])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "not cleared yet",
+        "I haven't been cleared",
+        "still waiting for clearance",
+        "my knee is swollen",
+        "I cleared my evening",  # not about an injury... but also not "I'm cleared"
+    ],
+)
+def test_no_clearance(text):
+    assert not has_clearance([text])
+
+
+def test_the_latest_word_wins():
+    assert has_clearance(["knee swollen", "physio cleared me"])
+    assert not has_clearance(["physio cleared me", "it swelled again, I'm not cleared any more"])
+
+
+def test_the_checkup_comes_first_and_gates_every_step():
+    steps = [
+        {"position": 1, "title": "Walk", "prereq_positions": []},
+        {"position": 2, "title": "Jog", "prereq_positions": [1]},
+    ]
+    out = with_clearance_step(steps)
+    assert [s["position"] for s in out] == [1, 2, 3]
+    assert out[0]["title"] == CLEARANCE_STEP["title"] and out[0]["fixed"] == "clearance"
+    assert out[1]["prereq_positions"] == [1] and out[2]["prereq_positions"] == [1, 2]
+    assert with_clearance_step(out) == out  # never added twice

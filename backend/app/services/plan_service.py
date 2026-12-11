@@ -96,6 +96,8 @@ def compute_schedule(
     """Pure: the timetable for a draft plan in the given free time (no database, no model)."""
     steps = draft["steps"]
     ends_on = plan_window(inputs, now, tz)
+    if draft.get("waits_for_clearance"):
+        return _clearance_only(steps, free_slots, focus, max_sessions_per_day, now, ends_on)
     routine_start = now
     if draft.get("start_after"):  # e.g. a week of rest after an injury (skills/care_rules.py)
         start = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), tz)
@@ -148,6 +150,36 @@ def compute_schedule(
         available_minutes=schedule.available_minutes,
         leftover_minutes=schedule.leftover_minutes,
         latest_by=latest,
+        ends_on=ends_on,
+    )
+
+
+CLEARANCE_WINDOW_DAYS = 14  # the check-up is booked within two weeks (or before the plan's end)
+
+
+def _clearance_only(
+    steps: list[dict[str, Any]],
+    free_slots: list[TimeBlock],
+    focus: FocusLevel,
+    max_sessions_per_day: int,
+    now: datetime,
+    ends_on: datetime,
+) -> ScheduleOutcome:
+    """After an injury, before clearance: ONLY the doctor/physio check-up is placed, never training
+    (skills/care_rules.py CLEARANCE_STEP). The other steps wait for "I'm cleared"."""
+    checkup = [s for s in steps if s.get("fixed") == "clearance"]
+    until = min(ends_on, now + timedelta(days=CLEARANCE_WINDOW_DAYS))
+    schedule = schedule_steps(
+        [StepToSchedule(str(s["position"]), s["title"], s["est_minutes"]) for s in checkup],
+        [b for b in free_slots if b.start < until],
+        rules_for_focus(focus, max_sessions_per_day),
+        until,
+    )
+    return ScheduleOutcome(
+        sessions=[(int(s.step_id), s.block) for s in schedule.sessions],
+        needed_minutes=schedule.needed_minutes,
+        available_minutes=schedule.available_minutes,
+        leftover_minutes=schedule.leftover_minutes,
         ends_on=ends_on,
     )
 

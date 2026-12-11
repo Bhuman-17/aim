@@ -84,3 +84,15 @@ def test_a_rest_week_moves_the_routine_instead_of_losing_week_one():
     out = compute_schedule(plan, inputs, evenings(35), FocusLevel.LOW, 2, NOW, TZ)
     assert out.leftover_minutes == 0 and len(out.sessions) == 12
     assert out.ends_on == datetime(2026, 12, 14, tzinfo=TZ) + timedelta(days=28)
+
+
+def test_before_clearance_only_the_checkup_is_booked_never_training():
+    """G021 / user test T5: with a current injury nothing but the doctor/physio visit is placed."""
+    from app.skills.care_rules import with_clearance_step
+
+    plan = {**draft("routine"), "waits_for_clearance": True}
+    plan["steps"] = with_clearance_step(plan["steps"])
+    inputs = PlanInputs(Shape.ROUTINE, SkillLevel.BEGINNER, sessions_per_week=3, weeks=4)
+    out = compute_schedule(plan, inputs, evenings(28), FocusLevel.LOW, 2, NOW, TZ)
+    assert out.sessions and {pos for pos, _ in out.sessions} == {1}
+    assert all(block.start < NOW + timedelta(days=14) for _, block in out.sessions)

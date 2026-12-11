@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -42,12 +42,14 @@ from app.guardrails.input_guard import strip_injected
 from app.skills.budget import split, stated_budget
 from app.skills.care_rules import (
     BOOKING_NOTE,
+    CLEARED_NOTE,
     INJURY_NOTE,
-    INJURY_REST_DAYS,
     asks_to_book_or_pay,
+    has_clearance,
     has_injury,
     monthly_saving,
     saving_facts,
+    with_clearance_step,
 )
 from app.skills.effort_estimator import SkillLevel, estimate_step_minutes
 from app.skills.link_builder import (
@@ -302,6 +304,8 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         **care_extras(state, deps.today),
     }
     draft = keep_passing_steps(draft, state.get("revision_keep"))
+    if draft.get("waits_for_clearance"):  # the check-up comes first, whatever the model wrote
+        draft["steps"] = with_clearance_step(draft["steps"])
     update: dict[str, Any] = {
         "draft": draft,
         "plan_shape": shape.value,
@@ -335,13 +339,22 @@ def _injury_rule(state: PilotState) -> str:
     return INJURY_RULE if fitness and has_injury(_user_texts(state)) else ""
 
 
+def waits_for_clearance(state: PilotState) -> bool:
+    """A current injury in a fitness goal, and no word yet that a doctor or physio cleared it."""
+    return bool(_injury_rule(state)) and not has_clearance(_user_texts(state))
+
+
 def care_extras(state: PilotState, today: date) -> dict[str, Any]:
-    """Fixed notes for the plan card (skills/care_rules.py) and, after an injury, a later start."""
+    """Fixed notes for the plan card (skills/care_rules.py) and, after an injury, the clearance gate:
+    plan_service books only the check-up while waits_for_clearance is set."""
     notes: list[str] = []
     extras: dict[str, Any] = {}
     if _injury_rule(state):
-        notes.append(INJURY_NOTE)
-        extras["start_after"] = (today + timedelta(days=INJURY_REST_DAYS)).isoformat()
+        if waits_for_clearance(state):
+            notes.append(INJURY_NOTE)
+            extras["waits_for_clearance"] = True
+        else:
+            notes.append(CLEARED_NOTE)
     if "money" in (state.get("playbooks") or []):
         facts: dict[str, object] = dict(state.get("extracted") or {})
         answers = state.get("answers") or {}

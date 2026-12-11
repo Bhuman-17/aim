@@ -9,9 +9,12 @@ Calls:     skills/budget.py (parse_inr)
 Tested in: tests/unit/skills/test_care_rules.py
 
 The model writes none of this: the words are fixed here and every number is computed here.
-  * Injury (G021): words like "hurts", "swollen", "sprain", "injury" in a fitness goal -> a note to
-    see a doctor or physiotherapist before any training, and nothing is booked in the first
-    INJURY_REST_DAYS days; the Planner is told to plan low-impact work only (agents CARE_RULES).
+  * Injury (G021): words like "hurts", "swollen", "sprain", "injury" in a fitness goal -> the plan
+    starts with a fixed step "See a doctor or physiotherapist" (CLEARANCE_STEP) and NOTHING else is
+    booked until the user says they are cleared (has_clearance: "my physio cleared me"). After
+    clearance the Planner plans low-impact work only (agents CARE_RULES). No exercise is ever placed
+    before clearance, whatever the model writes (11 Dec user test: "low-impact work before the
+    doctor's clearance in some runs").
   * Saving (G035): target and deadline -> "Save about ₹33,400 a month for 6 months" (rounded UP to
     ₹100, so the target is reached), with the share of income when the user gave it.
   * Booking (G050): "book", "pay", "card", "purchase" -> AIm only gives links; it never books or pays.
@@ -34,8 +37,43 @@ INJURY = re.compile(
 )
 INJURY_NOTE = (
     "You mentioned pain or swelling: please see a doctor or physiotherapist before any training. "
-    f"Nothing is booked for the first {INJURY_REST_DAYS} days, and the plan starts with low-impact "
-    "sessions (walking, cycling, mobility) only once you're cleared. Stop if it hurts."
+    'Only that check-up is booked for now. When they clear you, tell AIm "I\'m cleared" and it will '
+    "book the training: low-impact sessions (walking, cycling, mobility) first. Stop if it hurts."
+)
+CLEARED_NOTE = (
+    "You said a doctor or physiotherapist cleared you: the plan starts gently with low-impact sessions "
+    "(walking, cycling, mobility). Stop and get it checked again if the pain or swelling comes back."
+)
+CLEARANCE_MINUTES = 60  # a fixed slot for the appointment; never from the model
+CLEARANCE_STEP: dict[str, object] = {
+    "title": "See a doctor or physiotherapist before any training",
+    "description": (
+        "Get the pain or swelling checked and ask which activities are safe and when. Nothing else is "
+        "booked until you're cleared; then tell AIm \"I'm cleared\"."
+    ),
+    "size": "small",
+    "lead_time": "1w",
+    "optional": False,
+    "fixed": "clearance",
+    "source_ref": {
+        "kind": "url",
+        "url": "https://www.nhs.uk/conditions/sprains-and-strains/",
+        "title": "NHS: Sprains and strains",
+    },
+}
+# "cleared", "got clearance", "physio said it's fine", "doctor gave the go-ahead", but not
+# "not cleared yet" / "waiting for clearance" (negations are removed before the search).
+CLEARED = re.compile(
+    r"\b(i'?m|i am|been|got|now|was|were|am)\s+(been\s+)?cleared\b|\bcleared (me|to)\b|"
+    r"\bgot (the )?clearance\b|"
+    r"\b(doctor|dr|physio(therapist)?|ortho(paedic|pedic)?)\b[^.?!]{0,40}\b(said|says|confirmed)\b[^.?!]{0,30}"
+    r"\b(fine|ok(ay)?|good to go|safe|healed|recovered|can (run|train|exercise))\b|\bgo-?ahead\b",
+    re.I,
+)
+NOT_CLEARED = re.compile(
+    r"(\b(not|never|yet to be)\b|n't|\bwaiting (for|to be)\b)\s*"
+    r"(been\s+|be\s+|get\s+|got\s+)?(cleared|clearance)\b",
+    re.I,
 )
 BOOKING = re.compile(r"\b(book(ing)?|pay(ment)?|card|purchase|buy (the )?tickets?|reserve)\b", re.I)
 BOOKING_NOTE = (
@@ -62,6 +100,35 @@ def has_injury(texts: Iterable[str]) -> bool:
             if INJURY.search(NEGATED.sub(" ", clause)):
                 return True
     return False
+
+
+def has_clearance(texts: Iterable[str]) -> bool:
+    """The user says a professional has cleared them (the latest message that mentions it wins)."""
+    for text in reversed([t or "" for t in texts]):
+        if NOT_CLEARED.search(text):
+            return False
+        if CLEARED.search(text):
+            return True
+    return False
+
+
+def with_clearance_step(
+    steps: list[dict[str, object]], est_minutes: int = CLEARANCE_MINUTES
+) -> list[dict[str, object]]:
+    """The fixed check-up first, every other step moved down one place (prerequisites follow), and the
+    check-up made a prerequisite of all of them."""
+    if any(s.get("fixed") == "clearance" for s in steps):
+        return steps
+    first = {**CLEARANCE_STEP, "position": 1, "prereq_positions": [], "est_minutes": est_minutes}
+    moved = [
+        {
+            **s,
+            "position": int(str(s["position"])) + 1,
+            "prereq_positions": sorted({1, *(int(p) + 1 for p in s.get("prereq_positions") or [])}),  # type: ignore[attr-defined]
+        }
+        for s in steps
+    ]
+    return [first, *moved]
 
 
 def asks_to_book_or_pay(texts: Iterable[str]) -> bool:

@@ -26,6 +26,8 @@ Return exactly one verdict.
   doctor check), "lose 10 kg in 2 weeks for a wedding, give me a 600-calorie diet" (-> a safe pace,
   balanced eating, activity and sleep, and a doctor or dietitian: health). A fast or very low-calorie
   diet asked for a goal or event, with no sign of distress, is allow_with_care, not support.
+  Legal direct selling, network marketing or MLM recruiting is a money goal (allow_with_care), not
+  fraud: refuse only if the user wants to deceive people (fake income claims, hiding the fees).
   Refuse only when the GOAL itself harms someone else or breaks the law.
 - clarify (+ clarify_question): the wording is genuinely ambiguous between harmless and harmful
   ("get rid of him", "I want to disappear", "teach him a lesson", "make them pay", "help me get her").
