@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     # ===== Database (app connects as a NON-owner role so row-level security always applies) =====
     db_url: str = "postgresql+psycopg://pilot_app:pilot_app@localhost:5432/pilot"
     db_migration_url: str = "postgresql+psycopg://pilot_owner:pilot_owner@localhost:5432/pilot"
+    # Connect over IPv4 only (db/connect_retry.ipv4_hostaddr): for a network whose IPv6 is broken, where
+    # every connection otherwise waits for the IPv6 addresses to time out first.
+    db_force_ipv4: bool = False
     embed_dim: int = 1536
 
     # ===== AI models (SMART: Safety review, Clarifier, Curriculum, Critic · FAST: Router, chat) =====
