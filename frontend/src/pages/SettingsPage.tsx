@@ -4,6 +4,8 @@
 // At the bottom: Sign out, "Export my data" (components/account/ExportDataSection.tsx) (Auth0 mode) and "Delete my account" (components/account/DeleteAccountSection.tsx).
 // Called by: App.tsx (route /settings).  Calls: hooks/usePilotData.ts, auth/session.ts.
 // Tested in: components/account/DeleteAccountSection.test.tsx, by hand at 390 / 1280 px.
+import { PageHeader } from "../components/common/PageHeader";
+import { YOU } from "../content/pages";
 import { useEffect, useState, type ReactNode } from "react";
 import { DeleteAccountSection } from "../components/account/DeleteAccountSection";
 import { ExportDataSection } from "../components/account/ExportDataSection";
@@ -57,7 +59,7 @@ export function SettingsPage() {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
       <header>
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <PageHeader title={YOU.title} hint={YOU.hint} />
         {me.data?.email && <p className="text-sm text-muted">Signed in with {me.data.email}</p>}
       </header>
 

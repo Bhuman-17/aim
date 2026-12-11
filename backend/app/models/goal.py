@@ -67,6 +67,7 @@ class Goal(IdMixin, CreatedAtMixin, Base):
     # From the approved preview (migration 0013): "Book and do" links and the budget split.
     links: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     budget: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # SQL NULL, not JSON null
+    area: Mapped[str | None] = mapped_column(String(16))  # life area (migration 0020); NULL for team goals
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

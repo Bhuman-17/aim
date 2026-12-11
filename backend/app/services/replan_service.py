@@ -107,16 +107,21 @@ def clear_today(ctx: UserContext, reason: str = "You cleared the rest of today")
     return _record(ctx, rows, result, reason) if result.changes else None
 
 
-def respread_missed(ctx: UserContext) -> PlanChangeOut | None:
+def respread_missed(
+    ctx: UserContext, goal_ids: set[uuid.UUID] | None = None, reason: str | None = None
+) -> PlanChangeOut | None:
     """ "I missed two days": finds new time for the work of every session missed (or partly done) in
-    the last week that no change has re-booked yet. None when there is nothing to re-spread."""
+    the last week that no change has re-booked yet. None when there is nothing to re-spread.
+    `goal_ids` limits it to some plans (the life-balance fix: only the area that is slipping)."""
     now = ctx.now()
     since = now - timedelta(days=MISSED_LOOKBACK_DAYS)
     done = plan_change_repository.rebooked_session_ids(ctx.db, ctx.user_id, since - timedelta(days=7))
     missed = [
         r
         for r in work_session_repository.list_missed_sessions_in_plans(ctx.db, ctx.user_id, since, now)
-        if str(r.session.id) not in done and _minutes(r.session) - (r.session.actual_minutes or 0) > 0
+        if str(r.session.id) not in done
+        and _minutes(r.session) - (r.session.actual_minutes or 0) > 0
+        and (goal_ids is None or r.goal_id in goal_ids)
     ]
     if not missed:
         return None
@@ -132,7 +137,9 @@ def respread_missed(ctx: UserContext) -> PlanChangeOut | None:
     if not result.changes:
         return None
     count = len(missed)
-    return _record(ctx, [*rows, *missed], result, f"{count} missed session{'s' if count != 1 else ''}")
+    return _record(
+        ctx, [*rows, *missed], result, reason or f"{count} missed session{'s' if count != 1 else ''}"
+    )
 
 
 def mark_session(ctx: UserContext, session_id: uuid.UUID, mark: SessionMark) -> SessionUpdatedOut:

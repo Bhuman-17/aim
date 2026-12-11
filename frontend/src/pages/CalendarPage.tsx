@@ -3,6 +3,7 @@
 // Repeating events: a drag asks "only this one or all of them?"; the item sheet can delete one or all.
 // Called by: App.tsx (route /calendar).  Calls: hooks/usePilotData.ts, components/calendar/*.
 // Tested in: pages/CalendarPage.test.tsx (busy-now -> re-plan card -> approve -> undo).
+import { PageHeader } from "../components/common/PageHeader";
 import { useCallback, useRef, useState } from "react";
 import { AddEventSheet } from "../components/calendar/AddEventSheet";
 import { ItemSheet } from "../components/calendar/ItemSheet";
@@ -145,7 +146,7 @@ export function CalendarPage() {
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold">Calendar</h1>
+        <PageHeader title="Calendar" hint="Your schedule: plans, events and free time. Tap a free slot to add something." />
         <div className="flex flex-wrap items-center gap-2">
           {/* One compact row on a 360 px phone: "Busy now" label + four short chips. */}
           <div className="flex items-center gap-1.5" role="group" aria-labelledby="busy-now-label">
@@ -186,7 +187,7 @@ export function CalendarPage() {
       )}
 
       {items.isSuccess && items.data.length === 0 && (
-        <EmptyState title="Nothing on these days yet" action={{ to: "/chat", label: "Plan a goal" }}>
+        <EmptyState title="Nothing on these days yet" action={{ to: "/plans/new", label: "Plan a goal" }}>
           Approve a plan in the Chat and its sessions land in your free time here. Tap a free slot to add your own event.
         </EmptyState>
       )}

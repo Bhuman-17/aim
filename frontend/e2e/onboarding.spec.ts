@@ -17,13 +17,13 @@ test("the welcome tour walks chat, plan, calendar and then opens the Chat", asyn
   await noSidewaysScroll(page);
 
   await page.getByRole("button", { name: "Show me how it works" }).click();
-  for (const title of ["1. Tell AIm your goal", "2. Check the plan", "3. See it in your calendar"]) {
+  for (const title of ["1. Today: ask AIm anything", "2. Plans: one place per goal", "3. Calendar and Insights"]) {
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     if (!title.startsWith("3")) await page.getByRole("button", { name: "Next" }).click();
   }
   await page.getByRole("button", { name: "Start planning" }).click();
-  await expect(page).toHaveURL(/\/chat/);
-  await expect(page.getByRole("heading", { name: "Chat" })).toBeVisible();
+  await expect(page).toHaveURL(/\/plans\/new/);
+  await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible();
 
   // seen once: a reload goes straight into the app
   await page.goto("/");
@@ -45,9 +45,9 @@ test("an example goal is sent to the Chat, and the empty Goals screen says what 
   await expect(page.getByText("Can you run 10 minutes without stopping?")).toBeVisible();
   expect(sent.some((body) => body.includes("Run 5 km in 8 weeks"))).toBe(true);
 
-  await page.goto("/goals");
+  await page.goto("/plans");
   const empty = page.getByRole("region", { name: "No goals yet" });
   await expect(empty).toBeVisible();
-  await expect(empty.getByRole("link", { name: "Tell AIm a goal" })).toHaveAttribute("href", "/chat");
+  await expect(empty.getByRole("link", { name: "Tell AIm a goal" })).toHaveAttribute("href", "/plans/new");
   await noSidewaysScroll(page);
 });

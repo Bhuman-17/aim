@@ -18,7 +18,7 @@ test("lists chats, searches, renames and deletes after asking", async () => {
   renderWithProviders(<ChatsPage />);
 
   const link = await screen.findByRole("link", { name: /Dubai family trip, 25–31 Dec/ });
-  expect(link).toHaveAttribute("href", "/chat?thread=u1%3At1");
+  expect(link).toHaveAttribute("href", "/plans/new?thread=u1%3At1");
 
   fireEvent.change(screen.getByPlaceholderText("Search chats"), { target: { value: "dubai" } });
   await waitFor(() => expect(list).toHaveBeenCalledWith("dubai"));

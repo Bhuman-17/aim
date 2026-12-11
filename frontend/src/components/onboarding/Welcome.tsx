@@ -1,4 +1,4 @@
-// Welcome.tsx — First run: "What's your AIm?" with four example goals, and a 3-step tour of how AIm
+// Welcome.tsx — First run: "What's your AIm?" with four example goals, and a 3-step tour of the v2 sections (Today, Plans, Calendar and Insights) and how AIm
 // works (Chat -> Plan -> Calendar). Shown once per person on this device, after the consent screen and
 // the name question; never to someone who already has goals. An example opens the Chat with that goal
 // already sent (the same hand-over as the Home page: navigation state { message }); "Skip" goes straight to the app.
@@ -20,16 +20,16 @@ export const EXAMPLE_GOALS = [
 
 export const TOUR = [
   {
-    title: "1. Tell AIm your goal",
-    text: "Type it in the Chat, in your own words. AIm asks a few quick questions with tap answers.",
+    title: "1. Today: ask AIm anything",
+    text: "Type a goal, a change to your day or a question about your files in the box at the top. AIm asks only what it needs.",
   },
   {
-    title: "2. Check the plan",
-    text: "Every step has a source and a time estimate. Change anything, then approve it. It's your choice.",
+    title: "2. Plans: one place per goal",
+    text: "Each plan keeps its own conversation, files and changes. Every step has a source; nothing is booked until you approve, and you can always undo.",
   },
   {
-    title: "3. See it in your calendar",
-    text: "Sessions go into your free time. When life changes, AIm moves them, and you can always undo.",
+    title: "3. Calendar and Insights",
+    text: "Sessions go into your free time. Insights shows plan vs actual, so you always know if you're on track.",
   },
 ];
 
@@ -71,8 +71,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<number | null>(null); // null = the welcome, 0-2 = the tour
   const start = (goal?: string) => {
     onDone();
-    if (goal) navigate(`/chat?new=${Date.now()}`, { state: { message: goal } });
-    else navigate("/chat");
+    if (goal) navigate(`/plans/new?new=${Date.now()}`, { state: { message: goal } });
+    else navigate("/plans/new");
   };
 
   return (

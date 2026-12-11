@@ -52,6 +52,7 @@ from app.skills.care_rules import (
     with_clearance_step,
 )
 from app.skills.effort_estimator import SkillLevel, estimate_step_minutes
+from app.skills.life_areas import area_for
 from app.skills.link_builder import (
     OFFICIAL_SEARCH_DOMAINS,
     fill_query,
@@ -302,6 +303,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         "steps": steps,
         **plan_extras(state, sources, deps.memory),
         **care_extras(state, deps.today),
+        "area": area_for(out.domain, state.get("playbooks") or [], out.title),
     }
     draft = keep_passing_steps(draft, state.get("revision_keep"))
     if draft.get("waits_for_clearance"):  # the check-up comes first, whatever the model wrote

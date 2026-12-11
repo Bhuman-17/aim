@@ -26,7 +26,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_user_context
+from app.api.deps import get_user_context, teams_on
 from app.core.config import get_settings
 from app.core.user_context import UserContext
 from app.integrations.mailer import Mailer, build_mailer
@@ -49,7 +49,7 @@ from app.schemas.team_schemas import (
 )
 from app.services import team_service
 
-router = APIRouter(prefix="/teams", tags=["teams"])
+router = APIRouter(prefix="/teams", tags=["teams"], dependencies=[Depends(teams_on)])  # TEAMS_ENABLED
 
 
 def get_mailer() -> Mailer:

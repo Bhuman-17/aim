@@ -22,6 +22,7 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `reminders.py`: which reminders are due ("15 min before", "deadline in N days", "goal at risk" weekly), their dedupe keys, quiet hours (may cross midnight).
 - `briefing.py`: the opt-in daily briefing email: due once a day from the chosen hour, outside quiet hours; plain text from sessions and standings.
 - `weekly_clashes.py`: a weekly commitment the user mentioned ("mock every Saturday") that falls inside a plan's fixed dates.
+- `life_areas.py`: the six life areas (Office, Learning, Travel, Fitness, Family, Personal): `area_for()` from the goal's words then the playbook (never the model), user renames, this week's time per area, the balance warning, the 12-week heatmap, the streak and a forecast finish date.
 - `care_rules.py`: fixed notes decided by code: injury -> a fixed first step "See a doctor or physiotherapist" and NOTHING else booked until the user says they're cleared (`has_clearance`, `with_clearance_step`; plan_service books only the check-up); a money goal's monthly saving figure; "AIm can't book or pay".
 - `trace_mask.py`: what quality traces (Langfuse) may keep outside development: emails, phone numbers and cued names become [email] / [phone] / [name], long text is trimmed with its length; numbers, labels and timings stay. A negated injury ("no injuries") is not an injury (`care_rules.has_injury`).
 - `data_export.py`: rows → readable JSON (ids and dates as ISO strings), steps nested under their goal, a deterministic ZIP with a README.

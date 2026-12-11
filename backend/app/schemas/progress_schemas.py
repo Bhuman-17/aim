@@ -54,11 +54,41 @@ class GoalProgressOut(BaseModel):
     burndown: list[BurnPointOut]
     weeks: list[WeekOut]
     steps: list[StepProgressOut]
+    area: str | None = None  # life area (skills/life_areas.py)
+    start: date | None = None  # the plan's first day (the ideal line starts here)
+    forecast_finish: date | None = None  # at the pace so far; None before any work or when done
+
+
+class AreaWeekOut(BaseModel):
+    area: str
+    planned_minutes: int
+    done_minutes: int
+    due_minutes: int
+
+
+class BalanceOut(BaseModel):
+    """One area takes most of the week while another slips (skills/life_areas.balance_warning)."""
+
+    busy_area: str
+    busy_share: int
+    slipping_area: str
+    slipping_done: int
+    slipping_due: int
+    can_fix: bool  # there is missed work in the slipping area that a preview can re-book
+
+
+class DayOut(BaseModel):
+    day: date
+    minutes: int
 
 
 class ProgressOut(BaseModel):
     goals: list[GoalProgressOut]
     weeks: list[WeekOut]  # all goals together
+    areas: list[AreaWeekOut] = Field(default_factory=list)  # this week, per life area
+    balance: BalanceOut | None = None
+    days: list[DayOut] = Field(default_factory=list)  # last 12 weeks, minutes done per day
+    streak: int = 0  # days in a row with work done
 
 
 class InsightQuestionIn(BaseModel):

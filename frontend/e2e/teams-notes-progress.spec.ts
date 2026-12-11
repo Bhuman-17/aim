@@ -55,7 +55,7 @@ test("create a team and share a goal with it", async ({ page }) => {
       return { status: 201, json: shared };
     }
     return undefined;
-  });
+  }, { me: { teams_enabled: true } }); // Teams are hidden in v2 unless the server switches them on
 
   await page.goto("/teams");
   await page.getByLabel("Team name").fill("Running club");
@@ -107,7 +107,7 @@ test("upload a PDF, ask about it and see a page citation", async ({ page }) => {
     return undefined;
   });
 
-  await page.goto("/chat");
+  await page.goto("/plans/new");
   await page.getByRole("button", { name: /^Notes/ }).click();
   await page.getByLabel("Upload a PDF").setInputFiles({
     name: "physics.pdf",
@@ -150,8 +150,8 @@ test("the Progress page loads with its charts", async ({ page }) => {
     method === "GET" && path === "/progress" ? { json: { goals: [progress], weeks: progress.weeks } } : undefined,
   );
 
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Progress", level: 1 })).toBeVisible({ timeout: 30_000 });
+  await page.goto("/insights");
+  await expect(page.getByRole("heading", { name: "Insights", level: 1 })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("33%")).toBeVisible();
   for (const name of ["Work left", "Planned vs done"]) {
     const chart = page.getByRole("region", { name });

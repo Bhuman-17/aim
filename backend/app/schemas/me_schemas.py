@@ -45,6 +45,7 @@ class PreferencesOut(BaseModel):
     quiet_end: time | None = None
     briefing_email: bool = False
     briefing_hour: int = 7
+    area_names: dict[str, str] = Field(default_factory=dict)  # renamed life areas; missing = default name
 
 
 class PreferencesUpdate(BaseModel):
@@ -63,6 +64,7 @@ class PreferencesUpdate(BaseModel):
     quiet_end: time | None = None
     briefing_email: bool | None = None
     briefing_hour: int | None = Field(default=None, ge=0, le=23)
+    area_names: dict[str, str] | None = None  # {"office": "Work"}; cleaned by skills/life_areas.clean_names
 
     @model_validator(mode="after")
     def valid_values(self) -> PreferencesUpdate:
@@ -95,6 +97,7 @@ class MeOut(BaseModel):
     is_admin: bool = False  # may open Operations -> Admin and SLOs
     is_reviewer: bool = False  # may open Operations -> Reviewer
     voice_enabled: bool = False  # show "Talk to AIm" (ELEVENLABS_ENABLED)
+    teams_enabled: bool = False  # show Teams (TEAMS_ENABLED; hidden in v2)
 
 
 # "Delete my account": the user types this word to confirm (the screen asks for exactly this).

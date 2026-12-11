@@ -13,7 +13,7 @@ test("plan → approve → Busy now → Move them → Undo", async ({ page }) =>
   const api = await installFakeApi(page);
 
   // 1. Plan a goal in the chat.
-  await page.goto("/chat");
+  await page.goto("/plans/new");
   await page.getByLabel("Message AIm").fill("I want to run 5 km");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("Can you run 10 minutes without stopping?")).toBeVisible();

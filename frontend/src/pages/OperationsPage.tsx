@@ -13,6 +13,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError } from "../api/apiClient";
 import { EmptyState } from "../components/common/EmptyState";
+import { PageHeader } from "../components/common/PageHeader";
+import { OPERATIONS } from "../content/pages";
 import { adminApi } from "../api/pilotApi";
 import { useMe } from "../hooks/usePilotData";
 import type { ReviewItem, ReviewStatus, SloEntry, SloReport, SloStatus } from "../types/api";
@@ -90,7 +92,7 @@ export function OperationsPage() {
   if (tabs.length === 0) {
     return (
       <div className="mx-auto max-w-2xl">
-        <h1 className="font-display text-2xl font-semibold">Operations</h1>
+        <PageHeader title={OPERATIONS.title} hint={OPERATIONS.hint} />
         <p className={`${card} mt-4 text-sm text-muted`}>This page is for the AIm team (admin or reviewer role).</p>
       </div>
     );
@@ -98,7 +100,7 @@ export function OperationsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-display text-2xl font-semibold">Operations</h1>
+      <PageHeader title={OPERATIONS.title} hint={OPERATIONS.hint} />
       <div role="tablist" aria-label="Operations" className="flex gap-1 rounded-xl border border-border bg-surface p-1 sm:w-fit">
         {tabs.map((t) => (
           <button

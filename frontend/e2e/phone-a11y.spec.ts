@@ -49,16 +49,15 @@ const TEAM: TeamDetail = {
 
 const PAGES: { path: string; ready: (page: Page) => Promise<void> }[] = [
   { path: "/", ready: (p) => expect(p.getByRole("heading", { name: "Am I on track?" })).toBeVisible() },
-  { path: "/chat", ready: (p) => expect(p.getByLabel("Message AIm")).toBeVisible() },
-  { path: "/chats", ready: (p) => expect(p.getByRole("heading", { name: "Chats" })).toBeVisible() },
-  { path: "/notes", ready: (p) => expect(p.getByRole("heading", { name: "Notes", level: 1 })).toBeVisible() },
+  { path: "/plans/new", ready: (p) => expect(p.getByLabel("Message AIm")).toBeVisible() },
+  { path: "/library", ready: (p) => expect(p.getByRole("heading", { name: "Library", level: 1 })).toBeVisible() },
   { path: "/calendar", ready: (p) => expect(p.locator(".fc-timegrid-body")).toBeVisible({ timeout: 30_000 }) },
-  { path: "/goals", ready: (p) => expect(p.getByRole("heading", { name: "Goals" })).toBeVisible() },
-  { path: "/goals/g1", ready: (p) => expect(p.getByRole("heading", { name: "Upcoming sessions" })).toBeVisible({ timeout: 30_000 }) },
-  { path: "/dashboard", ready: (p) => expect(p.locator("svg.recharts-surface").first()).toBeVisible({ timeout: 30_000 }) },
+  { path: "/plans", ready: (p) => expect(p.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible() },
+  { path: "/plans/g1", ready: (p) => expect(p.getByRole("heading", { name: "Upcoming sessions" })).toBeVisible({ timeout: 30_000 }) },
+  { path: "/insights", ready: (p) => expect(p.locator("svg.recharts-surface").first()).toBeVisible({ timeout: 30_000 }) },
   { path: "/teams", ready: (p) => expect(p.getByRole("heading", { name: "Teams" })).toBeVisible() },
   { path: "/teams/t1", ready: (p) => expect(p.getByRole("heading", { name: "Running club" })).toBeVisible({ timeout: 30_000 }) },
-  { path: "/settings", ready: (p) => expect(p.getByRole("button", { name: "Save", exact: true })).toBeVisible() },
+  { path: "/you", ready: (p) => expect(p.getByRole("button", { name: "Save", exact: true })).toBeVisible() },
   { path: "/operations", ready: (p) => expect(p.getByRole("heading", { name: "Operations" })).toBeVisible({ timeout: 30_000 }) },
 ];
 
@@ -74,7 +73,7 @@ for (const { path, ready } of PAGES) {
       if (method === "GET" && p === "/teams/t1") return { json: TEAM };
       if (method === "GET" && p === "/teams/t1/free-slots") return { json: [] };
       return undefined;
-    });
+    }, { me: { teams_enabled: path.startsWith("/teams") } }); // Teams: hidden unless the server enables them
 
     await page.goto(path);
     await ready(page);

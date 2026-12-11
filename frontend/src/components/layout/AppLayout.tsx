@@ -1,63 +1,46 @@
-// AppLayout.tsx — The frame around every page (docs/design/Main.dc.html): a sidebar with "New goal
-// or chat", the main pages, Operations for admins/reviewers, recent chats and the user card (role
-// badge + Sign out). Laptops (≥1024 px): the sidebar is always there. Phones: a top bar (menu,
-// logo, bell) that opens the same sidebar as a drawer, plus five bottom tabs.
-// Recent chats come from the server (GET /chats, the newest 8) with "All chats" for the rest.
-// Called by: App.tsx.  Calls: hooks/usePilotData.ts (me, chats), auth/session.ts,
-// components/notifications/NotificationsBell.tsx.  Tested in: components/layout/AppLayout.test.tsx.
+// AppLayout.tsx — The frame around every page (docs/design/v2): a sidebar with "+ New plan", the four
+// main sections (Today · Plans · Calendar · Insights, each with its one-line hint), MORE → Library, and a
+// profile card whose menu holds You and settings, Operations (admins/reviewers only) and Sign out.
+// Laptops (≥1024 px): the sidebar is always there. Phones: a top bar (menu, logo, bell) that opens the
+// same sidebar as a drawer, plus bottom tabs: Today, Plans, Calendar, Insights, More (opens the drawer).
+// There is no separate Chat tab: each plan owns its conversation, and "New plan" starts one.
+// Teams are hidden unless the server says teams_enabled (TEAMS_ENABLED).
+// Called by: App.tsx.  Calls: hooks/usePilotData.ts (me), auth/session.ts, content/pages.ts,
+// components/notifications/NotificationsBell.tsx, utils/prefetch.ts.  Tested in: components/layout/AppLayout.test.tsx.
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { canSignOut, signOut } from "../../auth/session";
-import { useChats, useMe } from "../../hooks/usePilotData";
+import { LIBRARY, MAIN_PAGES, OPERATIONS, YOU, newPlanPath } from "../../content/pages";
+import { useMe } from "../../hooks/usePilotData";
+import { usePrefetch } from "../../utils/prefetch";
 import { AimMark, AimWordmark } from "../brand/AimLogo";
 import { NotificationsBell } from "../notifications/NotificationsBell";
 
-const MAIN = [
-  { to: "/", label: "Home", end: true },
-  { to: "/chat", label: "Chat" },
-  { to: "/goals", label: "Goals" },
-  { to: "/calendar", label: "Calendar" },
-  { to: "/dashboard", label: "Progress" },
-  { to: "/teams", label: "Teams" },
-  { to: "/notes", label: "Notes" },
-];
-
-const TABS = [
-  { to: "/", label: "Home", end: true },
-  { to: "/chat", label: "Chat" },
-  { to: "/goals", label: "Goals" },
-  { to: "/calendar", label: "Calendar" },
-  { to: "/settings", label: "You" },
-];
-
 const side = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center rounded-[10px] px-3 text-sm no-underline ${
-    isActive ? "bg-accent-soft font-semibold text-accent-ink" : "text-ink-soft hover:bg-routine"
-  }`;
+  `block min-h-11 rounded-[10px] px-3 py-2 no-underline ${isActive ? "bg-accent-soft text-[#312E81]" : "text-ink hover:bg-routine"}`;
 
 const tab = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 flex-1 items-center justify-center rounded-xl px-2 text-sm no-underline ${
+  `flex min-h-11 flex-1 flex-col items-center justify-center rounded-xl px-1 text-[13px] no-underline ${
     isActive ? "bg-accent-soft font-semibold text-accent-ink" : "text-muted"
   }`;
 
-const RECENT = 8;
-
-function roleBadge(roles: string[] | undefined, isAdmin?: boolean, isReviewer?: boolean): string {
-  if (isAdmin) return roles?.find((r) => r.startsWith("admin")) ?? "admin-aim";
-  if (isReviewer) return roles?.find((r) => r.startsWith("reviewer")) ?? "reviewer-aim";
-  return "user-aim";
+function roleBadge(roles: string[] | undefined, isAdmin?: boolean, isReviewer?: boolean): string | null {
+  if (isAdmin) return roles?.find((r) => r.startsWith("admin")) ?? "admin";
+  if (isReviewer) return roles?.find((r) => r.startsWith("reviewer")) ?? "reviewer";
+  return null;
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const me = useMe();
   const navigate = useNavigate();
-  const chats = (useChats().data ?? []).slice(0, RECENT);
+  const prefetch = usePrefetch();
   const staff = me.data?.is_admin || me.data?.is_reviewer;
   const name = me.data?.display_name || "You"; // never the email (it may carry a +tag)
+  const badge = roleBadge(me.data?.roles, me.data?.is_admin, me.data?.is_reviewer);
 
   return (
-    <div className="flex h-full flex-col gap-1.5 px-3.5 py-5">
-      <div className="flex items-center gap-2.5 px-2 pb-4">
+    <div className="flex h-full flex-col gap-1 px-3.5 py-5">
+      <div className="flex items-center gap-2.5 px-2 pb-3.5">
         <AimMark size={34} />
         <AimWordmark className="text-[21px]" />
         <NotificationsBell className="ml-auto hidden lg:block" />
@@ -65,75 +48,88 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <button
         type="button"
         onClick={() => {
-          navigate(`/chat?new=${Date.now()}`);
+          navigate(newPlanPath());
           onNavigate?.();
         }}
-        className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-border-strong px-3 text-sm font-semibold"
+        className="mb-2.5 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-3 text-sm font-semibold text-white"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        New goal or chat
+        <span aria-hidden="true">+</span> New plan
       </button>
-      <nav aria-label="Main" className="mt-2.5 flex flex-col gap-0.5">
-        {MAIN.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.end} className={side} onClick={onNavigate}>
-            {item.label}
+      <nav aria-label="Main" className="flex flex-col gap-0.5">
+        {MAIN_PAGES.map((page) => (
+          <NavLink
+            key={page.to}
+            to={page.to}
+            end={page.to === "/"}
+            className={side}
+            onClick={onNavigate}
+            onMouseEnter={() => prefetch(page.to)}
+            onFocus={() => prefetch(page.to)}
+            aria-label={page.title}
+          >
+            {({ isActive }) => (
+              <>
+                <span className="block text-sm font-semibold">{page.title}</span>
+                <span aria-hidden="true" className={`mt-px block text-xs ${isActive ? "text-[#4338CA]" : "text-muted"}`}>
+                  {page.hint}
+                </span>
+              </>
+            )}
           </NavLink>
         ))}
-        {staff && (
-          <NavLink to="/operations" className={side} onClick={onNavigate}>
-            Operations
+      </nav>
+      <p className="px-3 pt-3.5 pb-1 text-[11px] font-semibold tracking-[.04em] text-muted">MORE</p>
+      <nav aria-label="More" className="flex flex-col gap-0.5">
+        <NavLink
+          to={LIBRARY.to}
+          className={side}
+          onClick={onNavigate}
+          onMouseEnter={() => prefetch(LIBRARY.to)}
+          onFocus={() => prefetch(LIBRARY.to)}
+          aria-label={LIBRARY.title}
+        >
+          <span className="text-sm">{LIBRARY.title}</span>{" "}
+          <span aria-hidden="true" className="text-xs text-muted">
+            · your files
+          </span>
+        </NavLink>
+        {me.data?.teams_enabled && (
+          <NavLink to="/teams" className={side} onClick={onNavigate}>
+            <span className="text-sm">Teams</span>
           </NavLink>
         )}
       </nav>
 
-      <div className="mx-1 my-3 h-px bg-line" />
-      {chats.length > 0 && <p className="px-2.5 pb-1.5 text-xs font-semibold text-muted">Recent chats</p>}
-      <ul className="flex flex-col">
-        {chats.map((c) => (
-          <li key={c.thread_id}>
-            <Link
-              to={`/chat?thread=${encodeURIComponent(c.thread_id)}`}
-              onClick={onNavigate}
-              className="flex min-h-11 items-center truncate rounded-lg px-2.5 text-[13px] text-ink-soft no-underline hover:bg-routine"
-              title={c.title}
-            >
-              <span className="truncate">{c.title}</span>
-            </Link>
-          </li>
-        ))}
-        <li>
-          <NavLink to="/chats" onClick={onNavigate} className={side}>
-            All chats
-          </NavLink>
-        </li>
-      </ul>
-
-      <div className="mt-auto flex items-center gap-2.5 rounded-xl border border-border p-3">
-        <Link to="/settings" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 no-underline" aria-label="Your settings">
+      <div className="mt-auto rounded-[14px] border border-border p-3">
+        <div className="flex items-center gap-2.5">
           <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full bg-[#E0E7FF] font-semibold text-accent-ink">
             {name.slice(0, 1).toUpperCase()}
           </span>
-          <span className="min-w-0">
+          <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-semibold text-ink">{name}</span>
-            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] text-accent-ink">
-              {roleBadge(me.data?.roles, me.data?.is_admin, me.data?.is_reviewer)}
-            </span>
+            <span className="block text-[11px] text-muted">You, settings, memory</span>
           </span>
-        </Link>
-        {canSignOut && (
-          <button
-            type="button"
-            aria-label="Sign out"
-            onClick={signOut}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-border-strong text-ink-soft"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l-5-5 5-5M5 12h12" />
-            </svg>
-          </button>
-        )}
+        </div>
+        <nav aria-label="Profile" className="mt-2.5 flex flex-col text-[13px]">
+          <NavLink to={YOU.to} onClick={onNavigate} className="flex min-h-11 items-center rounded-lg px-1 text-ink-soft no-underline hover:bg-routine">
+            {YOU.title}
+          </NavLink>
+          {staff && (
+            <NavLink
+              to={OPERATIONS.to}
+              onClick={onNavigate}
+              className="flex min-h-11 items-center gap-2 rounded-lg px-1 text-ink-soft no-underline hover:bg-routine"
+            >
+              {OPERATIONS.title}
+              {badge && <span className="rounded-full bg-accent-soft px-1.5 py-px text-[11px] text-accent-ink">{badge}</span>}
+            </NavLink>
+          )}
+          {canSignOut && (
+            <button type="button" onClick={signOut} className="flex min-h-11 items-center rounded-lg px-1 text-left text-ink-soft hover:bg-routine">
+              Sign out
+            </button>
+          )}
+        </nav>
       </div>
     </div>
   );
@@ -142,6 +138,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 export function AppLayout() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const prefetch = usePrefetch();
 
   useEffect(() => setOpen(false), [location.pathname, location.search]);
   useEffect(() => {
@@ -169,8 +166,10 @@ export function AppLayout() {
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
-        <AimMark size={26} />
-        <AimWordmark className="text-lg" />
+        <Link to="/" className="flex min-h-11 items-center gap-2 no-underline" aria-label="AIm, Today">
+          <AimMark size={26} />
+          <AimWordmark className="text-lg" />
+        </Link>
         <NotificationsBell className="ml-auto" />
       </header>
 
@@ -188,11 +187,14 @@ export function AppLayout() {
       </main>
 
       <nav aria-label="Tabs" className="aim-no-print fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-border bg-surface p-2 lg:hidden">
-        {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.end} className={tab}>
-            {t.label}
+        {MAIN_PAGES.map((page) => (
+          <NavLink key={page.to} to={page.to} end={page.to === "/"} className={tab} onTouchStart={() => prefetch(page.to)}>
+            {page.title}
           </NavLink>
         ))}
+        <button type="button" aria-expanded={open} onClick={() => setOpen(true)} className={tab({ isActive: false })}>
+          More
+        </button>
       </nav>
     </div>
   );

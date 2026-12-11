@@ -4,6 +4,7 @@
 // Called by: App.tsx (route "/").  Calls: hooks/usePilotData.ts, hooks/useProgress.ts,
 // hooks/useNotifications.ts, utils/briefing.ts.  Tested in: pages/HomePage.test.tsx.
 // Every number here comes from the backend (progress, calendar, free slots); briefing.ts only counts.
+import { PageHeader } from "../components/common/PageHeader";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { Animation } from "../components/common/Animation";
@@ -77,20 +78,16 @@ export function HomePage() {
     e.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    navigate(`/chat?new=${Date.now()}`, { state: { message: text } });
+    navigate(`/plans/new?new=${Date.now()}`, { state: { message: text } });
   };
 
   return (
     <div className="flex min-w-0 flex-col gap-6 pb-16">
-      <header className="aim-up">
-        <p className="text-sm text-muted">
-          {now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
-        </p>
-        <h1 className="font-display text-[28px] font-semibold tracking-tight text-ink lg:text-[34px]">
-          {greeting(now)}
-          {name ? `, ${name}` : ""}
-        </h1>
-      </header>
+      <PageHeader
+        eyebrow={`Today · ${now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}`}
+        title={`${greeting(now)}${name ? `, ${name}` : ""}`}
+        hint="Your day, what needs you, and every part of your life in one place."
+      />
 
       <section aria-label="At a glance" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cards.map((c, i) => (
@@ -155,7 +152,7 @@ export function HomePage() {
                 return (
                   <li key={d.id}>
                     {d.goalId ? (
-                      <Link to={`/goals/${d.goalId}`} className="flex min-h-11 gap-3 rounded-lg px-1 py-2 no-underline hover:bg-routine">
+                      <Link to={`/plans/${d.goalId}`} className="flex min-h-11 gap-3 rounded-lg px-1 py-2 no-underline hover:bg-routine">
                         {body}
                       </Link>
                     ) : (
@@ -203,7 +200,7 @@ export function HomePage() {
               <ul className="mt-3 flex flex-col gap-1">
                 {track.map((t) => (
                   <li key={t.goalId}>
-                    <Link to={`/goals/${t.goalId}`} className="block rounded-lg p-2 no-underline hover:bg-routine">
+                    <Link to={`/plans/${t.goalId}`} className="block rounded-lg p-2 no-underline hover:bg-routine">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-sm font-medium text-ink">{t.title}</span>
                         <span className={`flex-none text-xs font-semibold ${TONE_TEXT[t.tone]}`}>
@@ -242,7 +239,7 @@ export function HomePage() {
         />
         <div className="flex gap-2">
           {me.data?.voice_enabled && (
-            <button type="button" className="min-h-11 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink-soft" onClick={() => navigate("/chat?voice=1")}>
+            <button type="button" className="min-h-11 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink-soft" onClick={() => navigate("/plans/new?voice=1")}>
               Talk to AIm
             </button>
           )}
@@ -253,7 +250,7 @@ export function HomePage() {
       </form>
 
       <Link
-        to="/chat"
+        to="/plans/new"
         aria-label="Ask AIm"
         className="aim-float fixed bottom-24 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-white shadow-lg lg:bottom-8 lg:right-8"
       >

@@ -17,7 +17,7 @@ from datetime import date, datetime, time
 from enum import StrEnum
 
 from sqlalchemy import ARRAY, Boolean, Date, DateTime, ForeignKey, Integer, SmallInteger, String, Time, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -51,5 +51,6 @@ class Preference(Base):
     quiet_end: Mapped[time | None] = mapped_column(Time, default=None)
     briefing_email: Mapped[bool] = mapped_column(Boolean, default=False)
     briefing_hour: Mapped[int] = mapped_column(SmallInteger, default=7)
+    area_names: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)  # renamed life areas (0020)
     briefing_sent_on: Mapped[date | None] = mapped_column(Date, default=None)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -19,7 +19,7 @@ function renderGate() {
       <MemoryRouter initialEntries={["/"]}>
         <Routes>
           <Route path="/" element={<WelcomeGate userId="u1"><p>the app</p></WelcomeGate>} />
-          <Route path="/chat" element={<ChatProbe />} />
+          <Route path="/plans/new" element={<ChatProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

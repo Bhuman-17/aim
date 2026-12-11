@@ -3,6 +3,8 @@
 // Each goal links to its read-only detail page (GoalDetailPage, /goals/:goalId).
 // Called by: App.tsx (route /goals).  Calls: hooks/usePilotData.ts, goalText.ts.
 // Tested in: pages/GoalDetailPage.test.tsx (the link), by hand at 390 / 1280 px.
+import { PageHeader } from "../components/common/PageHeader";
+import { PLANS } from "../content/pages";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useCreateGoal, useGoals } from "../hooks/usePilotData";
@@ -34,12 +36,9 @@ export function GoalsPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Goals</h1>
+        <PageHeader title={PLANS.title} hint="Everything you're working on, by life area." />
         <span className="flex gap-2">
-          <Link to="/teams" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium">
-            Teams
-          </Link>
-          <Link to="/chat" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-white">
+          <Link to="/plans/new" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-white">
             Plan a new goal
           </Link>
         </span>
@@ -47,7 +46,7 @@ export function GoalsPage() {
 
       {goals.error && <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">Couldn't load your goals. Please refresh.</p>}
       {goals.data?.length === 0 && (
-        <EmptyState title="No goals yet" action={{ to: "/chat", label: "Tell AIm a goal" }} animated>
+        <EmptyState title="No goals yet" action={{ to: "/plans/new", label: "Tell AIm a goal" }} animated>
           Tell AIm one in the Chat, in your own words, and it builds the plan with you.
         </EmptyState>
       )}
@@ -56,7 +55,7 @@ export function GoalsPage() {
         {goals.data?.map((goal) => (
           <li key={goal.id}>
             <Link
-              to={`/goals/${goal.id}`}
+              to={`/plans/${goal.id}`}
               className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-accent"
             >
               <div className="min-w-0">

@@ -52,7 +52,7 @@ test("reminders are marked new and open where they point", async () => {
         title: "GATE mock tests is due in 3 days",
         body: "Deadline: Sun 13 Dec.",
         plan_change_id: null,
-        link: "/goals/g1",
+        link: "/plans/g1",
         read_at: null,
         created_at: "2026-12-10T03:30:00Z",
       },
@@ -76,8 +76,8 @@ test("reminders are marked new and open where they point", async () => {
   expect(screen.getByText("GATE mock tests is due in 3 days").closest("li")).toHaveClass("border-accent");
   expect(screen.getByText("In 15 min: Easy run").closest("li")).not.toHaveClass("border-accent");
   const open = screen.getAllByRole("link", { name: "Open" });
-  expect(open.map((a) => a.getAttribute("href"))).toEqual(["/goals/g1", "/calendar"]);
-  expect(screen.getByRole("link", { name: "Reminder settings" })).toHaveAttribute("href", "/settings");
+  expect(open.map((a) => a.getAttribute("href"))).toEqual(["/plans/g1", "/calendar"]);
+  expect(screen.getByRole("link", { name: "Reminder settings" })).toHaveAttribute("href", "/you");
   fireEvent.click(open[0]);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

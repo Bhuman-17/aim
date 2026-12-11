@@ -6,6 +6,8 @@
 // ?thread=ID opens a past chat with its whole history (answered question cards, earlier plan cards),
 // ?new=... starts a new one; a message handed over from the Home
 // composer (router state) is sent once. "Here's what I picked up" shows what AIm understood.
+import { PageHeader } from "../components/common/PageHeader";
+import { NEW_PLAN } from "../content/pages";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ChatReplan } from "../components/chat/ChatReplan";
@@ -92,8 +94,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
       <section aria-label="Conversation" className="flex min-w-0 flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">Chat</h1>
-            {chat.title && <p className="truncate text-sm text-muted">{chat.title}</p>}
+            <PageHeader title={chat.title || NEW_PLAN.title} hint={NEW_PLAN.hint} />
           </div>
           {chat.entries.length > 0 && (
             <button className="min-h-11 px-2 text-sm text-muted underline" onClick={chat.startOver}>

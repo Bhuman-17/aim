@@ -63,7 +63,7 @@ export function SharedGoals({ team }: { team: TeamDetail }) {
         <div key={goal.id} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 flex-1 font-medium">
-              <Link to={`/goals/${goal.id}`} className="inline-flex min-h-11 items-center text-ink hover:underline">
+              <Link to={`/plans/${goal.id}`} className="inline-flex min-h-11 items-center text-ink hover:underline">
                 {goal.title}
               </Link>{" "}
               <span className="text-sm font-normal text-muted">

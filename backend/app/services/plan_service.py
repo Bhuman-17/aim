@@ -45,6 +45,7 @@ from app.schemas.chat_schemas import (
     PreviewStep,
 )
 from app.services import calendar_service
+from app.skills import life_areas
 from app.skills.backward_scheduler import CountdownTask, LeadTime, plan_countdown
 from app.skills.feasibility import Feasibility, assess
 from app.skills.photo_query import MAX_DAY_PHOTOS, day_photo_query
@@ -374,6 +375,7 @@ def approve_plan(
             status=GoalStatus.PLANNED,
             links=[LinkOut(**link).model_dump() for link in draft.get("links", [])],
             budget=BudgetOut(**draft["budget"]).model_dump() if draft.get("budget") else None,
+            area=draft.get("area") or life_areas.area_for(draft["domain"], (), draft["title"]),
         ),
     )
     labels = {

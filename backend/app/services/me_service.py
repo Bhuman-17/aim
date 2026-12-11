@@ -31,6 +31,7 @@ from app.schemas.me_schemas import (
     ProfileUpdate,
     SpaceOut,
 )
+from app.skills import life_areas
 from app.skills.autonomy import Autonomy, approval_mode_for
 from app.skills.display_name import clean_name
 
@@ -56,6 +57,7 @@ def get_me(ctx: UserContext) -> MeOut:
         is_admin=roles.is_admin(ctx),
         is_reviewer=roles.is_reviewer(ctx),
         voice_enabled=get_settings().elevenlabs_enabled,
+        teams_enabled=get_settings().teams_enabled,
     )
 
 
@@ -83,6 +85,8 @@ def update_preferences(ctx: UserContext, changes: PreferencesUpdate) -> Preferen
         values["approval_mode"] = approval_mode_for(values["autonomy"])
     elif "approval_mode" in values:
         values["autonomy"] = Autonomy.AUTOPILOT if values["approval_mode"] == "auto" else Autonomy.COPILOT
+    if "area_names" in values:
+        values["area_names"] = life_areas.clean_names(values["area_names"])
     updated = user_repository.update_preferences(ctx.db, preferences, values)
     return PreferencesOut.model_validate(updated)
 

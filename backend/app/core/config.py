@@ -115,6 +115,10 @@ class Settings(BaseSettings):
     exa_mcp_url: str = "https://mcp.exa.ai/mcp"
     open_web_searches_per_minute: int = 10
 
+    # ===== Teams (hidden in v2; code and data are kept) =====
+    # False: every /teams endpoint answers 404 (after sign-in is checked) and the app shows no Teams.
+    teams_enabled: bool = False
+
     # ===== Voice ("Talk to AIm"; the button is hidden unless this is true) =====
     # ElevenLabs Scribe hears (single-use tokens minted by this backend only) and TTS speaks; AIm's
     # own chat stays the brain. The API key never reaches the browser.

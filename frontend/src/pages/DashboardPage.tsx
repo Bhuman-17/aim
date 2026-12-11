@@ -4,6 +4,8 @@
 // Tested in: pages/DashboardPage.test.tsx.
 // Every number comes from the backend (SQL + skills/progress.py). Each chart sits in its own ErrorBoundary
 // (ChartFrame) with a "Show as table" view. Phones: one column; laptops: charts side by side.
+import { PageHeader } from "../components/common/PageHeader";
+import { INSIGHTS } from "../content/pages";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
@@ -40,7 +42,7 @@ export function DashboardPage() {
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Progress</h1>
+      <PageHeader title={INSIGHTS.title} hint="Am I on track? Plan vs actual for every plan, and where your time goes." />
 
       {progress.isLoading && <p className="text-muted">Loading…</p>}
       {progress.error && (
@@ -53,7 +55,7 @@ export function DashboardPage() {
         <div className="rounded-2xl border border-border bg-surface p-5">
           <p className="font-medium">No plans yet.</p>
           <p className="mt-1 text-sm text-muted">Once a plan is in your calendar, your progress shows here.</p>
-          <Link to="/chat" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-accent px-4 font-medium text-white">
+          <Link to="/plans/new" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-accent px-4 font-medium text-white">
             Plan a goal
           </Link>
         </div>
@@ -81,7 +83,7 @@ export function DashboardPage() {
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-xl font-semibold">{goal.title}</h2>
-            <Link to={`/goals/${goal.goal_id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline">
+            <Link to={`/plans/${goal.goal_id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline">
               Open the goal
             </Link>
           </div>

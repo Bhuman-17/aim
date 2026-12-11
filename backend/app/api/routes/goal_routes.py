@@ -9,6 +9,7 @@ Tested in: tests/integration/test_goal_routes.py
   GET    /api/v1/goals             list my goals and my teams' goals
   GET    /api/v1/goals/{goal_id}   one goal
   POST   /api/v1/goals/{goal_id}/archive
+  POST   /api/v1/goals/{goal_id}/area     {area}: move my personal goal to another life area
   GET    /api/v1/goals/{goal_id}/steps        the plan's steps with sources (Goal page)
   GET    /api/v1/goals/{goal_id}/export.ics   my upcoming sessions as a calendar file (?reminder=15)
   POST   /api/v1/goals/{goal_id}/edits        preview a change to the plan (migration 0017)
@@ -22,7 +23,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import get_user_context
 from app.core.user_context import UserContext
-from app.schemas.goal_schemas import GoalCreate, GoalEditIn, GoalOut, GoalRevisionOut, GoalStepOut
+from app.schemas.goal_schemas import GoalAreaIn, GoalCreate, GoalEditIn, GoalOut, GoalRevisionOut, GoalStepOut
 from app.services import goal_edit_service, goal_service
 
 router = APIRouter(prefix="/goals", tags=["goals"])
@@ -42,6 +43,11 @@ def list_goals(ctx: UserContext = Depends(get_user_context)) -> list[GoalOut]:
 @router.get("/{goal_id}", response_model=GoalOut)
 def read_goal(goal_id: uuid.UUID, ctx: UserContext = Depends(get_user_context)) -> GoalOut:
     return goal_service.get_goal(ctx, goal_id)
+
+
+@router.post("/{goal_id}/area", response_model=GoalOut)
+def set_area(goal_id: uuid.UUID, data: GoalAreaIn, ctx: UserContext = Depends(get_user_context)) -> GoalOut:
+    return goal_service.set_area(ctx, goal_id, data)
 
 
 @router.post("/{goal_id}/archive", response_model=GoalOut)

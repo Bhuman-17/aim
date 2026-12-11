@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -48,6 +48,11 @@ class GoalOut(BaseModel):
     created_at: datetime
     links: list[LinkOut] = Field(default_factory=list)  # "Book and do", saved on approve
     budget: BudgetOut | None = None
+    area: str | None = None  # office | learning | travel | fitness | family | personal (skills/life_areas.py)
+
+
+class GoalAreaIn(BaseModel):
+    area: Literal["office", "learning", "travel", "fitness", "family", "personal"]
 
 
 class GoalStepOut(BaseModel):

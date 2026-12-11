@@ -145,7 +145,7 @@ export function attention(goals: GoalProgress[], notes: AppNotification[], now: 
         title: `${g.title} is behind`,
         body: `${duration(g.due_minutes)} should be done by now; ${duration(g.done_minutes)} is.`,
         cta: "See the plan",
-        to: `/goals/${g.goal_id}`,
+        to: `/plans/${g.goal_id}`,
         tone: "accent",
       });
     }
@@ -155,7 +155,7 @@ export function attention(goals: GoalProgress[], notes: AppNotification[], now: 
         title: `${g.title}: ${days <= 0 ? "due today" : `due in ${days} day${days === 1 ? "" : "s"}`}`,
         body: `${duration(g.left_minutes)} of work left.`,
         cta: "Open the goal",
-        to: `/goals/${g.goal_id}`,
+        to: `/plans/${g.goal_id}`,
         tone: "warning",
       });
     }

@@ -24,7 +24,7 @@ export function ChatsPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Chats</h1>
-        <Link to={`/chat?new=${Date.now()}`} className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-white no-underline">
+        <Link to={`/plans/new?new=${Date.now()}`} className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-white no-underline">
           New chat
         </Link>
       </header>
@@ -46,7 +46,7 @@ export function ChatsPage() {
           <p className="font-medium">{query ? "No chats match that search." : "No chats yet."}</p>
           {!query && (
             <p className="mt-1 text-sm text-muted">
-              Tell AIm a goal and your conversation will be kept here. <Link to="/chat">Start one</Link>
+              Tell AIm a goal and your conversation will be kept here. <Link to="/plans/new">Start one</Link>
             </p>
           )}
         </div>
@@ -103,7 +103,7 @@ function ChatRow({ chat }: { chat: ChatSummary }) {
         </form>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <Link to={`/chat?thread=${encodeURIComponent(chat.thread_id)}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center no-underline">
+          <Link to={`/plans/new?thread=${encodeURIComponent(chat.thread_id)}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center no-underline">
             <span className="truncate font-medium text-ink">{chat.title}</span>
             <span className="text-xs text-muted">{formatDay(chat.updated_at)}</span>
           </Link>

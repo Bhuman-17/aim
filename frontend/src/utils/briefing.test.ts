@@ -89,7 +89,7 @@ test("attention lists behind goals, near deadlines and unread notifications", ()
     now,
   );
   expect(list.map((a) => a.title)).toEqual(["GATE CSE 2027 is behind", "Dubai visa: due in 3 days", "Autopilot moved Easy run"]);
-  expect(list[0].to).toBe("/goals/g1");
+  expect(list[0].to).toBe("/plans/g1");
 });
 
 test("on-track rows round percentages down", () => {

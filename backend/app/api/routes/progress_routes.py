@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import get_claims, get_user_context, open_user_context
 from app.core.security import AuthClaims
 from app.core.user_context import UserContext
+from app.schemas.replan_schemas import PlanChangeOut
 from app.schemas.progress_schemas import InsightAnswerOut, InsightQuestionIn, ProgressOut
 from app.services import insights_service, progress_service
 
@@ -25,6 +26,12 @@ router = APIRouter(prefix="/progress", tags=["progress"])
 @router.get("", response_model=ProgressOut)
 def read_progress(ctx: UserContext = Depends(get_user_context)) -> ProgressOut:
     return progress_service.get_progress(ctx)
+
+
+@router.post("/balance-fix", response_model=PlanChangeOut | None)
+def balance_fix(ctx: UserContext = Depends(get_user_context)) -> PlanChangeOut | None:
+    """The life-balance warning's "Preview": a proposed change (or null when nothing can move)."""
+    return progress_service.fix_balance(ctx)
 
 
 @router.post("/ask", response_model=InsightAnswerOut)

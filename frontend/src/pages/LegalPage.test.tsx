@@ -44,6 +44,6 @@ describe("LegalPage", () => {
     expect(legalSlug("/legal/terms")).toBe("terms");
     expect(legalSlug("/legal/terms/")).toBe("terms");
     expect(legalSlug("/legal")).toBeNull();
-    expect(legalSlug("/goals/legal/terms")).toBeNull();
+    expect(legalSlug("/plans/legal/terms")).toBeNull();
   });
 });

@@ -72,8 +72,8 @@ function renderAt(path: string) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/goals" element={<GoalsPage />} />
-          <Route path="/goals/:goalId" element={<GoalDetailPage />} />
+          <Route path="/plans" element={<GoalsPage />} />
+          <Route path="/plans/:goalId" element={<GoalDetailPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -133,7 +133,7 @@ test("shows the goal, its progress, its steps and only its own planned sessions"
     session("c", "Done already", 4, { status: "done" }),
     { ...session("d", "Dentist", 5), item_type: "event", goal_id: null },
   ]);
-  renderAt("/goals/g1");
+  renderAt("/plans/g1");
 
   expect(await screen.findByRole("heading", { level: 1, name: "Crack GATE" })).toBeInTheDocument();
   expect(get).toHaveBeenCalledWith("g1");
@@ -173,7 +173,7 @@ test("the links and budget saved with the goal are shown again after approval", 
   });
   vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [PROGRESS], weeks: [] });
   vi.spyOn(calendarApi, "items").mockResolvedValue([]);
-  renderAt("/goals/g1");
+  renderAt("/plans/g1");
 
   const book = await screen.findByRole("region", { name: "Book and do" });
   const link = within(book).getByRole("link", { name: /Official: IRCTC trains/ });
@@ -193,7 +193,7 @@ test("the .ics download asks for the chosen reminder; autonomy is saved from the
   URL.createObjectURL = vi.fn(() => "blob:x");
   URL.revokeObjectURL = vi.fn();
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  renderAt("/goals/g1");
+  renderAt("/plans/g1");
 
   fireEvent.change(await screen.findByLabelText("Remind me"), { target: { value: "30" } });
   fireEvent.click(screen.getByRole("button", { name: "Download .ics" }));
@@ -212,7 +212,7 @@ test(`lists at most ${UPCOMING_MAX} upcoming sessions`, async () => {
   vi.spyOn(calendarApi, "items").mockResolvedValue(
     Array.from({ length: UPCOMING_MAX + 3 }, (_, i) => session(`s${i}`, `Session ${i}`, 2 + i * 2)),
   );
-  renderAt("/goals/g1");
+  renderAt("/plans/g1");
   const upcoming = await screen.findByRole("region", { name: "Upcoming sessions" });
   await within(upcoming).findByText("Session 0");
   expect(within(upcoming).getAllByRole("listitem")).toHaveLength(UPCOMING_MAX);
@@ -222,10 +222,10 @@ test("a goal without a plan points to the Chat and says no sessions are booked",
   vi.spyOn(goalsApi, "get").mockResolvedValue({ ...GOAL, status: "draft" });
   vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [], weeks: [] });
   vi.spyOn(calendarApi, "items").mockResolvedValue([]);
-  renderAt("/goals/g1");
+  renderAt("/plans/g1");
 
   expect(await screen.findByText("Not planned yet")).toBeInTheDocument();
-  expect(await screen.findByRole("link", { name: "Plan it in the Chat" })).toHaveAttribute("href", "/chat");
+  expect(await screen.findByRole("link", { name: "Plan it in the Chat" })).toHaveAttribute("href", "/plans/new");
   expect(await screen.findByText("No sessions booked in the next 28 days.")).toBeInTheDocument();
 });
 
@@ -233,17 +233,17 @@ test("a goal that doesn't exist (or isn't yours) says so, with a way back", asyn
   vi.spyOn(goalsApi, "get").mockRejectedValue(new ApiError(404, "not_found", "Goal not found"));
   vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [], weeks: [] });
   vi.spyOn(calendarApi, "items").mockResolvedValue([]);
-  renderAt("/goals/nope");
+  renderAt("/plans/nope");
 
   expect(await screen.findByText("This goal doesn't exist or isn't yours.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /All goals/ })).toHaveAttribute("href", "/goals");
+  expect(screen.getByRole("link", { name: /All goals/ })).toHaveAttribute("href", "/plans");
 });
 
 test("each goal on the Goals page links to its detail page", async () => {
   vi.spyOn(goalsApi, "list").mockResolvedValue([GOAL]);
-  renderAt("/goals");
+  renderAt("/plans");
   const link = await screen.findByRole("link", { name: /Crack GATE/ });
-  expect(link).toHaveAttribute("href", "/goals/g1");
+  expect(link).toHaveAttribute("href", "/plans/g1");
 });
 
 test("Download PDF opens the print window; the print copy carries the AI-generated line", async () => {
@@ -251,7 +251,7 @@ test("Download PDF opens the print window; the print copy carries the AI-generat
   vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [PROGRESS], weeks: [] });
   vi.spyOn(calendarApi, "items").mockResolvedValue([]);
   const print = vi.spyOn(window, "print").mockImplementation(() => {});
-  renderAt("/goals/g1");
+  renderAt("/plans/g1");
 
   fireEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
   expect(print).toHaveBeenCalledOnce();

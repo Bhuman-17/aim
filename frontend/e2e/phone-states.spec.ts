@@ -72,14 +72,14 @@ test("375 px: the first-run welcome and the tour", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "What's your AIm?" })).toBeVisible();
   await checkPhonePage(page, "welcome");
   await page.getByRole("button", { name: "Show me how it works" }).click();
-  await expect(page.getByRole("heading", { name: "1. Tell AIm your goal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "1. Today: ask AIm anything" })).toBeVisible();
   await checkPhonePage(page, "tour step 1");
   expect(api.unknown).toEqual([]);
   expect(errors).toEqual([]);
 });
 
 test("375 px: a plan shown while it is being checked", async ({ page }) => {
-  const { api, errors } = await open(page, "/chat", undefined, { checkingPlan: true });
+  const { api, errors } = await open(page, "/plans/new", undefined, { checkingPlan: true });
   await page.getByLabel("Message AIm").fill("I want to run 5 km");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByRole("button", { name: "Not yet" }).click();
@@ -93,7 +93,7 @@ test("375 px: a plan shown while it is being checked", async ({ page }) => {
 });
 
 test("375 px: plan card with links, budget, picture and the 👎 form", async ({ page }) => {
-  const { api, errors } = await open(page, "/chat");
+  const { api, errors } = await open(page, "/plans/new");
   await page.getByLabel("Message AIm").fill("I want to run 5 km");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByRole("button", { name: "Not yet" }).click();
@@ -111,7 +111,7 @@ test("375 px: plan card with links, budget, picture and the 👎 form", async ({
 });
 
 test("375 px: a goal saved with links and budget", async ({ page }) => {
-  const { api, errors } = await open(page, "/goals/g1", ({ method, path }) => {
+  const { api, errors } = await open(page, "/plans/g1", ({ method, path }) => {
     if (method === "GET" && path === "/goals") return { json: [GOAL] };
     if (method === "GET" && path === "/goals/g1") return { json: GOAL };
     return undefined;
@@ -142,7 +142,7 @@ test("375 px: the reviewer queue with long items", async ({ page }) => {
 });
 
 test("375 px: Settings with quiet hours and the daily briefing on", async ({ page }) => {
-  const { api, errors } = await open(page, "/settings", undefined, {
+  const { api, errors } = await open(page, "/you", undefined, {
     me: {
       preferences: {
         day_start: "08:00:00", day_end: "22:00:00", work_weekdays: [0, 1, 2, 3, 4], focus_level: "medium",

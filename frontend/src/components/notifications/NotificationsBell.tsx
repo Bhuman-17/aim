@@ -66,7 +66,7 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
         >
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-semibold">Notifications</h2>
-            <Link to="/settings" onClick={() => setOpen(false)} className="flex min-h-11 items-center text-sm text-accent-ink underline">
+            <Link to="/you" onClick={() => setOpen(false)} className="flex min-h-11 items-center text-sm text-accent-ink underline">
               Reminder settings
             </Link>
           </div>

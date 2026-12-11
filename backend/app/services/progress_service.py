@@ -5,7 +5,8 @@ Called by: api/routes/progress_routes.py (GET /api/v1/progress),
            services/insights_service.py (standings(): "Am I on track?"),
            services/reminder_service.py (goal_standings(): "goal at risk", the daily briefing)
 Calls:     repositories/goal_repository.py, repositories/progress_repository.py, skills/progress.py,
-           skills/standing.py
+           skills/standing.py, skills/life_areas.py (areas, balance, heatmap, streak, forecast),
+           services/replan_service.py (fix_balance: the balance warning's preview)
 Tested in: tests/unit/services/test_progress_service.py, tests/integration/test_progress.py
 
 No model is involved: the numbers come from the database and skills/progress.py. A goal's plan
@@ -20,14 +21,19 @@ from statistics import median
 from app.core.user_context import UserContext
 from app.models.goal import Goal, GoalStatus
 from app.repositories import goal_repository, progress_repository
+from app.schemas.replan_schemas import PlanChangeOut
 from app.schemas.progress_schemas import (
+    AreaWeekOut,
+    BalanceOut,
     BurnPointOut,
+    DayOut,
     GoalProgressOut,
     ProgressOut,
     StepProgressOut,
     WeekOut,
 )
-from app.skills import progress
+from app.services import replan_service
+from app.skills import life_areas, progress
 from app.skills.standing import Standing, standing
 
 SHOWN = {GoalStatus.PLANNED, GoalStatus.DONE}
@@ -91,10 +97,60 @@ def get_progress(ctx: UserContext) -> ProgressOut:
                     )
                     for b in progress.step_progress(goal_steps, goal_sessions)
                 ],
+                area=goal.area,
+                start=start,
+                forecast_finish=life_areas.forecast_finish(
+                    summary.total_minutes, summary.done_minutes, start, today
+                ),
             )
         )
     every_session = [s for goal_sessions in sessions.values() for s in goal_sessions]
-    return ProgressOut(goals=out, weeks=_weeks(progress.planned_vs_actual(every_session, today, ctx.tz)))
+    by_area = _area_sessions(goals, sessions)
+    week = life_areas.area_week(by_area, now, ctx.tz)
+    warning = life_areas.balance_warning(week)
+    days = life_areas.daily_done(by_area, today, ctx.tz)
+    return ProgressOut(
+        goals=out,
+        weeks=_weeks(progress.planned_vs_actual(every_session, today, ctx.tz)),
+        areas=[AreaWeekOut(**w.__dict__) for w in week],
+        balance=BalanceOut(**warning.__dict__, can_fix=_has_missed(goals, sessions, warning.slipping_area))
+        if warning
+        else None,
+        days=[DayOut(day=d, minutes=m) for d, m in days],
+        streak=life_areas.streak(days),
+    )
+
+
+def _area_sessions(goals: list[Goal], sessions: dict) -> list[life_areas.AreaSession]:
+    """Every session with its goal's life area (team goals, with no area, count as Personal)."""
+    return [
+        life_areas.AreaSession(
+            goal.area or "personal", s.starts_at, s.booked_minutes, s.done_minutes, s.status
+        )
+        for goal in goals
+        for s in sessions[goal.id]
+    ]
+
+
+def _has_missed(goals: list[Goal], sessions: dict, area: str) -> bool:
+    return any(
+        s.status in ("missed", "partial")
+        for g in goals
+        if (g.area or "personal") == area
+        for s in sessions[g.id]
+    )
+
+
+def fix_balance(ctx: UserContext) -> PlanChangeOut | None:
+    """ "Preview the move" under the balance warning: re-book the slipping area's missed work in free
+    time (a proposed change, approved or undone like any other). None when nothing can move."""
+    current = get_progress(ctx)
+    if current.balance is None:
+        return None
+    area = current.balance.slipping_area
+    ids = {g.goal_id for g in current.goals if (g.area or "personal") == area}
+    name = life_areas.DEFAULT_NAMES.get(area, area.title())
+    return replan_service.respread_missed(ctx, ids, f"Life balance: catch up on {name}")
 
 
 def standings(ctx: UserContext) -> list[str]:

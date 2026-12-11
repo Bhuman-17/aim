@@ -1,5 +1,5 @@
-// AppLayout.test.tsx — The shell: main links, Operations only for admins/reviewers, recent chats
-// and the role badge on the user card.
+// AppLayout.test.tsx — The v2 shell: four sections with hints, More → Library, the profile menu
+// (You, Operations only for admins/reviewers, Sign out), Teams only with the server flag.
 import { screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { chatApi } from "../../api/chatApi";
@@ -42,27 +42,36 @@ beforeEach(() => {
   vi.spyOn(chatApi, "list").mockResolvedValue([]);
 });
 
-test("a user sees the main pages and recent chats, but no Operations", async () => {
+test("a user sees Today, Plans, Calendar, Insights with hints, Library under More, and no Operations or Teams", async () => {
   vi.spyOn(meApi, "get").mockResolvedValue(me({ roles: [] }));
-  const at = "2026-12-10T10:00:00Z";
-  vi.spyOn(chatApi, "list").mockResolvedValue([
-    { thread_id: "u1:t1", title: "Sister's wedding, 14 Feb", title_source: "auto", goal_id: null, created_at: at, updated_at: at },
-  ]);
   renderWithProviders(<AppLayout />);
 
   const nav = within(screen.getByRole("navigation", { name: "Main" }));
-  for (const name of ["Home", "Chat", "Goals", "Calendar", "Progress", "Teams", "Notes"]) {
-    expect(nav.getByRole("link", { name })).toBeInTheDocument();
+  for (const [name, href] of [["Today", "/"], ["Plans", "/plans"], ["Calendar", "/calendar"], ["Insights", "/insights"]]) {
+    expect(nav.getByRole("link", { name })).toHaveAttribute("href", href);
   }
-  expect(await screen.findByText("user-aim")).toBeInTheDocument();
-  expect(nav.queryByRole("link", { name: "Operations" })).not.toBeInTheDocument();
-  expect(await screen.findByRole("link", { name: "Sister's wedding, 14 Feb" })).toHaveAttribute("href", "/chat?thread=u1%3At1");
-  expect(screen.getByRole("link", { name: "All chats" })).toHaveAttribute("href", "/chats");
+  expect(nav.getByText("Am I on track?")).toBeInTheDocument(); // the one-line hint
+  expect(within(screen.getByRole("navigation", { name: "More" })).getByRole("link", { name: "Library" })).toHaveAttribute("href", "/library");
+  expect(screen.queryByRole("link", { name: /Chat/ })).not.toBeInTheDocument(); // no separate Chat tab
+  const profile = within(screen.getByRole("navigation", { name: "Profile" }));
+  expect(profile.getByRole("link", { name: "You and settings" })).toHaveAttribute("href", "/you");
+  await screen.findByText("Asha");
+  expect(profile.queryByRole("link", { name: /Operations/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Teams" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /New plan/ })).toBeInTheDocument();
+  expect(within(screen.getByRole("navigation", { name: "Tabs" })).getByRole("button", { name: "More" })).toBeInTheDocument();
 });
 
-test("an admin sees Operations and the admin badge", async () => {
+test("an admin sees Operations with the role badge in the profile menu", async () => {
   vi.spyOn(meApi, "get").mockResolvedValue(me({ roles: ["admin-aim"], is_admin: true }));
   renderWithProviders(<AppLayout />);
-  expect(await screen.findByRole("link", { name: "Operations" })).toHaveAttribute("href", "/operations");
-  expect(screen.getByText("admin-aim")).toBeInTheDocument();
+  const ops = await screen.findByRole("link", { name: /Operations/ });
+  expect(ops).toHaveAttribute("href", "/operations");
+  expect(within(ops).getByText("admin-aim")).toBeInTheDocument();
+});
+
+test("Teams shows only when the server switches it on", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue(me({ teams_enabled: true }));
+  renderWithProviders(<AppLayout />);
+  expect(await screen.findByRole("link", { name: "Teams" })).toHaveAttribute("href", "/teams");
 });

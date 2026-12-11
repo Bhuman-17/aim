@@ -20,11 +20,12 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from fastapi import Header, Request
+from fastapi import Depends, Header, Request
 
 from app.core import demo
 from app.core import roles as aim_roles
-from app.core.errors import ForbiddenError
+from app.core.config import get_settings
+from app.core.errors import ForbiddenError, NotFoundError
 from app.core.security import AuthClaims, claims_from_header
 from app.core.user_context import UserContext
 from app.db.session import get_or_create_user_id, open_session, set_current_roles, set_current_user
@@ -68,3 +69,10 @@ def get_user_context(
     read_only_demo(claims, request.method)
     with open_user_context(claims) as ctx:
         yield ctx
+
+
+def teams_on(claims: AuthClaims = Depends(get_claims)) -> None:
+    """Teams are hidden in v2 unless TEAMS_ENABLED=true: 404 for a signed-in caller (401 still comes
+    first for a missing or bad token, so scripts/smoke.sh's checks hold)."""
+    if not get_settings().teams_enabled:
+        raise NotFoundError("Teams")

@@ -88,6 +88,7 @@ export interface Me {
   is_admin?: boolean;
   is_reviewer?: boolean;
   voice_enabled?: boolean; // show "Talk to AIm" (server flag ELEVENLABS_ENABLED)
+  teams_enabled?: boolean; // show Teams (server flag TEAMS_ENABLED; hidden in v2)
 }
 
 export type FactCategory = "home" | "schedule" | "preference" | "people" | "work_study" | "health" | "other";

@@ -48,7 +48,7 @@ test("the privacy policy names every provider", async ({ page }) => {
 
 test("the You page links to the legal pages", async ({ page }) => {
   await installFakeApi(page);
-  await page.goto("/settings");
+  await page.goto("/you");
   const about = page.getByRole("region", { name: "About AIm" });
   await about.getByRole("link", { name: "Privacy policy" }).click();
   await expect(page).toHaveURL(/\/legal\/privacy$/);

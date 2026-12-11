@@ -38,7 +38,7 @@ describe("errorReporting", () => {
   });
 
   it("navigation breadcrumbs keep the path only", () => {
-    const crumb = scrubBreadcrumb({ category: "navigation", data: { from: "/chat?ask=secret", to: "/goals#x" } } as Breadcrumb);
-    expect(crumb?.data).toEqual({ from: `${window.location.origin}/chat`, to: `${window.location.origin}/goals` });
+    const crumb = scrubBreadcrumb({ category: "navigation", data: { from: "/plans/new?ask=secret", to: "/goals#x" } } as Breadcrumb);
+    expect(crumb?.data).toEqual({ from: `${window.location.origin}/plans/new`, to: `${window.location.origin}/goals` });
   });
 });

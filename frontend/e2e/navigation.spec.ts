@@ -23,14 +23,14 @@ test("every navigation link opens its page", async ({ page }) => {
   await expect(nav).toBeVisible();
   const links = nav.getByRole("link");
   const count = await links.count();
-  expect(count).toBeGreaterThanOrEqual(5);
-  const extra = laptop ? [page.getByRole("link", { name: "All chats" }), page.getByRole("link", { name: "Your settings" })] : [];
+  expect(count).toBe(4); // Today, Plans, Calendar, Insights (+ More on phones, a button)
+  const extra = laptop ? [page.getByRole("link", { name: "Library" }), page.getByRole("link", { name: "You and settings" })] : [];
   for (let i = 0; i < count + extra.length; i++) {
     const link = i < count ? links.nth(i) : extra[i - count];
     const href = await link.getAttribute("href");
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${(href ?? "/").replace(/[?]/g, "\\?")}$`));
-    // lazy pages (Calendar, Progress) compile on the first visit in dev mode
+    // lazy pages (Calendar, Insights) compile on the first visit in dev mode
     await expect(page.locator("main")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("alert").filter({ hasText: /Something went wrong|couldn't load this page/i })).toHaveCount(0);
   }
@@ -56,4 +56,15 @@ test("a stale page chunk reloads the app once, then the page shows", async ({ pa
   await expect(page.locator(".fc-timegrid-body")).toBeVisible({ timeout: 30_000 });
   expect(failed).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => sessionStorage.getItem("aim.chunk-reload-at"))).not.toBeNull();
+});
+
+test("old addresses lead to their v2 pages", async ({ page }) => {
+  await installFakeApi(page);
+  for (const [from, to] of [["/goals", "/plans"], ["/dashboard", "/insights"], ["/notes", "/library"], ["/settings", "/you"], ["/chat?new=1", "/plans/new?new=1"], ["/chats", "/plans"], ["/teams", "/"]]) {
+    await page.goto(from);
+    await expect.poll(() => {
+      const url = new URL(page.url());
+      return url.pathname + url.search;
+    }).toBe(to);
+  }
 });

@@ -6,7 +6,7 @@ import { installFakeApi } from "./fakeApi";
 
 test("no microphone when voice is off", async ({ page }) => {
   await installFakeApi(page);
-  await page.goto("/chat");
+  await page.goto("/plans/new");
   await expect(page.getByLabel("Message AIm")).toBeVisible();
   await expect(page.getByRole("button", { name: "Talk to AIm" })).toHaveCount(0);
 });
@@ -17,7 +17,7 @@ test("the microphone shows when voice is on, at a 44 px tap size, without sidewa
       ? { json: { enabled: true, can_speak: true, auto_speak: false, stt_model: "scribe_v2_realtime", chars_left_today: 2000 } }
       : undefined,
   );
-  await page.goto("/chat");
+  await page.goto("/plans/new");
   const mic = page.getByRole("button", { name: "Talk to AIm" });
   await expect(mic).toBeVisible({ timeout: 30_000 }); // its code loads on demand
   const box = await mic.boundingBox();

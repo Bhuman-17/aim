@@ -97,7 +97,7 @@ export function GoalDetailPage() {
       {progress.data && !goalProgress && (
         <p className={`${card} text-muted`}>
           No plan yet, so there is nothing to track.{" "}
-          <Link to="/chat" className="font-medium text-accent-ink underline">
+          <Link to="/plans/new" className="font-medium text-accent-ink underline">
             Plan it in the Chat
           </Link>
           .
@@ -387,7 +387,7 @@ function SessionRow({ session }: { session: CalendarItem }) {
 
 function BackLink() {
   return (
-    <Link to="/goals" className="aim-no-print inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-accent-ink">
+    <Link to="/plans" className="aim-no-print inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-accent-ink">
       <span aria-hidden="true">←</span> All goals
     </Link>
   );

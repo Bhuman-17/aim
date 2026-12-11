@@ -19,8 +19,8 @@ import uuid
 from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
 from app.models.goal import Goal, GoalStatus
-from app.repositories import goal_repository, step_repository, work_session_repository
-from app.schemas.goal_schemas import GoalCreate, GoalOut, GoalStepOut
+from app.repositories import goal_repository, step_repository, user_repository, work_session_repository
+from app.schemas.goal_schemas import GoalAreaIn, GoalCreate, GoalOut, GoalStepOut
 from app.services.space_access import MANAGE_ROLES, resolve_writable_space, space_role
 from app.skills import ics_export
 from app.skills.priority_score import calculate_priority_score
@@ -66,6 +66,19 @@ def archive_goal(ctx: UserContext, goal_id: uuid.UUID) -> GoalOut:
             "Only the person who made this goal, or the team's owner or a lead, can archive it."
         )
     goal.status = GoalStatus.ARCHIVED
+    ctx.db.flush()
+    return GoalOut.model_validate(goal)
+
+
+def set_area(ctx: UserContext, goal_id: uuid.UUID, data: GoalAreaIn) -> GoalOut:
+    """Move one of MY personal goals to another life area (team goals have no area)."""
+    goal = goal_repository.get_goal(ctx.db, goal_id)
+    if goal is None or goal.created_by != ctx.user_id:
+        raise NotFoundError("Goal")
+    space = user_repository.get_personal_space(ctx.db, ctx.user_id)
+    if space is None or goal.space_id != space.id:
+        raise ForbiddenError("Life areas are for your personal plans.")
+    goal.area = data.area
     ctx.db.flush()
     return GoalOut.model_validate(goal)
 

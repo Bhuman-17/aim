@@ -33,7 +33,7 @@ test("manifest, icons and share previews", async ({ page, request }) => {
 const TITLES = [
   ["/", "AIm: plan anything · What's your AIm?"],
   ["/calendar", "Calendar · AIm"],
-  ["/settings", "You · AIm"],
+  ["/you", "You and settings · AIm"],
 ] as const;
 for (const [path, title] of TITLES) {
   test(`${path} names itself in the tab`, async ({ page }) => {

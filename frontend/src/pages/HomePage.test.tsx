@@ -92,5 +92,5 @@ test("the composer hands the message to the chat; Talk to AIm shows when voice i
   expect(await screen.findByRole("button", { name: "Talk to AIm" })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Run 5 km by March" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/chat\?new=/), { state: { message: "Run 5 km by March" } });
+  expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/plans\/new\?new=/), { state: { message: "Run 5 km by March" } });
 });

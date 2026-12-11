@@ -79,7 +79,7 @@ test("switching goals and the empty state", async () => {
 test("no plans yet points to the chat", async () => {
   vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [], weeks: [] });
   renderWithProviders(<DashboardPage />);
-  expect(await screen.findByRole("link", { name: "Plan a goal" })).toHaveAttribute("href", "/chat");
+  expect(await screen.findByRole("link", { name: "Plan a goal" })).toHaveAttribute("href", "/plans/new");
 });
 
 test("the Ask box shows the Insights answer", async () => {

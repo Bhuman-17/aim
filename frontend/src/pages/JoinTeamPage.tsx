@@ -30,7 +30,7 @@ export function JoinTeamPage() {
         >
           {accept.isPending ? "Joining…" : "Join team"}
         </button>
-        <Link to="/chat" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">
+        <Link to="/plans/new" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">
           Not now
         </Link>
       </div>
