@@ -1,0 +1,19 @@
+[project]
+name = "aim-improvement-crew"
+version = "0.1.0"
+description = "AIm's Improvement Crew (CrewAI): reads eval reports and bugs, proposes safe fixes"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "crewai>=1.0",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+link-mode = "copy"  # the project lives in OneDrive, which refuses hard links
