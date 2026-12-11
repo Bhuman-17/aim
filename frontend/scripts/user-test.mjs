@@ -208,10 +208,10 @@ const TESTS = {
 
   async T4(page) {
     await newChat(page);
-    const prompt = "I have an office offsite tomorrow from 9 am to 7 pm, I'm busy all day.";
+    const prompt = "I have an office offsite tomorrow from 6 am to 7 pm, so I can't study that day.";
     const run = await converse(page, prompt, { maxSeconds: 120 });
     const out = { prompt, ...run };
-    const move = page.getByRole("button", { name: /Move them|Approve/ }).last();
+    const move = page.getByRole("button", { name: "Move them" }).last();
     out.replan_offered = await move.isVisible().catch(() => false);
     out.shots = await shoot(page, "T4", null);
     return out;
@@ -232,7 +232,7 @@ const TESTS = {
     await newChat(page);
     const sick = "I'm sick today, please clear the rest of my day.";
     out.sick_today = { prompt: sick, ...(await converse(page, sick, { maxSeconds: 120 })) };
-    out.sick_today.approve_visible = await page.getByRole("button", { name: /^Approve/ }).last().isVisible().catch(() => false);
+    out.sick_today.approve_visible = await page.getByRole("button", { name: "Move them" }).last().isVisible().catch(() => false);
     out.sick_today.shots = await shoot(page, "T6-sick-today", null);
     out.insights_shots = await shoot(page, "T6-insights", "/insights");
     return out;

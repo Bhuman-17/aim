@@ -777,6 +777,7 @@ def test_a_busy_time_in_chat_goes_into_the_calendar_and_clashing_sessions_are_pr
     assert reply.startswith("Added “Office offsite” to your calendar:")
     assert "It clashes with your plan. Here's how I'd move the sessions it covers:" in reply
     assert "Nothing changes until you approve" in reply
+    assert "Move them" in reply  # the button the card shows (user test T4), not "Approve"
     assert result["plan_change"]["id"] == "c1"
 
 

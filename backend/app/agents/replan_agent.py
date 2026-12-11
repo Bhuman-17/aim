@@ -95,7 +95,7 @@ def describe(change: dict[str, Any], kind: str, unwell: bool = False) -> str:
     lines.append(
         "Undo is in Calendar if you change your mind."
         if applied
-        else "Nothing changes until you approve: tap Approve below, or open Calendar to adjust."
+        else "Nothing changes until you approve: tap “Move them” below, or open Calendar to adjust."
     )
     if unwell and kind != "missed":
         lines.append(REST)
