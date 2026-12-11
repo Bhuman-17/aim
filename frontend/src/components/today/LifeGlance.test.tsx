@@ -57,3 +57,18 @@ test("no warning button when there is nothing missed to move; an empty week expl
   expect(screen.queryByRole("button", { name: "Preview the move" })).not.toBeInTheDocument();
   expect(screen.getByText(/Nothing booked this week yet/)).toBeInTheDocument();
 });
+
+test("the Sunday check-in card says the week in words", async () => {
+  const { CheckinCard } = await import("./CheckinCard");
+  renderWithProviders(
+    <CheckinCard
+      checkin={{
+        week_start: "2026-12-07", week_end: "2026-12-13", planned_minutes: 1080, done_minutes: 840,
+        sessions_done: 9, sessions_total: 11, sessions_missed: 2, best_day: "2026-12-08", best_day_minutes: 180,
+        areas: [], strongest_area: "office", weakest_area: "fitness",
+      }}
+    />,
+  );
+  expect(screen.getByText(/^9 of 11 sessions done, 14 h of 18 h planned\. Best day: Tuesday\. Office went best\. Fitness slipped: 2 missed\.$/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Read the full check-in →" })).toHaveAttribute("href", "/insights");
+});

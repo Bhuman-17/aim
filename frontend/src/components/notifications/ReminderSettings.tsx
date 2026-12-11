@@ -106,6 +106,12 @@ export function ReminderSettings({ draft, set }: { draft: Preferences; set: (cha
           </select>
         </Inline>
       )}
+      <Check
+        checked={!!draft.weekly_email}
+        onChange={(on) => set({ weekly_email: on })}
+        label="Weekly check-in email"
+        hint="On Sunday evening: last week's sessions, hours per life area and what slipped. Off unless you turn it on."
+      />
     </section>
   );
 }

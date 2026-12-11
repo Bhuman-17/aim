@@ -1,5 +1,5 @@
 // HomePage.tsx — The daily briefing (docs/design/Main.dc.html → Home): a greeting, four stat cards,
-// "My life at a glance" (life areas + balance warning, components/today/LifeGlance.tsx), "Your day" (today's sessions and events), "Needs your attention", "Am I on track?" and a composer
+// the Sunday check-in (Sunday to Tuesday, components/today/CheckinCard.tsx), "My life at a glance" (life areas + balance warning, components/today/LifeGlance.tsx), "Your day" (today's sessions and events), "Needs your attention", "Am I on track?" and a composer
 // that hands the message to the chat. "Talk to AIm" shows only when the server says voice is on.
 // Called by: App.tsx (route "/").  Calls: hooks/usePilotData.ts, hooks/useProgress.ts,
 // hooks/useNotifications.ts, utils/briefing.ts.  Tested in: pages/HomePage.test.tsx.
@@ -8,6 +8,7 @@ import { PageHeader } from "../components/common/PageHeader";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { Animation } from "../components/common/Animation";
+import { CheckinCard } from "../components/today/CheckinCard";
 import { LifeGlance } from "../components/today/LifeGlance";
 import { useNotifications } from "../hooks/useNotifications";
 import { useCalendarRange, useMe } from "../hooks/usePilotData";
@@ -99,6 +100,8 @@ export function HomePage() {
           </div>
         ))}
       </section>
+
+      {progress.data?.checkin && <CheckinCard checkin={progress.data.checkin} />}
 
       {progress.data && <LifeGlance areas={progress.data.areas ?? []} balance={progress.data.balance} />}
 

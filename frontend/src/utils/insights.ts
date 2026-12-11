@@ -2,7 +2,7 @@
 // "this week in one line" sentence, the four KPI cards, the heatmap grid and the 30-day deadlines.
 // Nothing here invents a number: it counts, sorts and formats what the backend sent.
 // Called by: pages/DashboardPage.tsx, components/insights/InsightsParts.tsx.  Tested in: utils/insights.test.ts.
-import type { Area, GoalProgress, Progress } from "../types/api";
+import type { Area, Checkin, GoalProgress, Progress } from "../types/api";
 
 const DAY = 86_400_000;
 const hours = (min: number) => `${Number((min / 60).toFixed(1))} h`;
@@ -102,4 +102,17 @@ export function deadlines(goals: GoalProgress[], today: Date): { goal: GoalProgr
     .map((goal) => ({ goal, inDays: Math.round((dayMs(goal.deadline) - t) / DAY) }))
     .filter((d) => d.inDays >= 0 && d.inDays <= 30 && d.goal.pace !== "done")
     .sort((a, b) => a.inDays - b.inDays);
+}
+
+/** The Sunday check-in in one or two sentences: "9 of 11 sessions done, 14 h of 18 h. Best day: Tuesday. Fitness slipped." */
+export function checkinLine(c: Checkin, name: (a: Area) => string): string {
+  const h = (m: number) => `${Number((m / 60).toFixed(1))} h`;
+  const parts = [`${c.sessions_done} of ${c.sessions_total} sessions done, ${h(c.done_minutes)} of ${h(c.planned_minutes)} planned.`];
+  if (c.best_day) {
+    const [y, m, d] = c.best_day.split("-").map(Number);
+    parts.push(`Best day: ${new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long" })}.`);
+  }
+  if (c.strongest_area) parts.push(`${name(c.strongest_area)} went best.`);
+  if (c.weakest_area) parts.push(`${name(c.weakest_area)} slipped${c.sessions_missed ? `: ${c.sessions_missed} missed` : ""}.`);
+  return parts.join(" ");
 }

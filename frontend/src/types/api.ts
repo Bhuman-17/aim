@@ -59,6 +59,7 @@ export interface Preferences {
   briefing_email: boolean; // opt-in daily email
   briefing_hour: number; // 0-23, local time
   area_names?: Partial<Record<Area, string>>; // the user's own names for life areas
+  weekly_email?: boolean; // the Sunday check-in by email (opt-in, off by default)
 }
 
 /** How much AIm may do on its own (skills/autonomy.py). */
@@ -501,6 +502,22 @@ export interface Progress {
   best_streak?: number; // longest run in the last 12 weeks
   week_sessions_done?: number; // this week, done or partly done
   week_sessions_due?: number; // this week, sessions whose start has passed
+  checkin?: Checkin | null; // Sunday to Tuesday: the week's check-in (skills/weekly_checkin.py)
+}
+
+export interface Checkin {
+  week_start: string;
+  week_end: string;
+  planned_minutes: number;
+  done_minutes: number;
+  sessions_done: number;
+  sessions_missed: number;
+  sessions_total: number;
+  best_day: string | null;
+  best_day_minutes: number;
+  areas: { area: Area; planned_minutes: number; done_minutes: number }[];
+  strongest_area: Area | null;
+  weakest_area: Area | null;
 }
 
 // ---- Teams-lite (Day 6) ----

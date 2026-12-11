@@ -13,3 +13,10 @@ test("the footer links every legal page and Sign in works", () => {
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(onSignIn).toHaveBeenCalledOnce();
 });
+
+test("the life areas section names all six areas and the balance line", () => {
+  render(<LandingPage onSignIn={() => {}} />);
+  const areas = within(screen.getByRole("region", { name: "One buddy for every side of your life" }));
+  for (const name of ["Office", "Learning", "Travel", "Fitness", "Family", "Personal"]) expect(areas.getByText(name)).toBeInTheDocument();
+  expect(areas.getByText("Work, study, fitness, travel: one buddy plans it all, and balances it for you.")).toBeInTheDocument();
+});

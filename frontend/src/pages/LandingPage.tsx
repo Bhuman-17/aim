@@ -1,5 +1,5 @@
 // LandingPage.tsx — The public page before sign-in (docs/design/Landing.dc.html): hero with a live
-// plan card, what AIm plans, how it works, and why it can be trusted. "Sign in" / "Start planning
+// plan card, what AIm plans, the six life areas ("One buddy for every side of your life"), how it works, and why it can be trusted. "Sign in" / "Start planning
 // free" call onSignIn (Auth0 login in auth0 mode; in local mode it simply opens the app). "Explore a
 // demo" (when VITE_DEMO_ENABLED=true and AuthGate passes onDemo) opens the read-only demo account.
 // Called by: auth/AuthGate.tsx (signed out), App.tsx (route /welcome, to review it in local mode).
@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { demoEnabled, startDemo, type DemoSession } from "../auth/demo";
 import { AimMark, AimWordmark } from "../components/brand/AimLogo";
+import { AREA_COLOURS, AREAS, DEFAULT_AREA_NAMES } from "../content/areas";
 import { LegalLinks } from "./LegalPage";
 
 const steps = [
@@ -24,6 +25,15 @@ const uses = [
   { icon: "EV", title: "Events", body: "Guest lists, vendors and tasks split across the family.", example: "“Mom’s 60th birthday party”", tone: "bg-danger-soft text-danger-ink" },
   { icon: "HB", title: "Habits", body: "Small daily steps with streaks and weekly check-ins.", example: "“Read 20 pages a day”", tone: "bg-routine text-ink-soft" },
 ];
+
+const areaExamples: Record<(typeof AREAS)[number], string> = {
+  office: "Q4 client deliverable",
+  learning: "GATE CSE by February",
+  travel: "Dubai, 25–31 Dec",
+  fitness: "Couch to 5K",
+  family: "Mom’s 60th birthday",
+  personal: "Read 20 pages a day",
+};
 
 const how = [
   { n: "01", title: "Say your goal", body: "One sentence. AIm picks up dates, budget and people, and asks only what’s missing." },
@@ -140,7 +150,7 @@ export function LandingPage({ onSignIn, onDemo }: { onSignIn: () => void; onDemo
 
       <section id="uses" className="bg-surface py-16">
         <div className="mx-auto max-w-[1200px] px-5 sm:px-7">
-          <h2 className="text-3xl font-bold">One buddy for every kind of goal</h2>
+          <h2 className="text-3xl font-bold">Plans for every kind of goal</h2>
           <p className="mt-2 text-muted">Plans that know your calendar, your budget and your pace.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {uses.map((u, i) => (
@@ -153,6 +163,29 @@ export function LandingPage({ onSignIn, onDemo }: { onSignIn: () => void; onDemo
             ))}
           </div>
         </div>
+      </section>
+
+      <section id="areas" aria-labelledby="areas-h" className="mx-auto max-w-[1200px] px-5 py-16 sm:px-7">
+        <h2 id="areas-h" className="text-3xl font-bold">One buddy for every side of your life</h2>
+        <p className="mt-2 max-w-2xl text-ink-soft">Work, study, fitness, travel: one buddy plans it all, and balances it for you.</p>
+        <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {AREAS.map((a, i) => (
+            <li
+              key={a}
+              className={`aim-up aim-d${(i % 4) + 1} flex flex-col gap-1 rounded-2xl border p-4`}
+              style={{ background: AREA_COLOURS[a].bg, borderColor: AREA_COLOURS[a].main }}
+            >
+              <span className="flex items-center gap-2 font-semibold" style={{ color: AREA_COLOURS[a].ink }}>
+                <span aria-hidden className="size-2.5 rounded-full" style={{ background: AREA_COLOURS[a].main }} />
+                {DEFAULT_AREA_NAMES[a]}
+              </span>
+              <span className="text-sm" style={{ color: AREA_COLOURS[a].ink }}>
+                “{areaExamples[a]}”
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-sm text-muted">When one area takes over your week, AIm says so and offers to move things, and nothing changes until you approve.</p>
       </section>
 
       <section id="how" className="mx-auto max-w-[1200px] px-5 py-16 sm:px-7">
