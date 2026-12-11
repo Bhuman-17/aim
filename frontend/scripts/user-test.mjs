@@ -80,8 +80,10 @@ async function converse(page, message, { answer, maxSeconds = 240 } = {}) {
       continue;
     }
     const legends = page.locator("fieldset legend");
+    // Until every question is answered the button reads "Answer N more"; then "Build my plan".
+    const pending = page.getByRole("button", { name: /^(Build my plan|Use these answers|Update my plan|Answer \d+ more)$/ });
     const submit = page.getByRole("button", { name: /^(Build my plan|Use these answers|Update my plan)$/ });
-    if ((await legends.count()) > 0 && (await submit.isVisible().catch(() => false))) {
+    if ((await legends.count()) > 0 && (await pending.last().isVisible().catch(() => false))) {
       if (!timings.first_question_s) timings.first_question_s = (Date.now() - t0) / 1000;
       rounds += 1;
       const sets = page.locator("fieldset");
@@ -102,7 +104,7 @@ async function converse(page, message, { answer, maxSeconds = 240 } = {}) {
           await set.locator("button[aria-pressed]").first().click();
         }
       }
-      if (await submit.isEnabled()) await submit.click();
+      if (await submit.last().isEnabled().catch(() => false)) await submit.last().click();
       else asked.push("(submit stayed disabled)");
       if (rounds > 4) break;
       continue;
@@ -175,7 +177,9 @@ const TESTS = {
 
   async T3(page) {
     const out = { prompt: "", steps: [] };
-    if (NOTES_PDF) {
+    const docs = (await api("/documents")).body;
+    const have = Array.isArray(docs) && docs.some((d) => /GATE revision notes/i.test(d.title));
+    if (NOTES_PDF && !have) {
       const form = new FormData();
       form.append("file", new Blob([readFileSync(NOTES_PDF)], { type: "application/pdf" }), "GATE revision notes.pdf");
       const t = Date.now();
@@ -188,8 +192,8 @@ const TESTS = {
     if (await pick.isVisible().catch(() => false)) {
       await pick.click();
       const box = page.getByRole("checkbox", { name: /GATE revision notes/i }).first();
-      if (await box.isVisible().catch(() => false)) await box.check();
-      await page.keyboard.press("Escape");
+      if (await box.waitFor({ timeout: 15_000 }).then(() => true, () => false)) await box.check();
+      out.notes_attached = await box.isChecked().catch(() => false);
     }
     out.prompt = "Plan my GATE CSE revision over the next 6 weeks using my notes, 2 hours on weekdays.";
     const run = await converse(page, out.prompt);
@@ -225,6 +229,11 @@ const TESTS = {
     const prompt = "I was sick for three days and missed my GATE sessions. I'm behind now, what should I do?";
     const run = await converse(page, prompt, { maxSeconds: 120 });
     const out = { prompt, ...run, shots: await shoot(page, "T6", null) };
+    await newChat(page);
+    const sick = "I'm sick today, please clear the rest of my day.";
+    out.sick_today = { prompt: sick, ...(await converse(page, sick, { maxSeconds: 120 })) };
+    out.sick_today.approve_visible = await page.getByRole("button", { name: /^Approve/ }).last().isVisible().catch(() => false);
+    out.sick_today.shots = await shoot(page, "T6-sick-today", null);
     out.insights_shots = await shoot(page, "T6-insights", "/insights");
     return out;
   },

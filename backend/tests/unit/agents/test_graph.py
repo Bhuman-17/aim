@@ -3,7 +3,7 @@ The planning graph end to end with a fake LLM and an in-memory checkpointer (no 
 Each test follows one path through agents/graph.py.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -16,6 +16,7 @@ from app.agents.llm import ModerationResult
 from app.agents.notes_agent import NO_NOTES, NOT_FOUND, cite_pages
 from app.agents.safety_gate_agent import STILL_UNCLEAR
 from app.agents.schemas import (
+    BusyTime,
     CareArea,
     ClarifierOutput,
     ClarifierQuestion,
@@ -562,6 +563,18 @@ class FakeReplanner:
         self.calls.append("missed")
         return self.change
 
+    def add_busy(self, title, day, start, end, all_day):
+        from app.skills.busy_time import check
+
+        on, begin, finish = check(day, start, end, all_day, TODAY)  # the real rules
+        self.calls.append(f"busy {title} {on} {begin:%H:%M}-{finish:%H:%M}")
+        event = {
+            "title": title,
+            "starts_at": f"{on}T{begin:%H:%M}:00+05:30",
+            "ends_at": f"{on}T{finish:%H:%M}:00+05:30",
+        }
+        return {"event": event, "plan_change": self.change}
+
 
 def _change(status="proposed", unplaced=0):
     return {
@@ -737,3 +750,49 @@ def test_a_typed_change_after_booking_revises_this_chats_plan():
     assert llm.count("ClarifierOutput") == 1
     assert llm.count("CurriculumOutput") == 2
     assert graph.get_state(config).values["goal_id"] == "goal-123"
+
+
+def run_busy(busy, replanner):
+    script = {
+        "SafetyVerdict": [ALLOW],
+        "RouterDecision": [RouterDecision(intent=Intent.QUICK_EVENT)],
+        "BusyTime": [busy],
+    }
+    llm = FakeLlm(script)
+    graph = build_graph(InMemorySaver())
+    deps = AgentDeps(llm=llm, search=FakeSearch(), today=TODAY, replanner=replanner)
+    config = {"configurable": {"thread_id": "user-1:thread-busy", "deps": deps}}
+    return graph, config
+
+
+def test_a_busy_time_in_chat_goes_into_the_calendar_and_clashing_sessions_are_proposed():
+    """User test T4 (12 Dec 2026): "office offsite tomorrow 9 to 7" used to get only "add it in Calendar"."""
+    tomorrow = (TODAY + timedelta(days=1)).isoformat()
+    busy = BusyTime(found=True, title="Office offsite", date=tomorrow, start="09:00", end="19:00")
+    replanner = FakeReplanner(_change())
+    graph, config = run_busy(busy, replanner)
+    result = say(graph, config, "I have an office offsite tomorrow from 9 am to 7 pm.")
+    reply = last_reply(result)
+    assert replanner.calls == [f"busy Office offsite {tomorrow} 09:00-19:00"]
+    assert reply.startswith("Added “Office offsite” to your calendar:")
+    assert "It clashes with your plan. Here's how I'd move the sessions it covers:" in reply
+    assert "Nothing changes until you approve" in reply
+    assert result["plan_change"]["id"] == "c1"
+
+
+def test_a_busy_time_without_a_clash_or_a_valid_time_says_so():
+    tomorrow = (TODAY + timedelta(days=1)).isoformat()
+    graph, config = run_busy(
+        BusyTime(found=True, title="Dentist", date=tomorrow, start="16:00", end="17:00"), FakeReplanner(None)
+    )
+    assert "Nothing in your plans clashes with it" in last_reply(
+        say(graph, config, "Dentist tomorrow 4 to 5")
+    )
+    graph, config = run_busy(
+        BusyTime(found=True, title="Gym", date=tomorrow, start="19:00", end="09:00"), FakeReplanner(None)
+    )
+    assert (
+        last_reply(say(graph, config, "gym tomorrow 7 to 9")) == "The end time must be after the start time."
+    )
+    graph, config = run_busy(BusyTime(found=False), FakeReplanner(None))
+    assert "Which day and time" in last_reply(say(graph, config, "I'm busy"))

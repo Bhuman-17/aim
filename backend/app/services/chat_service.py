@@ -45,7 +45,7 @@ import logging
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
-from datetime import date
+from datetime import date, datetime
 from functools import lru_cache
 from typing import Any, cast
 
@@ -67,7 +67,9 @@ from app.integrations.link_check import LinkChecker
 from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import goal_repository, user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
+from app.schemas.event_schemas import EventCreate
 from app.services import (
+    calendar_service,
     chat_history_service,
     document_service,
     goal_edit_service,
@@ -77,6 +79,7 @@ from app.services import (
     replan_service,
     review_service,
 )
+from app.skills import busy_time
 from app.skills.trace_mask import mask_for_tracing
 
 logger = logging.getLogger(__name__)
@@ -481,7 +484,7 @@ def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[st
             for msg in (update or {}).get("messages", []):
                 if isinstance(msg, AIMessage):
                     yield "message", {"text": str(msg.content)}
-            if node == "replan" and (update or {}).get("plan_change"):
+            if node in ("replan", "busy") and (update or {}).get("plan_change"):
                 yield "plan_change", update["plan_change"]
 
 
@@ -501,6 +504,19 @@ class ChatReplanner:
         with self._open_ctx() as ctx:
             change = replan_service.respread_missed(ctx)
             return change.model_dump(mode="json") if change else None
+
+    def add_busy(self, title: str, day: str, start: str, end: str, all_day: bool) -> dict[str, Any]:
+        """A busy time told in the chat: checked (skills/busy_time.py), added like the Calendar's Quick
+        event, and clashing sessions re-planned (proposed with approval mode "ask")."""
+        with self._open_ctx() as ctx:
+            on, begin, finish = busy_time.check(day, start, end, all_day, ctx.now().date())
+            starts = datetime.combine(on, begin, tzinfo=ctx.tz)
+            ends = datetime.combine(on, finish, tzinfo=ctx.tz)
+            created = calendar_service.add_event(
+                ctx,
+                EventCreate(title=(title or "Busy").strip()[:80] or "Busy", starts_at=starts, ends_at=ends),
+            )
+            return created.model_dump(mode="json")
 
 
 def _interrupt_event(

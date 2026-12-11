@@ -284,6 +284,33 @@ test("multi-select questions send every picked option; picked-up facts and Book 
   expect(within(screen.getByRole("region", { name: "Your answers" })).getByText("Food, Shopping")).toBeInTheDocument();
 });
 
+test("'what I picked up' belongs to its message: a later message clears it (user test T3)", async () => {
+  localStorage.clear();
+  vi.spyOn(chatApi, "send")
+    .mockImplementationOnce(
+      emit([
+        { event: "picked_up", data: { facts: [{ key: "destination", value: "Dubai" }] } },
+        { event: "message", data: { text: "Lovely, Dubai it is." } },
+        { event: "done", data: { thread_id: "u1:t7", goal_id: null } },
+      ]),
+    )
+    .mockImplementationOnce(
+      emit([
+        { event: "message", data: { text: "A deadlock needs four conditions [p. 1]." } },
+        { event: "done", data: { thread_id: "u1:t7", goal_id: null } },
+      ]),
+    );
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Dubai trip" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("Here's what I picked up")).toBeInTheDocument();
+  await screen.findByText("Lovely, Dubai it is.");
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Explain deadlocks from my notes" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("A deadlock needs four conditions [p. 1].")).toBeInTheDocument();
+  expect(screen.queryByText("Here's what I picked up")).not.toBeInTheDocument();
+});
+
 test("'clear my day' shows the proposed moves with Approve, and approving applies them", async () => {
   const { planChangesApi } = await import("../api/pilotApi");
   const change: PlanChange = {

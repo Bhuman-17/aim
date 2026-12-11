@@ -197,6 +197,17 @@ class Reply(BaseModel):
     text: str
 
 
+class BusyTime(BaseModel):
+    """A busy time the user told the chat about, copied from their words (agents/busy_agent.py)."""
+
+    found: bool = Field(description="false when the message names no day or time to block")
+    title: str = Field(default="Busy", max_length=80, description="short name, e.g. 'Office offsite'")
+    date: str = Field(default="", description="YYYY-MM-DD, resolved against today ('tomorrow', 'Friday')")
+    start: str = Field(default="", description="HH:MM 24-hour as the user said it, else empty")
+    end: str = Field(default="", description="HH:MM 24-hour as the user said it, else empty")
+    all_day: bool = Field(default=False, description="the user said all day / the whole day")
+
+
 class NotesAnswer(BaseModel):
     """An answer from the user's notes. Citations are passage NUMBERS like [2]; the code turns them
     into page numbers, so the model never writes a page number itself."""

@@ -148,6 +148,7 @@ export function useChat(options: ChatOptions = {}) {
             const bookedPlan = planRef.current;
             if (bookedPlan) setEntries((current) => [...current, { id: nextId.current++, type: "plan", plan: bookedPlan, outcome: "booked" }]);
             setBooked(true);
+            setPickedUp([]); // the plan is booked: "what I picked up" belonged to it (user test T3)
             setCelebrate((n) => n + 1);
             setPlan(null);
             client.invalidateQueries({ queryKey: ["calendar"] });
@@ -189,6 +190,7 @@ export function useChat(options: ChatOptions = {}) {
     setQuestions(null);
     setPlan(null);
     setBooked(false);
+    setPickedUp([]); // a new message gets its own "what I picked up" (it stayed below later answers)
     return run(() => chatApi.send(message, threadId.current, onEvent, documentIds));
   };
 

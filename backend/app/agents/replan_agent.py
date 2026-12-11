@@ -69,6 +69,10 @@ def describe(change: dict[str, Any], kind: str, unwell: bool = False) -> str:
             + ("I've re-spread it" if applied else "Here's where I'd fit it")
             + ", keeping to your daily limit:"
         )
+    elif kind == "event":
+        lead = "It clashes with your plan. " + (
+            "I moved the sessions it covers:" if applied else "Here's how I'd move the sessions it covers:"
+        )
     else:
         lead = (
             "Done: I moved the rest of today's sessions"

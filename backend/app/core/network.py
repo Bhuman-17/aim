@@ -15,15 +15,16 @@ from __future__ import annotations
 import socket
 from typing import Any
 
-_original = socket.getaddrinfo
+_REAL = socket.getaddrinfo  # the real lookup: "off" always puts exactly this back
+_lookup = _REAL  # what _ipv4_first asks (tests replace it)
 
 
 def _ipv4_first(host: Any, *args: Any, **kwargs: Any) -> list[Any]:
-    results = _original(host, *args, **kwargs)
+    results = _lookup(host, *args, **kwargs)
     ipv4 = [r for r in results if r[0] == socket.AF_INET]
     return ipv4 or results  # a name with only IPv6 addresses still works
 
 
 def force_ipv4(enabled: bool) -> None:
     """Turn IPv4-only name lookups on or off for this process."""
-    socket.getaddrinfo = _ipv4_first if enabled else _original  # type: ignore[assignment]
+    socket.getaddrinfo = _ipv4_first if enabled else _REAL  # type: ignore[assignment]

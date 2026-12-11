@@ -69,6 +69,10 @@ class ChatReplanner(Protocol):
 
     def clear_today(self) -> dict[str, Any] | None: ...
     def respread_missed(self) -> dict[str, Any] | None: ...
+    def add_busy(self, title: str, day: str, start: str, end: str, all_day: bool) -> dict[str, Any]:
+        """Adds the busy time to the calendar: {"event": {...}, "plan_change": change-or-None}.
+        Raises skills/busy_time.BusyTimeError (a message for the user) when the time isn't valid."""
+        ...
 
 
 class InsightsLookup(Protocol):
@@ -89,7 +93,7 @@ class AgentDeps:
     notes: NotesSearch | None = None  # the user's uploaded notes (None in tests that don't need them)
     insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
     links: LinkLookup | None = None  # drops dead search links (None in tests: no network)
-    replanner: ChatReplanner | None = None  # "clear my day" / "I missed two days" (None in most tests)
+    replanner: ChatReplanner | None = None  # clear my day / missed days / a busy time (None in most tests)
 
 
 def deps_from(config: RunnableConfig) -> AgentDeps:

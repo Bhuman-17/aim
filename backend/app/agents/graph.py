@@ -10,6 +10,7 @@ Tested in: tests/unit/agents/test_graph.py (fake LLM + in-memory checkpointer)
                router --chat, edit_plan, ...--> conversation -> END
                  |    \--edit_plan, this chat has a plan--> start_edit -> curriculum (revise it)
                  |    \--notes_question--> notes (answer from the user's PDFs, cites pages) -> END
+                 |    \--quick_event--> busy ("busy tomorrow 9-7": calendar event + proposed moves) -> END
                  |    \--replan--> replan ("clear my day" / "I missed two days": proposed moves) -> END
                  |    \--progress_question--> insights (allow-listed SQL, numbers from the DB) -> END
                  | new_goal
@@ -38,6 +39,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from app.agents import (
+    busy_agent,
     clarifier_agent,
     conversation_agent,
     critic_agent,
@@ -67,6 +69,8 @@ def _after_router(state: PilotState) -> str:
         and notes_agent.is_question(notes_agent.last_user_text(state))
     ):
         return "notes"  # a question asked with PDFs attached is answered from them, with pages
+    if intent == "quick_event":
+        return "busy"  # "busy tomorrow 9 to 7": into the calendar, clashing sessions re-planned
     return {"notes_question": "notes", "progress_question": "insights", "replan": "replan"}.get(
         intent or "", "conversation"
     )
@@ -109,6 +113,7 @@ def build_graph(
     graph.add_node("conversation", conversation_agent.reply)
     graph.add_node("notes", notes_agent.answer)
     graph.add_node("replan", replan_agent.replan)
+    graph.add_node("busy", busy_agent.add_busy)
     graph.add_node("insights", insights_agent.answer)
     graph.add_node("clarifier", clarifier_agent.clarify)
     graph.add_node("ask_questions", clarifier_agent.ask_questions)
@@ -122,12 +127,15 @@ def build_graph(
     graph.add_edge(START, "safety_gate")
     graph.add_conditional_edges("safety_gate", _after_gate, ["router", END])
     graph.add_conditional_edges(
-        "router", _after_router, ["clarifier", "conversation", "notes", "insights", "replan", "start_edit"]
+        "router",
+        _after_router,
+        ["clarifier", "conversation", "notes", "insights", "replan", "busy", "start_edit"],
     )
     graph.add_edge("start_edit", "curriculum")
     graph.add_edge("conversation", END)
     graph.add_edge("notes", END)
     graph.add_edge("replan", END)
+    graph.add_edge("busy", END)
     graph.add_edge("insights", END)
     graph.add_conditional_edges("clarifier", _after_clarifier, ["ask_questions", "research"])
     graph.add_edge("ask_questions", "safety_recheck")
