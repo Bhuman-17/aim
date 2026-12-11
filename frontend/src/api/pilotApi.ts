@@ -40,6 +40,8 @@ export const meApi = {
   /** Deletes the signed-in user and only their own data. `confirm` must be exactly "DELETE". */
   deleteAccount: (confirm: string) =>
     apiRequest<AccountDeleted>("/me/delete-account", { method: "POST", body: JSON.stringify({ confirm }) }),
+  /** "Export my data": a ZIP of my goals, plans, calendar, memory facts, notes list and chats. */
+  exportData: () => apiDownload("/me/export"),
   facts: () => apiRequest<UserFact[]>("/me/facts"),
   addFact: (fact: { key: string; value: string; category: FactCategory }) =>
     apiRequest<UserFact>("/me/facts", { method: "POST", body: JSON.stringify(fact) }),

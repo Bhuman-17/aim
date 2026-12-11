@@ -2,12 +2,13 @@
 me_routes.py — HTTP endpoints for the signed-in user. No business logic here.
 
 Called by: the frontend (src/api/meApi.ts)
-Calls:     services/me_service.py
+Calls:     services/me_service.py, services/export_service.py
 Tested in: tests/integration/test_me_routes.py
 
   GET  /api/v1/me               who am I, my spaces, my preferences
   PUT  /api/v1/me/preferences   change working hours, focus level, approval mode...
   POST /api/v1/me/accept-terms  the consent screen
+  GET  /api/v1/me/export        "Export my data": a ZIP of my goals, plans, calendar, memory, notes list
   POST /api/v1/me/delete-account  {"confirm": "DELETE"}: deletes me and only my data (migration 0008)
   GET  /api/v1/me/facts         what AIm remembers about me (the "You" page)
   POST /api/v1/me/facts         add a fact myself
@@ -34,7 +35,7 @@ from app.schemas.me_schemas import (
     PreferencesUpdate,
     ProfileUpdate,
 )
-from app.services import me_service, memory_service, notification_service
+from app.services import export_service, me_service, memory_service, notification_service
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -54,6 +55,16 @@ def change_preferences(
     changes: PreferencesUpdate, ctx: UserContext = Depends(get_user_context)
 ) -> PreferencesOut:
     return me_service.update_preferences(ctx, changes)
+
+
+@router.get("/export", response_class=Response)
+def export_my_data(ctx: UserContext = Depends(get_user_context)) -> Response:
+    name, body = export_service.export_zip(ctx)
+    return Response(
+        content=body,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+    )
 
 
 @router.post("/accept-terms", response_model=MeOut)

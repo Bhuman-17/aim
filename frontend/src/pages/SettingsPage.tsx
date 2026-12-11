@@ -1,11 +1,12 @@
 // SettingsPage.tsx — The "You" page: the name AIm calls you (components/account/NameForm.tsx), working hours, workdays, focus level, sessions per day (stored in
 // `preferences`), how much AIm does on its own (Assistant / Co-pilot / Autopilot), reminders and quiet hours
 // (components/notifications/ReminderSettings.tsx), "What AIm remembers" (facts, each editable / deletable), plus "Your notes" (uploaded PDFs, with Delete). The scheduler, the re-planner and the Clarifier all read these, so users are not asked twice.
-// At the bottom: Sign out (Auth0 mode) and "Delete my account" (components/account/DeleteAccountSection.tsx).
+// At the bottom: Sign out, "Export my data" (components/account/ExportDataSection.tsx) (Auth0 mode) and "Delete my account" (components/account/DeleteAccountSection.tsx).
 // Called by: App.tsx (route /settings).  Calls: hooks/usePilotData.ts, auth/session.ts.
 // Tested in: components/account/DeleteAccountSection.test.tsx, by hand at 390 / 1280 px.
 import { useEffect, useState, type ReactNode } from "react";
 import { DeleteAccountSection } from "../components/account/DeleteAccountSection";
+import { ExportDataSection } from "../components/account/ExportDataSection";
 import { NameForm } from "../components/account/NameForm";
 import { MemorySection } from "../components/memory/MemorySection";
 import { NotesList } from "../components/notes/NotesList";
@@ -158,6 +159,7 @@ export function SettingsPage() {
           Sign out
         </button>
       )}
+      <ExportDataSection />
       <DeleteAccountSection />
       <section aria-label="About AIm" className="rounded-2xl border border-border bg-surface p-4">
         <h2 className="font-semibold">About AIm</h2>
