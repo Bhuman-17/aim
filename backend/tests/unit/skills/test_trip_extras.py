@@ -39,16 +39,29 @@ def test_destination_is_none_when_nothing_is_left() -> None:
         ("Day 2: Burj Khalifa at sunset + Dubai Mall", "Burj Khalifa"),
         ("Day 1 - Arrive · Dubai Marina evening walk", "Dubai Marina"),
         ("Day 4: Old Dubai, souks and abra ride", "Old Dubai"),
-        ("Day 3: Private desert safari and dinner", "desert safari"),
+        ("Day 3: Sunset at Al Qudra Lakes", "Al Qudra Lakes"),
     ],
 )
 def test_day_place_takes_the_first_place_of_a_day_card(title: str, place: str) -> None:
     assert t.day_place(title) == place
 
 
-@pytest.mark.parametrize("title", ["Book flights", "Apply for visa", "Day 6: Rest", "Day 7: Fly home"])
-def test_day_place_is_none_for_other_steps_and_empty_days(title: str) -> None:
-    assert t.day_place(title) is None
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Book flights",
+        "Apply for visa",
+        "Day 6: Rest",
+        "Day 7: Fly home",
+        "Day 2: Views and waterfront Dubai",  # seen in the user test: "Views" is not a place
+        "Day 3: Desert day with a premium outlook",
+        "Day 4: Last sights, shopping, and departure",
+        "Day 1: Arrive in Dubai and keep it light",  # only the trip's own city
+        "Day 3: Private desert safari and dinner",
+    ],
+)
+def test_day_place_is_none_for_other_steps_and_unnamed_days(title: str) -> None:
+    assert t.day_place(title, "Dubai") is None
 
 
 def test_forecast_window_keeps_only_the_next_16_days() -> None:

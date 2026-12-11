@@ -17,7 +17,7 @@ import re
 from datetime import date
 
 MAX_PINS = 6  # one geocode a second (Nominatim's rule): a week's trip costs at most 7 requests, once
-FORECAST_DAYS = 16  # Open-Meteo forecasts today + 15 days
+FORECAST_DAYS = 16  # Open-Meteo forecasts today + 15 days, counted from the UTC date (pass that as today)
 
 _DAY = re.compile(r"^\s*day\s*\d+\s*(?:[:\-–—.,)]\s*|\s+)", re.I)
 _SPLIT = re.compile(r"\s*(?:\+|&|,|;|/|\band\b|\bthen\b|\bwith\b|\bplus\b|\(|·|–|—|-\s)\s*", re.I)
@@ -151,19 +151,76 @@ def _clean_place(text: str) -> str | None:
     return place[:80] or None
 
 
-def day_place(title: str) -> str | None:
-    """The first place a day card names ("Day 2: Burj Khalifa at sunset + Dubai Mall" -> "Burj Khalifa").
+# Words a model uses for what a day is ABOUT, not where: "Day 2: Views and waterfront Dubai" names no place.
+_GENERIC = {
+    "views",
+    "view",
+    "waterfront",
+    "sights",
+    "sightseeing",
+    "shopping",
+    "desert",
+    "beach",
+    "beaches",
+    "day",
+    "last",
+    "first",
+    "final",
+    "light",
+    "keep",
+    "it",
+    "premium",
+    "outlook",
+    "city",
+    "highlights",
+    "food",
+    "culture",
+    "markets",
+    "market",
+    "nightlife",
+    "adventure",
+    "experience",
+    "experiences",
+    "local",
+    "best",
+    "easy",
+    "slow",
+    "safari",
+    "dinner",
+    "lunch",
+    "breakfast",
+    "spa",
+    "pool",
+    "hotel",
+    "resort",
+    "return",
+}
+_LEADING = re.compile(r"^(?:in|at|to|around|near|from|of|the)\s+", re.I)
 
-    None when the step isn't a day card ("Book flights") or names no place ("Day 6: Rest").
+
+def day_place(title: str, destination: str | None = None) -> str | None:
+    """The first named place of a day card ("Day 2: Burj Khalifa at sunset + Dubai Mall" -> "Burj Khalifa").
+
+    None when the step isn't a day card ("Book flights"), names no place ("Day 6: Rest",
+    "Day 2: Views and waterfront Dubai") or only the trip's own city ("Day 1: Arrive in Dubai").
+    A place must keep a capitalised word that isn't one of the generic day words.
     """
     match = _DAY.match(title)
     if not match:
         return None
     for part in _SPLIT.split(title[match.end() :]):  # "Arrive · Dubai Marina": skip the empty "Arrive"
         words = _DAY_FILLER.sub(" ", re.sub(r"[^\w\s'.-]", " ", part or ""))
-        place = " ".join(words.split()[:6]).strip(" .-'")
-        if len(place) >= 3:
-            return place
+        place = _LEADING.sub("", " ".join(words.split()[:6])).strip(" .-'")
+        named = [w for w in place.split() if w[:1].isupper() and w.lower() not in _GENERIC]
+        if len(place) < 3 or not named:
+            continue
+        if destination and place.lower() == destination.lower():
+            continue
+        if all(
+            w.lower() in _GENERIC or (destination and w.lower() == destination.lower()) for w in place.split()
+        ):
+            continue
+        return place
     return None
 
 

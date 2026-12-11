@@ -74,17 +74,20 @@ class Settings(BaseSettings):
     # Connect over IPv4 only (db/connect_retry.ipv4_hostaddr): for a network whose IPv6 is broken, where
     # every connection otherwise waits for the IPv6 addresses to time out first.
     db_force_ipv4: bool = False
+    # Every outbound HTTPS call over IPv4 (core/network.py), for local networks with broken IPv6.
+    net_force_ipv4: bool = False
     embed_dim: int = 1536
 
     # ===== AI models (SMART: Safety review, Clarifier, Curriculum, Critic · FAST: Router, chat) =====
     llm_provider: Literal["openai"] = "openai"
     openai_api_key: str = ""
-    llm_model_smart: str = "gpt-5-mini"
-    llm_model_fast: str = "gpt-5-mini"
+    # gpt-5-mini / gpt-5-nano were retired by OpenAI (404 "deprecated", seen 12 Dec 2026).
+    llm_model_smart: str = "gpt-5.4-mini"
+    llm_model_fast: str = "gpt-5.4-mini"
     # The Critic (it runs while the plan is already on screen): empty = the SMART model. The cheapest
     # model that keeps plan_quality >= 80% in evaluation/run_evals.py: gpt-5-nano (93.1%, 11 Dec 2026).
-    llm_model_critic: str = "gpt-5-nano"
-    llm_critic_effort: str = "minimal"
+    llm_model_critic: str = "gpt-5.4-nano"
+    llm_critic_effort: str = "none"  # "minimal" still works: agents/llm.effort_for translates it
     embedding_model: str = "text-embedding-3-small"
     chat_reasoning_effort: str = "low"
     chat_agent_planner_effort: str = "medium"

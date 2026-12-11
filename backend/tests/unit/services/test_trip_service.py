@@ -11,6 +11,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -118,3 +119,42 @@ def test_other_plans_have_no_trip_and_unknown_goals_404(monkeypatch: pytest.Monk
     _stub(monkeypatch, None, [], {})
     with pytest.raises(NotFoundError):
         trip_service.trip_for(_ctx(), GOAL, FakeFinder())  # type: ignore[arg-type]
+
+
+def test_a_countdown_trip_dates_its_days_from_departure_not_from_the_prep_sessions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """User test T1 (12 Dec 2026): a countdown plan's "Day N" steps are prep sessions before the trip;
+    the weather must be for the trip days (departure + N - 1), and generic titles get no pin."""
+    ctx = _ctx()
+    departure = ctx.now() + timedelta(days=5)
+    steps = [
+        _step(1, "Check the UAE tourist eVisa requirements"),
+        _step(4, "Day 1: Arrive in Dubai and keep it light"),
+        _step(5, "Day 2: Views and waterfront Dubai"),
+        _step(6, "Day 3: Burj Khalifa at sunset"),
+    ]
+    prep = {s.id: ctx.now() + timedelta(days=1) for s in steps}  # all prep sessions are tomorrow
+    _stub(monkeypatch, _goal(plan_shape="countdown", deadline=departure), steps, prep)
+    finder = FakeFinder()
+    out = trip_service.trip_for(ctx, GOAL, finder)  # type: ignore[arg-type]
+    assert out is not None
+    first = departure.date()
+    assert [d.date for d in out.days] == [first, first + timedelta(days=1), first + timedelta(days=2)]
+    assert finder.forecasts == [(first, first + timedelta(days=2))]
+    assert [(p.n, p.place) for p in out.pins] == [(3, "Burj Khalifa")]  # no pin for "Views" or plain "Dubai"
+
+
+def test_the_forecast_window_counts_from_the_utc_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    """User test T1: at 01:15 in India it is still yesterday in UTC, and Open-Meteo refuses dates past
+    UTC today + 15. Day 1 is local today + 15 (allowed in UTC terms only up to the day before)."""
+    india = ZoneInfo("Asia/Kolkata")
+    fixed = datetime(2026, 12, 12, 1, 15, tzinfo=india)  # = 11 Dec 19:45 UTC
+    ctx = _ctx()
+    monkeypatch.setattr(UserContext, "now", lambda self: fixed)
+    departure = datetime(2026, 12, 26, 0, 0, tzinfo=india)
+    steps = [_step(1, "Day 1: Arrive"), _step(2, "Day 2: Burj Khalifa"), _step(3, "Day 3: Old Dubai")]
+    _stub(monkeypatch, _goal(plan_shape="countdown", deadline=departure), steps, {})
+    finder = FakeFinder()
+    trip_service.trip_for(ctx, GOAL, finder)  # type: ignore[arg-type]
+    assert finder.forecasts == [(date(2026, 12, 26), date(2026, 12, 26))]  # 27 Dec is past UTC 11 Dec + 15

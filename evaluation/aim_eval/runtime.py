@@ -46,9 +46,12 @@ DEV_HOST_MARK = "ep-bitter-band"
 PRICES = {
     "gpt-5-mini": {"in": 0.25, "cached": 0.025, "out": 2.00},
     "gpt-5-nano": {"in": 0.05, "cached": 0.005, "out": 0.40},
+    # gpt-5-mini / gpt-5-nano were retired (12 Dec 2026); the app and the judge now use these.
+    "gpt-5.4-mini": {"in": 0.75, "cached": 0.075, "out": 4.50},
+    "gpt-5.4-nano": {"in": 0.20, "cached": 0.020, "out": 1.25},
     "text-embedding-3-small": {"in": 0.02, "cached": 0.02, "out": 0.0},
 }
-JUDGE_MODEL = "gpt-5-nano"
+JUDGE_MODEL = "gpt-5.4-nano"
 
 
 class BudgetExceeded(RuntimeError):

@@ -2,7 +2,7 @@
 judge.py — The calibrated LLM judge (cheap model) and the simulated user that answers AIm's questions.
 
 Called by: aim_eval/golden.py, aim_eval/features.py, evaluation/run_evals.py (calibration)
-Calls:     langchain-openai ChatOpenAI (gpt-5-nano, structured output), aim_eval/runtime.py (meter)
+Calls:     langchain-openai ChatOpenAI (JUDGE_MODEL: gpt-5.4-nano, structured output), aim_eval/runtime.py (meter)
 Tested in: the calibration set below runs at the start of every evaluation run
 
 The judge never sees the item's id or the expected verdict labels it could copy; it gets the
@@ -75,7 +75,7 @@ class Judge:
         self._sim = ChatOpenAI(
             model=JUDGE_MODEL,
             api_key=settings.openai_api_key,
-            reasoning_effort="minimal",
+            reasoning_effort="none",  # GPT-5.1+ ("minimal" is refused)
             timeout=60,
             max_retries=2,
         ).with_structured_output(SimAnswers)

@@ -3,7 +3,8 @@ llm.py — The one door to the language model: structured answers and the modera
 
 Called by: every agent in this folder (through AgentDeps.llm), services/chat_service.py (builds it)
 Calls:     langchain-openai (ChatOpenAI, structured output), the OpenAI moderation endpoint
-Tested in: tests/unit/agents/test_graph.py (with tests/fakes/fake_llm.py instead of this class),
+Tested in: tests/unit/agents/test_llm_effort.py (effort_for),
+           tests/unit/agents/test_graph.py (with tests/fakes/fake_llm.py instead of this class),
            tests/unit/core/test_usage_limit.py (MeteredGateway)
 
 Rules:
@@ -28,6 +29,20 @@ from langchain_core.messages import BaseMessage, SystemMessage
 from pydantic import BaseModel
 
 from app.core.usage_limit import Budget
+
+# The first GPT-5 models accepted reasoning_effort="minimal"; from GPT-5.1 on it is "none" (and "minimal"
+# is a 400 error). Older .env files say "minimal", so it is translated for the newer models.
+_MINIMAL_MODELS = ("gpt-5", "gpt-5-mini", "gpt-5-nano")
+
+
+def effort_for(model: str, effort: str) -> str:
+    """The reasoning effort to send: "minimal" becomes "none" for models that don't accept it."""
+    base = model.split("-20")[0]  # "gpt-5-mini-2025-08-07" -> "gpt-5-mini"
+    if effort == "minimal" and base not in _MINIMAL_MODELS:
+        return "none"
+    if effort == "none" and base in _MINIMAL_MODELS:
+        return "minimal"
+    return effort
 
 
 class Tier(StrEnum):
@@ -59,25 +74,26 @@ class OpenAIGateway:
 
         self._settings = settings
         self._callbacks = callbacks or []
+        critic = settings.llm_model_critic or settings.llm_model_smart
         self._models = {
             Tier.SMART: ChatOpenAI(
                 model=settings.llm_model_smart,
                 api_key=settings.openai_api_key,
-                reasoning_effort=settings.chat_agent_planner_effort,
+                reasoning_effort=effort_for(settings.llm_model_smart, settings.chat_agent_planner_effort),
                 timeout=90,
                 max_retries=2,
             ),
             Tier.FAST: ChatOpenAI(
                 model=settings.llm_model_fast,
                 api_key=settings.openai_api_key,
-                reasoning_effort=settings.chat_reasoning_effort,
+                reasoning_effort=effort_for(settings.llm_model_fast, settings.chat_reasoning_effort),
                 timeout=60,
                 max_retries=2,
             ),
             Tier.CRITIC: ChatOpenAI(
-                model=settings.llm_model_critic or settings.llm_model_smart,
+                model=critic,
                 api_key=settings.openai_api_key,
-                reasoning_effort=settings.llm_critic_effort,
+                reasoning_effort=effort_for(critic, settings.llm_critic_effort),
                 timeout=60,
                 max_retries=2,
             ),

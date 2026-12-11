@@ -45,6 +45,7 @@ from app.core.config import get_settings
 from app.core.error_reporting import init_error_reporting
 from app.core.errors import add_error_handlers
 from app.core.logging import configure_logging
+from app.core.network import force_ipv4
 from app.core.security_headers import add_security_headers
 from app.jobs.reminders import start_scheduler, stop_scheduler
 
@@ -63,6 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    force_ipv4(settings.net_force_ipv4)  # NET_FORCE_IPV4: broken-IPv6 networks (local development)
     configure_logging(settings.log_level)
     problems = settings.production_problems()
     if problems:

@@ -168,6 +168,9 @@ def main() -> int:
     from app.rag.embedder import OpenAIEmbedder
 
     settings = get_settings()
+    from app.core.network import force_ipv4
+
+    force_ipv4(settings.net_force_ipv4)  # NET_FORCE_IPV4: broken-IPv6 networks
     owner_url()  # stops here unless DB_MIGRATION_URL is the Neon DEV branch
     if not settings.openai_api_key:
         log("OPENAI_API_KEY is not set: nothing to run")

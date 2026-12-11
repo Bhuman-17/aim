@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import UTC, date, timedelta
 from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -80,7 +81,7 @@ def trip_for(ctx: UserContext, goal_id: uuid.UUID, finder: PlaceFinder | None = 
         for step in steps:
             if len(pins) >= trip_extras.MAX_PINS:
                 break
-            spot = trip_extras.day_place(step.title)
+            spot = trip_extras.day_place(step.title, place)
             number = trip_extras.day_number(step.title)
             if not spot or number is None:
                 continue
@@ -91,10 +92,12 @@ def trip_for(ctx: UserContext, goal_id: uuid.UUID, finder: PlaceFinder | None = 
                 )
 
     today = ctx.now().astimezone(ctx.tz).date()
-    dates = {step.id: starts[step.id].astimezone(ctx.tz).date() for step in steps if step.id in starts}
     day_steps = [s for s in steps if trip_extras.day_number(s.title) is not None]
+    dates = _trip_dates(ctx, goal, day_steps, starts)
     forecast: dict[str, Any] = {}
-    window = trip_extras.forecast_window([dates[s.id] for s in day_steps if s.id in dates], today)
+    # Open-Meteo counts its 16 days from TODAY IN UTC (user test, 01:15 IST = the day before in UTC).
+    utc_today = ctx.now().astimezone(UTC).date()
+    window = trip_extras.forecast_window([dates[s.id] for s in day_steps if s.id in dates], utc_today)
     if centre is not None and window is not None:
         forecast = finder.forecast(centre["lat"], centre["lon"], window[0], window[1], store) or {}
     days = []
@@ -120,6 +123,19 @@ def trip_for(ctx: UserContext, goal_id: uuid.UUID, finder: PlaceFinder | None = 
         forecast_note=FAR_NOTE if missing and centre is not None else None,
         money=_money(finder, store, centre, goal.budget),
     )
+
+
+def _trip_dates(ctx: UserContext, goal: Any, day_steps: list[Any], starts: dict[Any, Any]) -> dict[Any, date]:
+    """The calendar date of each "Day N" card.
+
+    An itinerary books its sessions ON the trip days, so a session's date is the day's date. Any other
+    trip plan (a countdown to departure, seen in the user test) books preparation sessions BEFORE the
+    trip; there Day N is the departure date (the plan's deadline) + N - 1.
+    """
+    if goal.plan_shape == PlanShape.ITINERARY:
+        return {s.id: starts[s.id].astimezone(ctx.tz).date() for s in day_steps if s.id in starts}
+    first = goal.deadline.astimezone(ctx.tz).date()
+    return {s.id: first + timedelta(days=(trip_extras.day_number(s.title) or 1) - 1) for s in day_steps}
 
 
 def _near(hit: dict[str, Any], centre: dict[str, Any]) -> bool:
