@@ -25,3 +25,4 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `care_rules.py`: fixed notes decided by code: injury -> see a professional, nothing booked the first week; a money goal's monthly saving figure; "AIm can't book or pay".
 - `trace_mask.py`: what quality traces (Langfuse) may keep outside development: emails, phone numbers and cued names become [email] / [phone] / [name], long text is trimmed with its length; numbers, labels and timings stay. A negated injury ("no injuries") is not an injury (`care_rules.has_injury`).
 - `data_export.py`: rows → readable JSON (ids and dates as ISO strings), steps nested under their goal, a deterministic ZIP with a README.
+- `demo_data.py`: the demo account's fixed sample goals (GATE / 5K / Dubai), real public sources, minutes from `effort_estimator`, sessions laid out around today (past done, one missed).

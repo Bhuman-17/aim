@@ -86,6 +86,11 @@ class Settings(BaseSettings):
     chat_reasoning_effort: str = "low"
     chat_agent_planner_effort: str = "medium"
     provider_requests_per_minute: int = 60
+    # "Explore a demo" (core/demo.py): a read-only demo account, no sign-up. Off unless DEMO_ENABLED=true;
+    # DEMO_TOKEN_SECRET (32+ characters) signs the short-lived demo tokens.
+    demo_enabled: bool = False
+    demo_token_secret: str = ""
+    demo_token_minutes: int = Field(default=120, ge=5, le=720)
     # Abuse protection (core/abuse_guard.py): requests per minute per IP, and the largest request body.
     rate_limit_per_minute: int = Field(default=300, ge=1)
     rate_limit_public_per_minute: int = Field(default=60, ge=1)
@@ -208,6 +213,8 @@ class Settings(BaseSettings):
         if not self.is_production:
             return []
         problems: list[str] = []
+        if self.demo_enabled and len(self.demo_token_secret) < 32:
+            problems.append("DEMO_TOKEN_SECRET must be at least 32 characters when DEMO_ENABLED=true")
         if self.auth_mode != "auth0":
             problems.append("AUTH_MODE must be auth0 (the local sign-in is for development only)")
         if not self.auth0_domain or not self.api_audience:

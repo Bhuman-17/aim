@@ -2,7 +2,7 @@
 security.py — Checks the login token on every request and reads who the user is.
 
 Called by: api/deps.py (`get_user_context`)
-Calls:     PyJWT (downloads Auth0's public keys once and caches them)
+Calls:     PyJWT (downloads Auth0's public keys once and caches them), core/demo.py (demo tokens)
 Tested in: tests/unit/core/test_security.py (a fake Auth0: local JWKS server, test-signed tokens)
 
 How it works: the React app signs in with Auth0 and sends `Authorization: Bearer <token>`.
@@ -26,6 +26,7 @@ from typing import Any
 
 import jwt
 
+from app.core import demo
 from app.core.config import get_settings
 from app.core.errors import UnauthorizedError
 from app.skills.display_name import pick_name
@@ -112,8 +113,14 @@ def local_claims() -> AuthClaims:
 def claims_from_header(authorization: str | None) -> AuthClaims:
     """Turn the Authorization header into claims, or explain why we can't."""
     settings = get_settings()
+    bearer = authorization is not None and authorization.lower().startswith("bearer ")
+    token = authorization.split(" ", 1)[1] if bearer and authorization else ""
+    if token and demo.is_demo_token(token):  # "Explore a demo": only the demo secret checks it (core/demo.py)
+        if not demo.verify(token, settings):
+            raise UnauthorizedError("The demo has ended. Open it again from the start page.")
+        return AuthClaims(sub=demo.DEMO_SUB, email=None, name=demo.DEMO_NAME, roles=(demo.DEMO_ROLE,))
     if settings.local_auth_allowed:
         return local_claims()
-    if not authorization or not authorization.lower().startswith("bearer "):
+    if not token:
         raise UnauthorizedError("Sign in to continue.")
-    return verify_token(authorization.split(" ", 1)[1])
+    return verify_token(token)
