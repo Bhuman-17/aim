@@ -1,17 +1,17 @@
-// ChatsPage.tsx — All past chats (GET /chats): search titles and messages, open one with its whole history,
+// ChatList.tsx — "Conversations" on the Plans page: all past chats (GET /chats): search titles and messages, open one with its whole history,
 // rename it (AIm then never changes the title again), or delete it (asks first; deletes the transcript and
 // the conversation memory, not any goal that was booked from it).
-// Called by: App.tsx (route /chats), linked from "All chats" in the sidebar.  Calls: api/chatApi.ts,
-// hooks/usePilotData.ts (useChats).  Tested in: pages/ChatsPage.test.tsx.
+// Called by: pages/GoalsPage.tsx (Plans; the old /chats address redirects there).  Calls: api/chatApi.ts,
+// hooks/usePilotData.ts (useChats).  Tested in: components/plans/ChatList.test.tsx.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { chatApi } from "../api/chatApi";
-import { useChats } from "../hooks/usePilotData";
-import type { ChatSummary } from "../types/api";
-import { formatDay } from "../utils/time";
+import { chatApi } from "../../api/chatApi";
+import { useChats } from "../../hooks/usePilotData";
+import type { ChatSummary } from "../../types/api";
+import { formatDay } from "../../utils/time";
 
-export function ChatsPage() {
+export function ChatList() {
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -21,13 +21,9 @@ export function ChatsPage() {
   const chats = useChats(query);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Chats</h1>
-        <Link to={`/plans/new?new=${Date.now()}`} className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-white no-underline">
-          New chat
-        </Link>
-      </header>
+    <section aria-labelledby="chats-title" className="flex flex-col gap-3">
+      <h2 id="chats-title" className="text-lg font-semibold">Conversations</h2>
+      <p className="-mt-2 text-sm text-muted">Every chat with AIm, with or without a plan. Open one to carry on.</p>
       <label className="flex flex-col gap-1">
         <span className="sr-only">Search chats</span>
         <input
@@ -58,7 +54,7 @@ export function ChatsPage() {
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -119,7 +115,7 @@ function ChatRow({ chat }: { chat: ChatSummary }) {
       )}
       {confirming && (
         <div role="alertdialog" aria-label="Delete this chat?" className="flex flex-col gap-2 rounded-xl bg-care p-3 text-sm text-care-ink sm:flex-row sm:items-center">
-          <span className="flex-1">Delete this chat? Its messages go; a plan you booked from it stays in Goals.</span>
+          <span className="flex-1">Delete this chat? Its messages go; a plan you booked from it stays in Plans.</span>
           <span className="flex gap-2">
             <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className="min-h-11 rounded-xl bg-care-ink px-4 font-medium text-white disabled:opacity-50">
               Delete

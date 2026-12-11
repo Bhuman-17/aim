@@ -15,25 +15,29 @@ starts on the day it was created (or its first session, if earlier) and ends on 
 
 from __future__ import annotations
 
+import uuid
 from collections import defaultdict
 from statistics import median
 
+from app.core.errors import NotFoundError
 from app.core.user_context import UserContext
 from app.models.goal import Goal, GoalStatus
 from app.repositories import goal_repository, progress_repository
-from app.schemas.replan_schemas import PlanChangeOut
 from app.schemas.progress_schemas import (
     AreaWeekOut,
     BalanceOut,
     BurnPointOut,
+    CheckinAreaOut,
+    CheckinOut,
     DayOut,
     GoalProgressOut,
     ProgressOut,
     StepProgressOut,
     WeekOut,
 )
+from app.schemas.replan_schemas import PlanChangeOut
 from app.services import replan_service
-from app.skills import life_areas, progress
+from app.skills import life_areas, progress, weekly_checkin
 from app.skills.standing import Standing, standing
 
 SHOWN = {GoalStatus.PLANNED, GoalStatus.DONE}
@@ -102,6 +106,12 @@ def get_progress(ctx: UserContext) -> ProgressOut:
                 forecast_finish=life_areas.forecast_finish(
                     summary.total_minutes, summary.done_minutes, start, today
                 ),
+                points_behind=life_areas.points_behind(
+                    summary.total_minutes,
+                    summary.done_minutes,
+                    next((p.ideal for p in points if p.day == today), None),
+                ),
+                can_catch_up=any(s.status in ("missed", "partial") for s in goal_sessions),
             )
         )
     every_session = [s for goal_sessions in sessions.values() for s in goal_sessions]
@@ -109,6 +119,8 @@ def get_progress(ctx: UserContext) -> ProgressOut:
     week = life_areas.area_week(by_area, now, ctx.tz)
     warning = life_areas.balance_warning(week)
     days = life_areas.daily_done(by_area, today, ctx.tz)
+    week_done, week_due = life_areas.week_sessions(by_area, now, ctx.tz)
+    checkin = weekly_checkin.summarise(by_area, today, ctx.tz) if weekly_checkin.show_checkin(today) else None
     return ProgressOut(
         goals=out,
         weeks=_weeks(progress.planned_vs_actual(every_session, today, ctx.tz)),
@@ -118,7 +130,30 @@ def get_progress(ctx: UserContext) -> ProgressOut:
         else None,
         days=[DayOut(day=d, minutes=m) for d, m in days],
         streak=life_areas.streak(days),
+        best_streak=life_areas.best_streak(days),
+        week_sessions_done=week_done,
+        week_sessions_due=week_due,
+        checkin=_checkin_out(checkin),
     )
+
+
+def _checkin_out(week: weekly_checkin.WeeklyCheckin | None) -> CheckinOut | None:
+    if week is None:
+        return None
+    values = dict(week.__dict__)
+    values["areas"] = [CheckinAreaOut(**a.__dict__) for a in week.areas]
+    return CheckinOut(**values)
+
+
+def weekly_checkin_for(ctx: UserContext) -> weekly_checkin.WeeklyCheckin | None:
+    """The week's check-in for the weekly email (any day: the check-in week of today)."""
+    goals = [g for g in goal_repository.list_goals(ctx.db) if g.status in SHOWN]
+    sessions = defaultdict(list)
+    for s in progress_repository.list_sessions(ctx.db, [g.id for g in goals]):
+        sessions[s.goal_id].append(
+            progress.SessionFact(s.step_position, s.starts_at, s.ends_at, s.status, s.actual_minutes)
+        )
+    return weekly_checkin.summarise(_area_sessions(goals, sessions), ctx.now().date(), ctx.tz)
 
 
 def _area_sessions(goals: list[Goal], sessions: dict) -> list[life_areas.AreaSession]:
@@ -151,6 +186,14 @@ def fix_balance(ctx: UserContext) -> PlanChangeOut | None:
     ids = {g.goal_id for g in current.goals if (g.area or "personal") == area}
     name = life_areas.DEFAULT_NAMES.get(area, area.title())
     return replan_service.respread_missed(ctx, ids, f"Life balance: catch up on {name}")
+
+
+def catch_up(ctx: UserContext, goal_id: uuid.UUID) -> PlanChangeOut | None:
+    """Insights' fix button for one plan: re-book its missed work in free time (a proposed change)."""
+    goal = goal_repository.get_goal(ctx.db, goal_id)
+    if goal is None:
+        raise NotFoundError("Goal")
+    return replan_service.respread_missed(ctx, {goal.id}, f"Catch up on {goal.title}")
 
 
 def standings(ctx: UserContext) -> list[str]:

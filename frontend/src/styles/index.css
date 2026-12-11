@@ -71,6 +71,9 @@ textarea {
 @keyframes aim-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
 @keyframes aim-spin { to { transform: rotate(360deg); } }
 @keyframes aim-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes aim-draw { from { stroke-dashoffset: 1400; } to { stroke-dashoffset: 0; } }
+@keyframes aim-pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes aim-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
 .aim-shim {
   background: linear-gradient(90deg, #eef0f6 25%, #f7f8fc 50%, #eef0f6 75%);
@@ -89,6 +92,9 @@ textarea {
   .aim-blink { animation: aim-blink 4s infinite; transform-origin: center; }
   .aim-spin { animation: aim-spin 0.9s linear infinite; }
   .aim-shim { animation: aim-shimmer 1.6s linear infinite; }
+  .aim-draw { stroke-dasharray: 1400; animation: aim-draw 1.6s ease both; }
+  .aim-pop { animation: aim-pop 0.4s ease both; }
+  .aim-grow { transform-origin: bottom; transform-box: fill-box; animation: aim-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 }
 
 /* Print ("Download PDF" on the Goal page = the browser's Save as PDF): the page content only, on white,

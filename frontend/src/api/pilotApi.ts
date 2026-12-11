@@ -2,6 +2,7 @@
 // Called by: src/hooks/*.  Calls: apiClient.ts.
 
 import type {
+  Area,
   ReviewQueue,
   ReviewItem,
   ReviewStatus,
@@ -59,6 +60,9 @@ export const goalsApi = {
   get: (goalId: string) => apiRequest<Goal>(`/goals/${goalId}`),
   create: (goal: GoalCreate) => apiRequest<Goal>("/goals", { method: "POST", body: JSON.stringify(goal) }),
   archive: (goalId: string) => apiRequest<Goal>(`/goals/${goalId}/archive`, { method: "POST" }),
+  /** Move a personal goal to another life area. */
+  setArea: (goalId: string, area: Area) =>
+    apiRequest<Goal>(`/goals/${goalId}/area`, { method: "POST", body: JSON.stringify({ area }) }),
   steps: (goalId: string) => apiRequest<GoalStep[]>(`/goals/${goalId}/steps`),
   /** My upcoming sessions of the goal as an .ics file; `reminder` minutes before each (0 = none). */
   exportIcs: (goalId: string, reminder: number) => apiDownload(`/goals/${goalId}/export.ics?reminder=${reminder}`),

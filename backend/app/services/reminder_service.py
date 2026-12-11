@@ -1,14 +1,17 @@
 """
-reminder_service.py — One user's reminders and daily briefing, run by the reminder job.
+reminder_service.py — One user's reminders, daily briefing and weekly check-in email, run by the reminder job.
 
 Called by: jobs/reminders.py (every REMINDER_INTERVAL_MINUTES, per user, under row-level security)
 Calls:     repositories/reminder_repository.py, repositories/user_repository.py,
-           services/progress_service.py (goal_standings), skills/reminders.py, skills/briefing.py,
+           services/progress_service.py (goal_standings, weekly_checkin_for), skills/reminders.py,
+           skills/briefing.py, skills/weekly_checkin.py,
            integrations/mailer.py (the Mailer protocol; a fake in tests)
-Tested in: tests/integration/test_reminders.py, tests/unit/skills/test_reminders.py
+Tested in: tests/integration/test_reminders.py, tests/unit/skills/test_reminders.py,
+           tests/unit/skills/test_weekly_checkin.py
 
 Reminders become notifications (the bell). The briefing is an email, opt-in, once a day, to the
-user's own address only; when sending fails it is not marked sent and is tried again next run.
+user's own address only; so is the weekly check-in (Sunday evening, off by default).
+When sending fails it is not marked sent and is tried again next run.
 Logs name only what happened, never the email address or the text.
 """
 
@@ -28,6 +31,7 @@ from app.services import progress_service
 from app.skills.briefing import BriefingSession, briefing_due, briefing_email
 from app.skills.reminders import GoalFact, ReminderPrefs, UpcomingSession, due_reminders
 from app.skills.standing import Standing
+from app.skills.weekly_checkin import checkin_email, email_due
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +70,9 @@ def run_for_user(ctx: UserContext, mailer: Mailer | None) -> ReminderRun:
             ),
         )
         created += int(added)
-    return ReminderRun(created, _briefing(ctx, prefs, now, own, mailer))
+    briefed = _briefing(ctx, prefs, now, own, mailer)
+    _weekly(ctx, prefs, now, mailer)
+    return ReminderRun(created, briefed)
 
 
 def _briefing(
@@ -101,5 +107,29 @@ def _briefing(
         log.warning("Daily briefing not sent (%s); will try again next run.", error)
         return False
     prefs.briefing_sent_on = now.date()
+    ctx.db.flush()
+    return True
+
+
+def _weekly(ctx: UserContext, prefs: Preference, now: datetime, mailer: Mailer | None) -> bool:
+    """The opt-in weekly check-in email (skills/weekly_checkin.py): Sunday evening, once a week."""
+    if not prefs.weekly_email or mailer is None:
+        return False
+    if not email_due(now, prefs.weekly_sent_on, prefs.quiet_start, prefs.quiet_end):
+        return False
+    user = user_repository.get_user(ctx.db, ctx.user_id)
+    week = progress_service.weekly_checkin_for(ctx)
+    if user is None or not user.email or week is None:
+        return False
+    subject, body = checkin_email(user.display_name, week, prefs.area_names or {})
+    try:
+        mailer.send(user.email, subject, body)
+    except MailNotConfiguredError:
+        log.info("Weekly check-in skipped: email is not configured.")
+        return False
+    except MailSendError as error:
+        log.warning("Weekly check-in not sent (%s); will try again next run.", error)
+        return False
+    prefs.weekly_sent_on = now.date()
     ctx.db.flush()
     return True

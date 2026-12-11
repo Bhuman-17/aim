@@ -24,6 +24,7 @@ from app.models.work_session import WorkSession
 from app.repositories import notification_repository, user_repository
 from app.schemas.me_schemas import PreferencesUpdate
 from app.services import me_service, reminder_service
+from app.skills import weekly_checkin
 from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
 pytestmark = pytest.mark.skipif(not OWNER_URL, reason=SKIP_REASON)
@@ -136,6 +137,29 @@ def test_daily_briefing_goes_to_the_user_once_a_day(db):
     assert "Good morning Asha," in body and "You -> Reminders" in body
     assert prefs.briefing_sent_on == ctx.now().date()
     assert not reminder_service.run_for_user(ctx, mailer).emailed and len(mailer.sent) == 1
+
+
+def test_weekly_checkin_email_is_opt_in_and_goes_once_a_week(db, monkeypatch):
+    ctx = _user(db, email=f"asha-{uuid.uuid4().hex[:6]}@example.test")
+    _goal(ctx, deadline_days=20, session_in_minutes=-120)  # a session earlier today
+    today = ctx.now().date()
+    monkeypatch.setattr(weekly_checkin, "checkin_week", lambda _: (today - timedelta(days=3), today))
+    monkeypatch.setattr(reminder_service, "email_due", lambda now, sent_on, *_: sent_on != now.date())
+    prefs = user_repository.get_preferences(db, ctx.user_id)
+    assert prefs is not None
+    prefs.briefing_hour = 23  # keep the daily briefing out of this test
+    db.flush()
+    mailer = FakeMailer()
+    reminder_service.run_for_user(ctx, mailer)
+    assert mailer.sent == []  # off by default
+    me_service.update_preferences(ctx, PreferencesUpdate(weekly_email=True))
+    reminder_service.run_for_user(ctx, mailer)
+    ((to, subject, body),) = mailer.sent
+    assert to.endswith("@example.test") and subject == "Your week with AIm: 0 min done of 1 h"
+    assert "0 of 1 sessions done" in body and "weekly check-in" in body
+    assert prefs.weekly_sent_on == today
+    reminder_service.run_for_user(ctx, mailer)
+    assert len(mailer.sent) == 1  # once
 
 
 def test_run_all_works_per_user_under_row_level_security(db, monkeypatch):

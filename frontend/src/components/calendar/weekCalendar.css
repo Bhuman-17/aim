@@ -112,6 +112,61 @@
   text-decoration: line-through;
 }
 
+/* Planned work in its life area's colour (content/areas.ts). Done / partial / missed keep their own looks. */
+.aim-calendar .aim-planned.aim-area-office {
+  background: #EFF6FF;
+  border-left-color: #2563EB;
+}
+
+.aim-calendar .aim-planned.aim-area-office .fc-event-main {
+  color: #1E40AF;
+}
+
+.aim-calendar .aim-planned.aim-area-learning {
+  background: #EEF2FF;
+  border-left-color: #4F46E5;
+}
+
+.aim-calendar .aim-planned.aim-area-learning .fc-event-main {
+  color: #3730A3;
+}
+
+.aim-calendar .aim-planned.aim-area-travel {
+  background: #FFF7ED;
+  border-left-color: #EA580C;
+}
+
+.aim-calendar .aim-planned.aim-area-travel .fc-event-main {
+  color: #9A3412;
+}
+
+.aim-calendar .aim-planned.aim-area-fitness {
+  background: #F0FDFA;
+  border-left-color: #0D9488;
+}
+
+.aim-calendar .aim-planned.aim-area-fitness .fc-event-main {
+  color: #115E59;
+}
+
+.aim-calendar .aim-planned.aim-area-family {
+  background: #FDF2F8;
+  border-left-color: #DB2777;
+}
+
+.aim-calendar .aim-planned.aim-area-family .fc-event-main {
+  color: #9D174D;
+}
+
+.aim-calendar .aim-planned.aim-area-personal {
+  background: #F1F5F9;
+  border-left-color: #64748B;
+}
+
+.aim-calendar .aim-planned.aim-area-personal .fc-event-main {
+  color: #334155;
+}
+
 .aim-calendar .aim-pinned {
   border-left-style: double;
   border-left-width: 4px;

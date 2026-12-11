@@ -1,10 +1,10 @@
-// ChatsPage.test.tsx — All chats: search, open with ?thread, rename, delete after asking.
+// ChatList.test.tsx — All chats: search, open with ?thread, rename, delete after asking.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { chatApi } from "../api/chatApi";
-import { renderWithProviders } from "../test/renderWithProviders";
-import type { ChatSummary } from "../types/api";
-import { ChatsPage } from "./ChatsPage";
+import { chatApi } from "../../api/chatApi";
+import { renderWithProviders } from "../../test/renderWithProviders";
+import type { ChatSummary } from "../../types/api";
+import { ChatList } from "./ChatList";
 
 const at = "2026-12-10T10:00:00Z";
 const chat: ChatSummary = { thread_id: "u1:t1", title: "Dubai family trip, 25–31 Dec", title_source: "auto", goal_id: null, created_at: at, updated_at: at };
@@ -15,7 +15,7 @@ test("lists chats, searches, renames and deletes after asking", async () => {
   const list = vi.spyOn(chatApi, "list").mockResolvedValue([chat]);
   const rename = vi.spyOn(chatApi, "rename").mockResolvedValue({ ...chat, title: "Our holiday", title_source: "user" });
   const remove = vi.spyOn(chatApi, "remove").mockResolvedValue(undefined);
-  renderWithProviders(<ChatsPage />);
+  renderWithProviders(<ChatList />);
 
   const link = await screen.findByRole("link", { name: /Dubai family trip, 25–31 Dec/ });
   expect(link).toHaveAttribute("href", "/plans/new?thread=u1%3At1");
@@ -36,6 +36,6 @@ test("lists chats, searches, renames and deletes after asking", async () => {
 
 test("a friendly empty state", async () => {
   vi.spyOn(chatApi, "list").mockResolvedValue([]);
-  renderWithProviders(<ChatsPage />);
+  renderWithProviders(<ChatList />);
   expect(await screen.findByText("No chats yet.")).toBeInTheDocument();
 });

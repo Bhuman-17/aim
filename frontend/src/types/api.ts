@@ -21,7 +21,11 @@ export interface Goal {
   created_at: string;
   links?: PlanLink[]; // "Book and do", saved with the goal when the plan was approved
   budget?: PlanBudget | null;
+  area?: Area | null; // life area (personal goals); null for a team goal
 }
+
+/** The six life areas (backend skills/life_areas.py). */
+export type Area = "office" | "learning" | "travel" | "fitness" | "family" | "personal";
 
 export interface GoalCreate {
   title: string;
@@ -54,6 +58,7 @@ export interface Preferences {
   quiet_end: string | null;
   briefing_email: boolean; // opt-in daily email
   briefing_hour: number; // 0-23, local time
+  area_names?: Partial<Record<Area, string>>; // the user's own names for life areas
 }
 
 /** How much AIm may do on its own (skills/autonomy.py). */
@@ -463,11 +468,39 @@ export interface GoalProgress {
   burndown: BurnPoint[];
   weeks: WeekBar[];
   steps: StepProgress[];
+  area?: Area | null;
+  start?: string | null; // the plan's first day (YYYY-MM-DD)
+  forecast_finish?: string | null; // at the pace so far (YYYY-MM-DD); null before any work or when done
+  points_behind?: number; // % points behind (+) or ahead (-) of the ideal line today
+  can_catch_up?: boolean; // missed work that "Preview a catch-up" can re-book
+}
+
+export interface AreaWeek {
+  area: Area;
+  planned_minutes: number;
+  done_minutes: number;
+  due_minutes: number;
+}
+
+export interface Balance {
+  busy_area: Area;
+  busy_share: number;
+  slipping_area: Area;
+  slipping_done: number;
+  slipping_due: number;
+  can_fix: boolean;
 }
 
 export interface Progress {
   goals: GoalProgress[];
   weeks: WeekBar[];
+  areas?: AreaWeek[]; // this week, per life area
+  balance?: Balance | null;
+  days?: { day: string; minutes: number }[]; // last 12 weeks
+  streak?: number;
+  best_streak?: number; // longest run in the last 12 weeks
+  week_sessions_done?: number; // this week, done or partly done
+  week_sessions_due?: number; // this week, sessions whose start has passed
 }
 
 // ---- Teams-lite (Day 6) ----

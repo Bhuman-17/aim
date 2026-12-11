@@ -53,4 +53,7 @@ class Preference(Base):
     briefing_hour: Mapped[int] = mapped_column(SmallInteger, default=7)
     area_names: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)  # renamed life areas (0020)
     briefing_sent_on: Mapped[date | None] = mapped_column(Date, default=None)
+    # The weekly check-in email (migration 0021, skills/weekly_checkin.py): off by default
+    weekly_email: Mapped[bool] = mapped_column(Boolean, default=False)
+    weekly_sent_on: Mapped[date | None] = mapped_column(Date, default=None)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

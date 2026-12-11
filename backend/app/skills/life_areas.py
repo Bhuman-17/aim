@@ -214,6 +214,36 @@ def streak(days: list[tuple[date, int]]) -> int:
     return count
 
 
+def best_streak(days: list[tuple[date, int]]) -> int:
+    """The longest run of days in a row with some work done, inside the given days."""
+    best = run = 0
+    for _, minutes in days:
+        run = run + 1 if minutes > 0 else 0
+        best = max(best, run)
+    return best
+
+
+def week_sessions(sessions: Iterable[AreaSession], now: datetime, tz: ZoneInfo) -> tuple[int, int]:
+    """This Monday-to-Sunday week: (sessions done or partly done, sessions due so far)."""
+    start, end = week_bounds(now.astimezone(tz).date())
+    done = due = 0
+    for s in sessions:
+        day = s.starts_at.astimezone(tz).date()
+        if not start <= day <= end or s.starts_at > now:
+            continue
+        due += 1
+        done += s.status in ("done", "partial")
+    return done, due
+
+
+def points_behind(total: int, done: int, ideal_left_today: int | None) -> int:
+    """How many percentage points the work done is behind (+) or ahead of (-) the ideal line today."""
+    if total <= 0 or ideal_left_today is None:
+        return 0
+    ideal_done = 100 * (total - ideal_left_today) / total
+    return round(ideal_done - 100 * done / total)
+
+
 def forecast_finish(total: int, done: int, start: date, today: date) -> date | None:
     """At the pace so far, the day the work would be finished; None before any work or when done."""
     if total <= 0 or done <= 0 or done >= total:

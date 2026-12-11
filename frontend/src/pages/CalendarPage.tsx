@@ -4,7 +4,7 @@
 // Called by: App.tsx (route /calendar).  Calls: hooks/usePilotData.ts, components/calendar/*.
 // Tested in: pages/CalendarPage.test.tsx (busy-now -> re-plan card -> approve -> undo).
 import { PageHeader } from "../components/common/PageHeader";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { AddEventSheet } from "../components/calendar/AddEventSheet";
 import { ItemSheet } from "../components/calendar/ItemSheet";
 import { ReplanCard } from "../components/calendar/ReplanCard";
@@ -15,6 +15,7 @@ import {
   useCalendarRange,
   useCreateEvent,
   useDeleteEvent,
+  useGoals,
   useMarkSession,
   useMe,
   useMoveSession,
@@ -37,6 +38,11 @@ export function CalendarPage() {
   const [range, setRange] = useState(() => ({ start: startOfToday(), end: addDays(startOfToday(), 7) }));
   const { items, freeSlots } = useCalendarRange(range.start, range.end);
   const me = useMe();
+  const goals = useGoals();
+  const areaOf = useMemo(() => {
+    const byId = new Map((goals.data ?? []).map((g) => [g.id, g.area]));
+    return (goalId: string) => byId.get(goalId);
+  }, [goals.data]);
   const createEvent = useCreateEvent();
   const updateEvent = useUpdateEvent();
   const deleteEvent = useDeleteEvent();
@@ -198,6 +204,7 @@ export function CalendarPage() {
             items={items.data ?? []}
             freeSlots={freeSlots.data ?? []}
             dayStart={me.data?.preferences.day_start}
+            areaOf={areaOf}
             onRangeChange={onRangeChange}
             onAdd={(start, end) => setAdding({ start, end })}
             onOpen={setOpen}

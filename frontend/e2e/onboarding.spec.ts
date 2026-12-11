@@ -23,14 +23,14 @@ test("the welcome tour walks chat, plan, calendar and then opens the Chat", asyn
   }
   await page.getByRole("button", { name: "Start planning" }).click();
   await expect(page).toHaveURL(/\/plans\/new/);
-  await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible({ timeout: 30_000 });
 
   // seen once: a reload goes straight into the app
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "What's your AIm?" })).toHaveCount(0);
 });
 
-test("an example goal is sent to the Chat, and the empty Goals screen says what to do", async ({ page }) => {
+test("an example goal is sent to the Chat, and the empty Plans screen says what to do", async ({ page }) => {
   const sent: string[] = [];
   await installFakeApi(
     page,
@@ -42,12 +42,13 @@ test("an example goal is sent to the Chat, and the empty Goals screen says what 
   );
   await page.goto("/");
   await page.getByRole("button", { name: "Run 5 km in 8 weeks" }).click();
-  await expect(page.getByText("Can you run 10 minutes without stopping?")).toBeVisible();
+  // The Chat is a lazy page: the dev server compiles it on first use (slow on WebKit), as in the other specs.
+  await expect(page.getByText("Can you run 10 minutes without stopping?")).toBeVisible({ timeout: 30_000 });
   expect(sent.some((body) => body.includes("Run 5 km in 8 weeks"))).toBe(true);
 
   await page.goto("/plans");
-  const empty = page.getByRole("region", { name: "No goals yet" });
+  const empty = page.getByRole("region", { name: "No plans yet" });
   await expect(empty).toBeVisible();
-  await expect(empty.getByRole("link", { name: "Tell AIm a goal" })).toHaveAttribute("href", "/plans/new");
+  await expect(empty.getByRole("link", { name: "Tell AIm a goal" })).toHaveAttribute("href", /^\/plans\/new/);
   await noSidewaysScroll(page);
 });

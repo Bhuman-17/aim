@@ -258,3 +258,15 @@ test("Download PDF opens the print window; the print copy carries the AI-generat
   expect(screen.getByText(/AI-generated plan · may contain mistakes/)).toHaveClass("aim-print-only");
   expect(screen.getByRole("link", { name: /All goals/ })).toHaveClass("aim-no-print");
 });
+
+test("the plan's life area can be changed from its page", async () => {
+  vi.spyOn(goalsApi, "get").mockResolvedValue({ ...GOAL, area: "learning" });
+  vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [PROGRESS], weeks: [] });
+  vi.spyOn(calendarApi, "items").mockResolvedValue([]);
+  const setArea = vi.spyOn(goalsApi, "setArea").mockResolvedValue({ ...GOAL, area: "office" });
+  renderAt("/plans/g1");
+  const select = await screen.findByRole("combobox", { name: "Area" });
+  expect(select).toHaveValue("learning");
+  fireEvent.change(select, { target: { value: "office" } });
+  await waitFor(() => expect(setArea).toHaveBeenCalledWith("g1", "office"));
+});

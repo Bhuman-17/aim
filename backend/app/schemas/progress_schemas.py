@@ -57,6 +57,8 @@ class GoalProgressOut(BaseModel):
     area: str | None = None  # life area (skills/life_areas.py)
     start: date | None = None  # the plan's first day (the ideal line starts here)
     forecast_finish: date | None = None  # at the pace so far; None before any work or when done
+    points_behind: int = 0  # % points behind (+) or ahead (-) of the ideal line today
+    can_catch_up: bool = False  # missed work a "Preview a catch-up" can re-book
 
 
 class AreaWeekOut(BaseModel):
@@ -82,6 +84,29 @@ class DayOut(BaseModel):
     minutes: int
 
 
+class CheckinAreaOut(BaseModel):
+    area: str
+    planned_minutes: int
+    done_minutes: int
+
+
+class CheckinOut(BaseModel):
+    """The Sunday check-in card on Today (skills/weekly_checkin.py): last week, counted."""
+
+    week_start: date
+    week_end: date
+    planned_minutes: int
+    done_minutes: int
+    sessions_done: int
+    sessions_missed: int
+    sessions_total: int
+    best_day: date | None
+    best_day_minutes: int
+    areas: list[CheckinAreaOut]
+    strongest_area: str | None
+    weakest_area: str | None
+
+
 class ProgressOut(BaseModel):
     goals: list[GoalProgressOut]
     weeks: list[WeekOut]  # all goals together
@@ -89,6 +114,10 @@ class ProgressOut(BaseModel):
     balance: BalanceOut | None = None
     days: list[DayOut] = Field(default_factory=list)  # last 12 weeks, minutes done per day
     streak: int = 0  # days in a row with work done
+    best_streak: int = 0  # longest run in the last 12 weeks
+    week_sessions_done: int = 0  # this week, done or partly done
+    week_sessions_due: int = 0  # this week, sessions whose start has passed
+    checkin: CheckinOut | None = None  # Sunday to Tuesday only: the week's check-in
 
 
 class InsightQuestionIn(BaseModel):

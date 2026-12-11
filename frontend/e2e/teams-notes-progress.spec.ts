@@ -125,7 +125,7 @@ test("upload a PDF, ask about it and see a page citation", async ({ page }) => {
   await expectClean(page, api, errors);
 });
 
-test("the Progress page loads with its charts", async ({ page }) => {
+test("the Insights page loads with its charts", async ({ page }) => {
   const errors = watchErrors(page);
   const day = (offset: number) => new Date(Date.now() + offset * 24 * 3_600_000).toISOString().slice(0, 10);
   const progress: GoalProgress = {
@@ -152,16 +152,13 @@ test("the Progress page loads with its charts", async ({ page }) => {
 
   await page.goto("/insights");
   await expect(page.getByRole("heading", { name: "Insights", level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("33%")).toBeVisible();
-  for (const name of ["Work left", "Planned vs done"]) {
-    const chart = page.getByRole("region", { name });
-    // The Progress page is lazy-loaded with Recharts: wait for the drawn chart, then its data table.
-    await expect(chart.locator("svg.recharts-surface")).toBeVisible({ timeout: 30_000 });
-    await chart.getByText("Show as table").click();
-    await expect(chart.getByRole("row").first()).toBeVisible();
-    expect(await chart.getByRole("row").count()).toBeGreaterThan(1);
-  }
-  await expect(page.getByRole("progressbar", { name: "Longer runs" })).toHaveAttribute("aria-valuenow", "16");
+  await expect(page.getByText("Run 5 km is a little behind.")).toBeVisible(); // this week in one line
+  const chart = page.getByRole("region", { name: "Plan vs actual" });
+  await expect(chart.getByRole("img", { name: /Run 5 km: progress compared with the plan/ })).toBeVisible();
+  await chart.getByText("Show as table").click();
+  expect(await chart.getByRole("row").count()).toBeGreaterThan(1);
+  await expect(page.getByRole("region", { name: "Am I on track?" }).getByText("Run 5 km")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Coming up · next 30 days" })).toBeVisible();
 
   await expectClean(page, api, errors);
 });

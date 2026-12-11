@@ -7,6 +7,7 @@
 import { PageHeader } from "../components/common/PageHeader";
 import { YOU } from "../content/pages";
 import { useEffect, useState, type ReactNode } from "react";
+import { AreaNamesSection } from "../components/account/AreaNamesSection";
 import { DeleteAccountSection } from "../components/account/DeleteAccountSection";
 import { ExportDataSection } from "../components/account/ExportDataSection";
 import { NameForm } from "../components/account/NameForm";
@@ -66,6 +67,8 @@ export function SettingsPage() {
       <section aria-label="Your name" className="rounded-2xl border border-border bg-surface p-4">
         <NameForm key={me.data?.display_name ?? ""} initial={me.data?.display_name ?? ""} submitLabel="Save name" />
       </section>
+
+      <AreaNamesSection prefs={draft} />
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
         <Row label="Day starts">

@@ -1,5 +1,5 @@
 // WeekCalendar.tsx — The FullCalendar time grid: week view on tablets/laptops, 3 days on phones.
-// Shows events (dark), planned work (indigo), done/missed work, and free time as a light background.
+// Shows events (dark), planned work (in its life area's colour), done/missed work, and free time as a light background.
 // Drag or resize to move things; tap empty time to add an event; tap an item to open it.
 // The grid starts at 06:00, or earlier when the user's day (or anything booked) starts earlier (firstHour.ts).
 // Called by: pages/CalendarPage.tsx.  Tested in: by hand at 390 px and 1280 px (FullCalendar needs layout),
@@ -10,7 +10,7 @@ import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import { useMemo } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import type { CalendarItem, FreeSlot } from "../../types/api";
+import type { Area, CalendarItem, FreeSlot } from "../../types/api";
 import { firstHour } from "./firstHour";
 import "./weekCalendar.css";
 
@@ -22,16 +22,23 @@ interface Props {
   onRangeChange: (start: Date, end: Date) => void;
   onAdd: (start: Date, end: Date) => void;
   onOpen: (item: CalendarItem) => void;
+  /** A work session's life area (by its goal), for the session colour. */
+  areaOf?: (goalId: string) => Area | null | undefined;
   /** Return false (or throw) to put the item back where it was. */
   onMove: (item: CalendarItem, start: Date, end: Date) => Promise<boolean>;
 }
 
-function classesFor(item: CalendarItem): string[] {
+function classesFor(item: CalendarItem, area?: Area | null): string[] {
   if (item.item_type === "event") return [item.kind === "fixed" ? "aim-fixed" : "aim-routine"];
-  return [`aim-session`, `aim-${item.status ?? "planned"}`, ...(item.is_pinned ? ["aim-pinned"] : [])];
+  return [
+    `aim-session`,
+    `aim-${item.status ?? "planned"}`,
+    ...(area ? [`aim-area-${area}`] : []),
+    ...(item.is_pinned ? ["aim-pinned"] : []),
+  ];
 }
 
-export function WeekCalendar({ items, freeSlots, dayStart, onRangeChange, onAdd, onOpen, onMove }: Props) {
+export function WeekCalendar({ items, freeSlots, dayStart, areaOf, onRangeChange, onAdd, onOpen, onMove }: Props) {
   const wide = useMediaQuery("(min-width: 768px)");
 
   const events = useMemo<EventInput[]>(
@@ -49,11 +56,11 @@ export function WeekCalendar({ items, freeSlots, dayStart, onRangeChange, onAdd,
         start: item.starts_at,
         end: item.ends_at,
         editable: item.item_type === "event" || item.status === "planned",
-        classNames: classesFor(item),
+        classNames: classesFor(item, item.goal_id ? areaOf?.(item.goal_id) : null),
         extendedProps: { item },
       })),
     ],
-    [items, freeSlots],
+    [items, freeSlots, areaOf],
   );
 
   const moved = async (info: EventDropArg | EventResizeDoneArg) => {

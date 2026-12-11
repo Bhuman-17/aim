@@ -15,6 +15,7 @@ import { ApiError } from "../api/apiClient";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { goalsApi } from "../api/pilotApi";
 import { BookLinks, BudgetSplit } from "../components/chat/BookAndBudget";
+import { AreaPicker } from "../components/goals/AreaPicker";
 import { PlanEditor } from "../components/goals/PlanEditor";
 import { BurndownChart } from "../components/progress/BurndownChart";
 import { ProgressCards } from "../components/progress/ProgressCards";
@@ -77,6 +78,7 @@ export function GoalDetailPage() {
           <p className="text-sm text-muted">
             {[g.domain, SHAPE_TEXT[g.plan_shape], `due ${formatDay(g.deadline)}`].filter(Boolean).join(" · ")}
           </p>
+          {g.area && <AreaPicker goalId={g.id} area={g.area} />}
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {goalProgress && <CompletionRing percent={goalProgress.percent} />}

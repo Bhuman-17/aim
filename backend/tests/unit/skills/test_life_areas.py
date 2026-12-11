@@ -12,10 +12,13 @@ from app.skills.life_areas import (
     area_for,
     area_week,
     balance_warning,
+    best_streak,
     clean_names,
     daily_done,
     forecast_finish,
+    points_behind,
     streak,
+    week_sessions,
 )
 
 TZ = ZoneInfo("Asia/Kolkata")
@@ -51,7 +54,10 @@ def s(area, day, minutes, done=0, status="planned"):
 
 
 def test_a_busy_office_week_with_slipping_runs_warns():
-    sessions = [s("office", d, 120, 120, "done") for d in range(4)] + [s("office", 4, 120), s("office", 5, 120)]
+    sessions = [s("office", d, 120, 120, "done") for d in range(4)] + [
+        s("office", 4, 120),
+        s("office", 5, 120),
+    ]
     sessions += [s("fitness", 0, 30, 0, "missed"), s("fitness", 2, 30, 0, "missed"), s("fitness", 5, 30)]
     week = area_week(sessions, NOW, TZ)
     warning = balance_warning(week)
@@ -80,3 +86,23 @@ def test_forecast_finish():
     assert forecast_finish(1000, 100, start, today) == today + timedelta(days=90)  # 10 min a day
     assert forecast_finish(1000, 0, start, today) is None
     assert forecast_finish(1000, 1000, start, today) is None
+
+
+def test_best_streak_and_this_weeks_sessions():
+    d = date(2026, 12, 1)
+    days = [(d, 30), (d, 30), (d, 0), (d, 10), (d, 10), (d, 10), (d, 0)]
+    assert best_streak(days) == 3 and best_streak([]) == 0
+    # Mon 7 Dec .. Thu 10 Dec 18:00: Mon done, Tue partial, Wed missed, Fri still to come
+    sessions = [
+        s("office", 0, 60, 60, "done"),
+        s("office", 1, 60, 30, "partial"),
+        s("fitness", 2, 30, 0, "missed"),
+    ]
+    sessions += [s("fitness", 4, 30)]
+    assert week_sessions(sessions, NOW, TZ) == (2, 3)
+
+
+def test_points_behind_the_ideal_line():
+    assert points_behind(1000, 300, 400) == 30  # should have done 60%, did 30%
+    assert points_behind(1000, 700, 400) == -10  # ahead
+    assert points_behind(0, 0, 0) == 0 and points_behind(1000, 0, None) == 0

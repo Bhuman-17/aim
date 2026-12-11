@@ -45,6 +45,7 @@ class PreferencesOut(BaseModel):
     quiet_end: time | None = None
     briefing_email: bool = False
     briefing_hour: int = 7
+    weekly_email: bool = False  # the Sunday check-in by email (opt-in)
     area_names: dict[str, str] = Field(default_factory=dict)  # renamed life areas; missing = default name
 
 
@@ -64,6 +65,7 @@ class PreferencesUpdate(BaseModel):
     quiet_end: time | None = None
     briefing_email: bool | None = None
     briefing_hour: int | None = Field(default=None, ge=0, le=23)
+    weekly_email: bool | None = None
     area_names: dict[str, str] | None = None  # {"office": "Work"}; cleaned by skills/life_areas.clean_names
 
     @model_validator(mode="after")

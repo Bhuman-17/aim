@@ -4,7 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { calendarApi, eventsApi, goalsApi, meApi, planChangesApi, sessionsApi, type PlanChangeAction } from "../api/pilotApi";
 import { chatApi } from "../api/chatApi";
-import type { EventCreate, EventUpdate, GoalCreate, OccurrenceScope, Preferences, SessionMark } from "../types/api";
+import type { Area, EventCreate, EventUpdate, GoalCreate, OccurrenceScope, Preferences, SessionMark } from "../types/api";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: meApi.get });
 
@@ -34,6 +34,17 @@ export const useGoal = (goalId: string) =>
 
 export const useGoalSteps = (goalId: string) =>
   useQuery({ queryKey: ["goal-steps", goalId], queryFn: () => goalsApi.steps(goalId) });
+
+/** Move a goal to another life area; Plans, Today and Insights refresh. */
+export function useSetArea(goalId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (area: Area) => goalsApi.setArea(goalId, area),
+    onSuccess: () => {
+      for (const key of ["goals", "progress"]) client.invalidateQueries({ queryKey: [key] });
+    },
+  });
+}
 
 export function useCreateGoal() {
   const client = useQueryClient();
@@ -66,6 +77,7 @@ function useCalendarMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResul
     onSettled: () => {
       client.invalidateQueries({ queryKey: ["calendar"] });
       client.invalidateQueries({ queryKey: ["free-slots"] });
+      client.invalidateQueries({ queryKey: ["progress"] });
     },
   });
 }

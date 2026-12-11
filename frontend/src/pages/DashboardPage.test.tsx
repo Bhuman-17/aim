@@ -1,12 +1,13 @@
-// DashboardPage.test.tsx — Progress screen with a mocked API: cards, chart tables, goal switch, Ask box,
+// DashboardPage.test.tsx — Insights with a mocked API: one line, KPIs, deviation chart + catch-up, balance, Ask box,
 // and a crashing chart stays inside its ErrorBoundary.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/apiClient";
+import { meApi } from "../api/pilotApi";
 import { progressApi } from "../api/progressApi";
 import { dayText, minuteTicks, minutesText } from "../components/progress/format";
 import { renderWithProviders } from "../test/renderWithProviders";
-import type { GoalProgress } from "../types/api";
+import type { GoalProgress, Me } from "../types/api";
 import { DashboardPage } from "./DashboardPage";
 
 const goal = (id: string, title: string, extra: Partial<GoalProgress> = {}): GoalProgress => ({
@@ -40,46 +41,64 @@ const goal = (id: string, title: string, extra: Partial<GoalProgress> = {}): Goa
 
 beforeEach(() => vi.restoreAllMocks());
 
-test("cards, pace with a word, chart tables and step bars", async () => {
-  vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [goal("g1", "Crack GATE")], weeks: [] });
-  renderWithProviders(<DashboardPage />);
-
-  expect(await screen.findByText("33%")).toBeInTheDocument();
-  expect(screen.getByText("Behind")).toBeInTheDocument(); // never colour alone
-  const left = screen.getByText("Time left").parentElement as HTMLElement;
-  expect(within(left).getByText("6 h 40 min")).toBeInTheDocument();
-  expect(screen.getByText("1 missed session was booked again.")).toBeInTheDocument();
-
-  const burndown = screen.getByRole("region", { name: "Work left" });
-  expect(within(burndown).getByText(`6 h 40 min left on ${dayText("2026-12-04")}`)).toBeInTheDocument();
-  const rows = within(burndown).getAllByRole("row");
-  expect(rows).toHaveLength(4); // header + 3 days; the future day shows a dash, not a guess
-  expect(within(rows[3]).getByText("–")).toBeInTheDocument();
-
-  const weeks = screen.getByRole("region", { name: "Planned vs done" });
-  expect(within(within(weeks).getByRole("list", { name: "Legend" })).getByText("Planned")).toBeInTheDocument();
-  expect(within(weeks).getByRole("cell", { name: "3 h 20 min" })).toBeInTheDocument();
-
-  const bars = screen.getAllByRole("progressbar");
-  expect(bars.map((b) => b.getAttribute("aria-valuenow"))).toEqual(["100", "16"]);
-});
-
-test("switching goals and the empty state", async () => {
+test("one line, KPI cards, deviation chart with status and forecast, balance, heatmap and deadlines", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue({ preferences: { area_names: {} } } as unknown as Me);
   vi.spyOn(progressApi, "get").mockResolvedValue({
-    goals: [goal("g1", "Crack GATE"), goal("g2", "Run 5 km", { percent: 70, pace: "on_track" })],
-    weeks: [{ week_start: "2026-11-30", planned: 600, actual: 400 }],
+    goals: [
+      goal("g1", "Crack GATE", { area: "learning", points_behind: 11, forecast_finish: "2026-12-28", can_catch_up: true }),
+      goal("g2", "Run 5 km", { percent: 70, pace: "on_track", area: "fitness", points_behind: -3 }),
+    ],
+    weeks: [
+      { week_start: "2026-11-23", planned: 600, actual: 300 },
+      { week_start: "2026-11-30", planned: 600, actual: 420 },
+    ],
+    areas: [{ area: "learning", planned_minutes: 600, done_minutes: 420, due_minutes: 480 }],
+    balance: null,
+    days: [{ day: "2026-12-03", minutes: 45 }, { day: "2026-12-04", minutes: 90 }],
+    streak: 2,
+    best_streak: 5,
+    week_sessions_done: 3,
+    week_sessions_due: 4,
   });
   renderWithProviders(<DashboardPage />);
-  fireEvent.click(await screen.findByRole("tab", { name: "Run 5 km" }));
-  expect(screen.getByText("70%")).toBeInTheDocument();
-  expect(screen.getByText("On track")).toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "All goals" })).toBeInTheDocument();
+
+  expect(await screen.findByText("Crack GATE is 11 points behind; Run 5 km is ahead.")).toBeInTheDocument();
+  const kpi = screen.getAllByTestId("kpi");
+  expect(within(kpi[0]).getByText("3 / 4")).toBeInTheDocument();
+  expect(within(kpi[1]).getByText("+2 h vs last week")).toBeInTheDocument();
+  expect(within(kpi[2]).getByText("1 of 2")).toBeInTheDocument();
+  expect(within(kpi[3]).getByText("Best: 5 days")).toBeInTheDocument();
+
+  const chart = screen.getByRole("region", { name: "Plan vs actual" });
+  expect(within(chart).getByText("Slightly behind · 11 points · 1 missed")).toBeInTheDocument(); // words, not colour alone
+  expect(within(chart).getByText(`At this pace you finish on ${dayText("2026-12-28")}, 7 days after the deadline.`)).toBeInTheDocument();
+  expect(within(chart).getByRole("button", { name: "Preview a catch-up" })).toBeInTheDocument();
+  fireEvent.click(within(chart).getByRole("button", { name: "Run 5 km" }));
+  expect(within(chart).getByText("On track · ahead by 3 points")).toBeInTheDocument();
+  expect(within(chart).getByRole("link", { name: "Open the plan" })).toHaveAttribute("href", "/plans/g2");
+
+  expect(screen.getByText("7h / 10h")).toBeInTheDocument(); // life balance, learning
+  expect(screen.getByRole("img", { name: /Work done on 2 of the last 2 days; current streak 2 days/ })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Coming up · next 30 days" })).toBeInTheDocument();
+});
+
+test("Preview a catch-up shows the proposed change for that plan", async () => {
+  vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [goal("g1", "Crack GATE", { can_catch_up: true })], weeks: [] });
+  const catchUp = vi.spyOn(progressApi, "catchUp").mockResolvedValue({
+    id: "c1", status: "proposed", reason: "Catch up on Crack GATE", fits: true, leftover_minutes: 0,
+    items: [{ session_id: "s1", title: "Past papers", action: "move", before: { starts_at: "2026-12-03T04:30:00Z", ends_at: "2026-12-03T05:30:00Z" },
+      kept: null, new: [{ starts_at: "2026-12-06T04:30:00Z", ends_at: "2026-12-06T05:30:00Z" }], minutes_done: 0, unplaced_minutes: 0 }],
+  });
+  renderWithProviders(<DashboardPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Preview a catch-up" }));
+  expect(await screen.findByRole("button", { name: "Move them" })).toBeInTheDocument();
+  expect(catchUp).toHaveBeenCalledWith("g1");
 });
 
 test("no plans yet points to the chat", async () => {
   vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [], weeks: [] });
   renderWithProviders(<DashboardPage />);
-  expect(await screen.findByRole("link", { name: "Plan a goal" })).toHaveAttribute("href", "/plans/new");
+  expect((await screen.findByRole("link", { name: "Plan a goal" })).getAttribute("href")).toMatch(/^\/plans\/new/);
 });
 
 test("the Ask box shows the Insights answer", async () => {
@@ -107,9 +126,8 @@ test("a broken chart stays inside its own box", async () => {
   const broken = goal("g1", "Crack GATE", { burndown: null as unknown as GoalProgress["burndown"] });
   vi.spyOn(progressApi, "get").mockResolvedValue({ goals: [broken], weeks: [] });
   renderWithProviders(<DashboardPage />);
-  await waitFor(() => expect(screen.getByText("This chart couldn't load.")).toBeInTheDocument());
-  expect(screen.getByText("33%")).toBeInTheDocument(); // the rest of the page still works
-  expect(screen.getByRole("region", { name: "Planned vs done" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText("This part couldn't load.")).toBeInTheDocument());
+  expect(screen.getByRole("region", { name: "Am I on track?" })).toBeInTheDocument(); // the rest of the page still works
 });
 
 test("minutes text", () => {
