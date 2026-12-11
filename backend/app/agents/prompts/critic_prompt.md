@@ -28,3 +28,6 @@ must_revise for sources (AIm checks and flags missing sources itself) or for mis
 or weeks (AIm computes every time from the step sizes and the calendar).
 Otherwise list at most 5 issues, each ONE short sentence, and write short revision_instructions
 (at most 3 sentences) for the planner.
+In failing_steps list the positions of the steps that must change (for example [2, 5]). The user is
+already reading this plan: every step you don't list stays exactly as it is. Leave failing_steps
+empty only when the whole plan must change (an essential step is missing or the order is broken).

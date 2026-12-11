@@ -35,6 +35,10 @@ export type ExtraHandler = (request: FakeRequest) => Reply | undefined;
 
 export interface FakeOptions {
   me?: Partial<Me>;
+  /** Show the first-run welcome (onboarding/Welcome.tsx). Off by default: other specs start in the app. */
+  welcome?: boolean;
+  /** Stop at the plan shown while the Critic checks it (checking: true, Approve waits). */
+  checkingPlan?: boolean;
 }
 
 export async function installFakeApi(page: Page, extra?: ExtraHandler, options: FakeOptions = {}): Promise<FakeApi> {
@@ -44,13 +48,16 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler, options: 
   midnight.setHours(0, 0, 0, 0);
   // Happening now (so "Busy now" clashes), and never before today's column (runs just after midnight).
   const sessionStart = new Date(Math.max(now.getTime() - 15 * MIN, midnight.getTime()));
-  const sessionEnd = new Date(sessionStart.getTime() + 90 * MIN);
+  // Ends by 23:59 so it stays one block in one day column (a session crossing midnight is drawn twice).
+  const lastMinute = new Date(midnight.getTime() + (24 * 60 - 1) * MIN);
+  const sessionEnd = new Date(Math.min(sessionStart.getTime() + 90 * MIN, lastMinute.getTime()));
   const movedStart = new Date(sessionStart.getTime() + 24 * 60 * MIN);
-  const movedEnd = new Date(movedStart.getTime() + 90 * MIN);
+  const movedEnd = new Date(sessionEnd.getTime() + 24 * 60 * MIN);
   const secondStart = new Date(sessionStart.getTime() + 48 * 60 * MIN);
 
   const state = { booked: false, sessionAt: [sessionStart, sessionEnd], events: [] as CalendarItem[], change: null as PlanChange | null };
   const api: FakeApi = { unknown: [], calls: [] };
+  if (!options.welcome) await page.addInitScript(() => localStorage.setItem("aim.welcomed.u1", "e2e"));
 
   const me: Me = {
     id: "u1",
@@ -162,6 +169,14 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler, options: 
     if (method === "GET" && path === "/me/facts") return json(route, []);
     if (method === "GET" && /^\/goals\/[^/]+\/steps$/.test(path)) return json(route, []);
     if (method === "GET" && path === "/me/notifications") return json(route, { unread: 0, items: [] });
+    if (method === "GET" && path === "/voice/status") {
+      // voice is off unless a spec turns it on (like ELEVENLABS_ENABLED=false by default)
+      return json(route, { enabled: false, can_speak: false, auto_speak: false, stt_model: "scribe_v2_realtime", chars_left_today: 0 });
+    }
+    if (method === "GET" && path === "/chats") {
+      const at = iso(now);
+      return json(route, state.booked ? [{ thread_id: "u1:t1", title: "Run 5 km", title_source: "auto", goal_id: "g1", created_at: at, updated_at: at }] : []);
+    }
     if (method === "GET" && path === "/progress") return json(route, { goals: [], weeks: [] });
 
     if (method === "POST" && path === "/chat") {
@@ -180,7 +195,10 @@ export async function installFakeApi(page: Page, extra?: ExtraHandler, options: 
       ]);
     }
     if (method === "POST" && path === "/chat/u1%3At1/resume") {
-      if (body?.answers) return sse(route, [{ event: "plan", data: plan }, { event: "done", data: { thread_id: "u1:t1", goal_id: null } }]);
+      if (body?.answers) {
+        const shown = options.checkingPlan ? { ...plan, checking: true } : plan;
+        return sse(route, [{ event: "plan", data: shown }, { event: "done", data: { thread_id: "u1:t1", goal_id: null } }]);
+      }
       if (body?.approve) {
         state.booked = true;
         return sse(route, [

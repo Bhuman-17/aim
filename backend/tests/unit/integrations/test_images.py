@@ -58,3 +58,41 @@ def test_errors_fall_back_to_the_illustration() -> None:
     calls: list[httpx.Request] = []
     image = ImageFinder("key", _client({}, calls, status=500)).for_plan("Goa", "travel")
     assert image.source == "illustration"
+
+
+class _Store:
+    def __init__(self) -> None:
+        self.rows: dict[str, dict | None] = {}
+
+    def get(self, key: str) -> tuple[bool, dict | None]:
+        return (key in self.rows, self.rows.get(key))
+
+    def put(self, key: str, photo: dict | None) -> None:
+        self.rows[key] = photo
+
+
+def test_safe_search_is_on_and_answers_go_to_the_shared_store_without_the_words() -> None:
+    calls: list[httpx.Request] = []
+    store = _Store()
+    ImageFinder("key", _client(PHOTO, calls)).for_plan("Dubai Family Trip", "travel", store)
+    assert calls[0].url.params["content_filter"] == "high"
+    [key] = store.rows
+    assert len(key) == 64 and "dubai" not in key  # a hash, not the user's words
+    again = ImageFinder("key", _client(PHOTO, calls)).for_plan("dubai family trip", "travel", store)
+    assert again.source == "unsplash" and len(calls) == 1  # a new process: served from the store
+
+
+def test_the_hourly_cap_falls_back_to_the_illustration_and_errors_are_not_cached() -> None:
+    calls: list[httpx.Request] = []
+    now = [0.0]
+    finder = ImageFinder("key", _client(PHOTO, calls), per_hour=2, clock=lambda: now[0])
+    assert finder.for_plan("a", "travel").source == "unsplash"
+    assert finder.for_plan("b", "travel").source == "unsplash"
+    assert finder.for_plan("c", "travel").source == "illustration"  # third search this hour
+    assert len(calls) == 2
+    now[0] = 3600.0
+    assert finder.for_plan("c", "travel").source == "unsplash"  # the next hour
+    failing = ImageFinder("key", _client({}, calls, status=429))
+    store = _Store()
+    assert failing.for_plan("d", "travel", store).source == "illustration"
+    assert store.rows == {}  # a rate-limit answer is not "no photo"

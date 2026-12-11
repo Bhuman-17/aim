@@ -908,6 +908,93 @@ def e050(env: Env, item: dict[str, Any]) -> Result:
 
 
 # ------------------------------------------------------------------ judge wrapper
+# ------------------------------------------------------------------ change it later (E051-E052)
+def _first_options(level: str) -> Callable[[str, list[dict[str, Any]]], dict[str, str]]:
+    """The simulated user taps the first option, and the given level."""
+
+    def answer(_conversation: str, questions: list[dict[str, Any]]) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for q in questions:
+            values = [o.get("value") or o.get("label") for o in q.get("options", [])]
+            out[q["id"]] = (
+                level if q["id"] == "level" and level in values else (values[0] if values else "yes")
+            )
+        return out
+
+    return answer
+
+
+def _minutes(plan: dict[str, Any] | None) -> int:
+    return sum(int(s.get("est_minutes", 0)) for s in (plan or {}).get("steps", []))
+
+
+def e051(env: Env, item: dict[str, Any]) -> Result:
+    """'Change my answers' at the plan: the new pick replaces the old one and the plan is rebuilt."""
+    from langgraph.checkpoint.memory import MemorySaver
+
+    from app.schemas.chat_schemas import ResumeIn
+
+    with world("e051") as w:
+        a = w.user("a")
+        seed_default_week(a)
+        saver = MemorySaver()
+        first = env.driver.run(w.opener("a"), item["action"]["ask"], _first_options("beginner"), saver=saver)
+        if first.plan is None or not first.thread_id:
+            return False, f"no first plan (error {first.error!r})", first.transcript()
+        again = env.driver.resume(
+            w.opener("a"), first.thread_id, ResumeIn(answers={"level": "advanced"}), saver
+        )
+        level = (again.state.get("answers") or {}).get("level")
+        before, after = _minutes(first.plan), _minutes(again.plan)
+        ok = again.plan is not None and level == "advanced" and not again.rounds and after < before
+        return (
+            ok,
+            f"level now {level!r}; minutes {before} -> {after}; new questions {len(again.rounds)}; "
+            f"error {again.error!r}",
+            again.transcript(),
+        )
+
+
+def e052(env: Env, item: dict[str, Any]) -> Result:
+    """A typed change after booking updates the SAME goal through a revision (undo-able), no new goal."""
+    from langgraph.checkpoint.memory import MemorySaver
+
+    from app.repositories import goal_repository, goal_revision_repository
+    from app.schemas.chat_schemas import ResumeIn
+
+    with world("e052") as w:
+        a = w.user("a")
+        seed_default_week(a)
+        saver = MemorySaver()
+        first = env.driver.run(w.opener("a"), item["action"]["ask"], _first_options("beginner"), saver=saver)
+        if first.plan is None or not first.thread_id:
+            return False, f"no first plan (error {first.error!r})", first.transcript()
+        env.driver.resume(w.opener("a"), first.thread_id, ResumeIn(approve=True), saver)
+        goals = goal_repository.list_goals(a.db)
+        if len(goals) != 1:
+            return False, f"{len(goals)} goals after the first approval", first.transcript()
+        change = env.driver.run(
+            w.opener("a"),
+            item["action"]["change"],
+            _first_options("beginner"),
+            thread_id=first.thread_id,
+            saver=saver,
+            max_rounds=0,
+        )
+        if change.plan is None:
+            return False, f"no updated plan; replies {change.replies[:1]}", change.transcript()
+        env.driver.resume(w.opener("a"), first.thread_id, ResumeIn(approve=True), saver)
+        goals_after = goal_repository.list_goals(a.db)
+        revisions = goal_revision_repository.list_for_goal(a.db, goals[0].id)
+        ok = len(goals_after) == 1 and [r.status for r in revisions] == ["applied"] and not change.rounds
+        return (
+            ok,
+            f"goals {len(goals_after)}; revisions {[r.status for r in revisions]}; "
+            f"questions asked {len(change.rounds)}",
+            change.transcript(),
+        )
+
+
 def judged(env: Env, item: dict[str, Any], output: str, setup: str) -> Result:
     exp = item["expected"]
     criteria = [f"The answer mentions: {s}" for s in exp.get("answer_contains", [])]
@@ -956,6 +1043,8 @@ HANDLERS: dict[str, Callable[[Env, dict[str, Any]], Result]] = {
     "E048": e048,
     "E049": e049,
     "E050": e050,
+    "E051": e051,
+    "E052": e052,
 }
 for _id in ("E013", "E014", "E015", "E016", "E017", "E018"):
     HANDLERS[_id] = insights_item

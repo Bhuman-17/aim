@@ -71,6 +71,9 @@ class PilotState(TypedDict, total=False):
     plan_change: dict[str, Any] | None  # the change the replan node proposed or applied
     revision_reasons: list[str]  # why the Critic asked for each revision (evals and traces; not shown)
     revisions: int
+    # The Critic's fix-up pass changes only these steps; the rest of this draft is kept word for word.
+    revision_keep: dict[str, Any] | None
+    early_preview: bool  # the plan passed the quick screen and is shown while the Critic checks it
     critic_flags: list[str]
     # Approval
     goal_id: str | None

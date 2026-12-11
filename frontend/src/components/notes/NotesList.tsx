@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useDeleteDocument, useDocuments } from "../../hooks/useDocuments";
 import { NoteCitation } from "./NoteCitation";
+import { EmptyState } from "../common/EmptyState";
 
 export function NotesList() {
   const documents = useDocuments();
@@ -20,7 +21,9 @@ export function NotesList() {
       </div>
       {documents.isLoading && <p className="text-sm text-muted">Loading…</p>}
       {documents.isSuccess && all.length === 0 && (
-        <p className="text-sm text-muted">No notes yet. Attach a PDF in the chat with the Notes button.</p>
+        <EmptyState title="No notes yet" action={{ to: "/chat", label: "Open the Chat" }}>
+          Attach a PDF in the chat with the Notes button. AIm then cites its pages in your plan.
+        </EmptyState>
       )}
       <ul className="flex flex-col divide-y divide-border">
         {all.map((doc) => (

@@ -1,5 +1,5 @@
 """
-main.py — Creates the FastAPI app: settings, logging, errors, CORS, security headers, routers.
+main.py — Creates the FastAPI app: settings, logging, errors, abuse guard, CORS, security headers, routers.
 
 Called by: uvicorn (`uv run uvicorn app.main:app --reload`) and the Dockerfile
 Calls:     core/*, api/routes/*, jobs/reminders.py (the reminder job, in the lifespan)
@@ -35,10 +35,14 @@ from app.api.routes import (
     me_routes,
     plan_change_routes,
     progress_routes,
+    public_routes,
     session_routes,
     team_routes,
+    voice_routes,
 )
+from app.core.abuse_guard import GuardLimits, add_abuse_guard
 from app.core.config import get_settings
+from app.core.error_reporting import init_error_reporting
 from app.core.errors import add_error_handlers
 from app.core.logging import configure_logging
 from app.core.security_headers import add_security_headers
@@ -64,11 +68,7 @@ def create_app() -> FastAPI:
     if problems:
         raise RuntimeError("Not safe for production:\n- " + "\n- ".join(problems))
 
-    if settings.sentry_dsn:
-        import sentry_sdk
-
-        # sentry_sdk's default send_default_pii=False: no IPs, cookies or user details are sent.
-        sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.app_env, traces_sample_rate=0.1)
+    init_error_reporting(settings)  # off without SENTRY_DSN; never sends secrets or users' text
 
     docs = not settings.is_production
     app = FastAPI(
@@ -79,6 +79,16 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,
         lifespan=lifespan,
+    )
+    add_abuse_guard(  # inside CORS, so a browser can read the friendly 429 / 413
+        app,
+        GuardLimits(
+            per_minute=settings.rate_limit_per_minute,
+            public_per_minute=settings.rate_limit_public_per_minute,
+            account_per_minute=settings.rate_limit_account_per_minute,
+            max_body_bytes=settings.max_body_bytes,
+            trusted_proxy_hops=settings.trusted_proxy_hops,
+        ),
     )
     app.add_middleware(
         CORSMiddleware,
@@ -93,11 +103,14 @@ def create_app() -> FastAPI:
 
     for router in (
         health_routes.router,
+        public_routes.router,
         me_routes.router,
         goal_routes.router,
+        goal_routes.revisions_router,
         event_routes.router,
         calendar_routes.router,
         chat_routes.router,
+        chat_routes.chats_router,
         plan_change_routes.router,
         session_routes.router,
         document_routes.router,
@@ -105,6 +118,7 @@ def create_app() -> FastAPI:
         team_routes.router,
         admin_routes.router,
         feedback_routes.router,
+        voice_routes.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

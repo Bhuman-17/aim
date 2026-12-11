@@ -16,6 +16,8 @@ import type {
   FreeSlot,
   Goal,
   GoalCreate,
+  GoalEdit,
+  GoalRevision,
   Me,
   OccurrenceScope,
   PlanChange,
@@ -31,11 +33,15 @@ import { apiDownload, apiRequest } from "./apiClient";
 export const meApi = {
   get: () => apiRequest<Me>("/me"),
   acceptTerms: () => apiRequest<Me>("/me/accept-terms", { method: "POST" }),
+  /** The name AIm calls the user (never an email: the server refuses one). */
+  updateProfile: (display_name: string) => apiRequest<Me>("/me", { method: "PATCH", body: JSON.stringify({ display_name }) }),
   updatePreferences: (changes: Partial<Preferences>) =>
     apiRequest<Preferences>("/me/preferences", { method: "PUT", body: JSON.stringify(changes) }),
   /** Deletes the signed-in user and only their own data. `confirm` must be exactly "DELETE". */
   deleteAccount: (confirm: string) =>
     apiRequest<AccountDeleted>("/me/delete-account", { method: "POST", body: JSON.stringify({ confirm }) }),
+  /** "Export my data": a ZIP of my goals, plans, calendar, memory facts, notes list and chats. */
+  exportData: () => apiDownload("/me/export"),
   facts: () => apiRequest<UserFact[]>("/me/facts"),
   addFact: (fact: { key: string; value: string; category: FactCategory }) =>
     apiRequest<UserFact>("/me/facts", { method: "POST", body: JSON.stringify(fact) }),
@@ -56,6 +62,12 @@ export const goalsApi = {
   steps: (goalId: string) => apiRequest<GoalStep[]>(`/goals/${goalId}/steps`),
   /** My upcoming sessions of the goal as an .ics file; `reminder` minutes before each (0 = none). */
   exportIcs: (goalId: string, reminder: number) => apiDownload(`/goals/${goalId}/export.ics?reminder=${reminder}`),
+  /** Preview a change to a booked plan; nothing changes until it is approved. */
+  proposeEdit: (goalId: string, edit: GoalEdit) =>
+    apiRequest<GoalRevision>(`/goals/${goalId}/edits`, { method: "POST", body: JSON.stringify(edit) }),
+  revisions: (goalId: string) => apiRequest<GoalRevision[]>(`/goals/${goalId}/revisions`),
+  actOnRevision: (revisionId: string, action: PlanChangeAction) =>
+    apiRequest<GoalRevision>(`/goal-revisions/${revisionId}/${action}`, { method: "POST" }),
 };
 
 export const eventsApi = {

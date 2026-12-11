@@ -3,7 +3,7 @@
 // Called by: App.tsx (route /teams/:teamId).  Calls: hooks/useTeams.ts, components/team/*.
 // Tested in: pages/TeamPage.test.tsx.
 // Phones: one column; laptops: two columns. The chart sits in its own ErrorBoundary.
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { CommonSlots } from "../components/team/CommonSlots";
 import { DeleteTeamSection } from "../components/team/DeleteTeamSection";

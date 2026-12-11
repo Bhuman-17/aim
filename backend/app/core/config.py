@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     auth_mode: Literal["local", "auth0"] = "local"
     local_user_name: str = "Local Developer"
     local_user_email: str = "dev@aim.local"
+    # Who the local login is. Change it (for one process) to try AIm as a fresh user without touching yours.
+    local_user_sub: str = "local|developer"
     local_user_role: str = "admin"
     auth0_domain: str = ""
     api_audience: str = ""
@@ -69,6 +71,9 @@ class Settings(BaseSettings):
     # ===== Database (app connects as a NON-owner role so row-level security always applies) =====
     db_url: str = "postgresql+psycopg://pilot_app:pilot_app@localhost:5432/pilot"
     db_migration_url: str = "postgresql+psycopg://pilot_owner:pilot_owner@localhost:5432/pilot"
+    # Connect over IPv4 only (db/connect_retry.ipv4_hostaddr): for a network whose IPv6 is broken, where
+    # every connection otherwise waits for the IPv6 addresses to time out first.
+    db_force_ipv4: bool = False
     embed_dim: int = 1536
 
     # ===== AI models (SMART: Safety review, Clarifier, Curriculum, Critic · FAST: Router, chat) =====
@@ -76,10 +81,26 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     llm_model_smart: str = "gpt-5-mini"
     llm_model_fast: str = "gpt-5-mini"
+    # The Critic (it runs while the plan is already on screen): empty = the SMART model. The cheapest
+    # model that keeps plan_quality >= 80% in evaluation/run_evals.py: gpt-5-nano (93.1%, 11 Dec 2026).
+    llm_model_critic: str = "gpt-5-nano"
+    llm_critic_effort: str = "minimal"
     embedding_model: str = "text-embedding-3-small"
     chat_reasoning_effort: str = "low"
     chat_agent_planner_effort: str = "medium"
     provider_requests_per_minute: int = 60
+    # "Explore a demo" (core/demo.py): a read-only demo account, no sign-up. Off unless DEMO_ENABLED=true;
+    # DEMO_TOKEN_SECRET (32+ characters) signs the short-lived demo tokens.
+    demo_enabled: bool = False
+    demo_token_secret: str = ""
+    demo_token_minutes: int = Field(default=120, ge=5, le=720)
+    # Abuse protection (core/abuse_guard.py): requests per minute per IP, and the largest request body.
+    rate_limit_per_minute: int = Field(default=300, ge=1)
+    rate_limit_public_per_minute: int = Field(default=60, ge=1)
+    rate_limit_account_per_minute: int = Field(default=20, ge=1)
+    max_body_bytes: int = Field(default=1_000_000, ge=1024)
+    # X-Forwarded-For entries added by our own proxies (Render adds 1); 0 = use the socket address.
+    trusted_proxy_hops: int = Field(default=1, ge=0)
     # Cost guard (core/usage_limit.py): paid model calls per day; 0 = off (refused in production).
     ai_calls_per_user_per_day: int = Field(default=150, ge=0)
     ai_calls_per_day: int = Field(default=1500, ge=0)
@@ -95,10 +116,24 @@ class Settings(BaseSettings):
     open_web_searches_per_minute: int = 10
 
     # ===== Voice ("Talk to AIm"; the button is hidden unless this is true) =====
+    # ElevenLabs Scribe hears (single-use tokens minted by this backend only) and TTS speaks; AIm's
+    # own chat stays the brain. The API key never reaches the browser.
     elevenlabs_enabled: bool = False
+    elevenlabs_api_key: str = ""
+    elevenlabs_agent_id: str = ""  # optional: only for a signed agent URL (not used by the app yet)
+    elevenlabs_voice_id: str = ""  # without it AIm listens but does not speak
+    elevenlabs_stt_model: str = "scribe_v2_realtime"
+    elevenlabs_tts_model: str = "eleven_flash_v2_5"
+    elevenlabs_tts_output_format: str = "mp3_44100_64"
+    elevenlabs_auto_speak: bool = False  # speak every reply while voice is on (else only on tap)
+    voice_chars_per_user_per_day: int = Field(default=2000, ge=0)  # spoken characters; 0 = off
+    voice_chars_per_day: int = Field(default=20000, ge=0)  # everyone together
 
     # ===== Plan images (Unsplash; without a key, a built-in illustration per goal type) =====
     unsplash_access_key: str = ""
+    unsplash_requests_per_hour: int = Field(
+        default=40, ge=0
+    )  # the demo key allows 50; cached answers are free
 
     # ===== RAG =====
     retrieval_candidate_k: int = 24
@@ -181,6 +216,8 @@ class Settings(BaseSettings):
         if not self.is_production:
             return []
         problems: list[str] = []
+        if self.demo_enabled and len(self.demo_token_secret) < 32:
+            problems.append("DEMO_TOKEN_SECRET must be at least 32 characters when DEMO_ENABLED=true")
         if self.auth_mode != "auth0":
             problems.append("AUTH_MODE must be auth0 (the local sign-in is for development only)")
         if not self.auth0_domain or not self.api_audience:
@@ -209,6 +246,14 @@ class Settings(BaseSettings):
             problems.append(
                 "AI_CALLS_PER_USER_PER_DAY and AI_CALLS_PER_DAY must be above 0 (the cost guard must be on)"
             )
+        if self.elevenlabs_enabled and (
+            not self.voice_chars_per_user_per_day or not self.voice_chars_per_day
+        ):
+            problems.append(
+                "VOICE_CHARS_PER_USER_PER_DAY and VOICE_CHARS_PER_DAY must be above 0 with voice on"
+            )
+        if self.elevenlabs_enabled and not self.elevenlabs_api_key:
+            problems.append("ELEVENLABS_API_KEY must be set when ELEVENLABS_ENABLED is true")
         if self.bootstrap_demo_data:
             problems.append("BOOTSTRAP_DEMO_DATA must be false")
         if self.redis_ready and not self.redis_url.startswith("rediss://"):

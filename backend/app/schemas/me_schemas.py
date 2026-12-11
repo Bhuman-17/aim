@@ -76,9 +76,16 @@ class PreferencesUpdate(BaseModel):
         return self
 
 
+class ProfileUpdate(BaseModel):
+    """What the user may change about themselves: the name AIm calls them (never an email)."""
+
+    display_name: str = Field(min_length=1, max_length=60)
+
+
 class MeOut(BaseModel):
     id: uuid.UUID
-    display_name: str | None
+    display_name: str | None  # never an email (skills/display_name.py); None = ask once
+    needs_name: bool = False  # show "What should AIm call you?"
     email: str | None
     timezone: str
     terms_accepted_at: datetime | None  # None = show the consent screen first

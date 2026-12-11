@@ -2,10 +2,10 @@
 // and the role badge on the user card.
 import { screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
+import { chatApi } from "../../api/chatApi";
 import { meApi } from "../../api/pilotApi";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import type { Me } from "../../types/api";
-import { rememberChat } from "../../utils/recentChats";
 import { AppLayout } from "./AppLayout";
 
 const me = (extra: Partial<Me>): Me => ({
@@ -39,11 +39,15 @@ beforeEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   vi.spyOn(meApi, "notifications").mockResolvedValue({ unread: 0, items: [] });
+  vi.spyOn(chatApi, "list").mockResolvedValue([]);
 });
 
 test("a user sees the main pages and recent chats, but no Operations", async () => {
   vi.spyOn(meApi, "get").mockResolvedValue(me({ roles: [] }));
-  rememberChat("u1:t1", "Plan my sister's wedding");
+  const at = "2026-12-10T10:00:00Z";
+  vi.spyOn(chatApi, "list").mockResolvedValue([
+    { thread_id: "u1:t1", title: "Sister's wedding, 14 Feb", title_source: "auto", goal_id: null, created_at: at, updated_at: at },
+  ]);
   renderWithProviders(<AppLayout />);
 
   const nav = within(screen.getByRole("navigation", { name: "Main" }));
@@ -52,7 +56,8 @@ test("a user sees the main pages and recent chats, but no Operations", async () 
   }
   expect(await screen.findByText("user-aim")).toBeInTheDocument();
   expect(nav.queryByRole("link", { name: "Operations" })).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Plan my sister's wedding" })).toHaveAttribute("href", "/chat?thread=u1%3At1");
+  expect(await screen.findByRole("link", { name: "Sister's wedding, 14 Feb" })).toHaveAttribute("href", "/chat?thread=u1%3At1");
+  expect(screen.getByRole("link", { name: "All chats" })).toHaveAttribute("href", "/chats");
 });
 
 test("an admin sees Operations and the admin badge", async () => {

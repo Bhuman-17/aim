@@ -13,15 +13,57 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agents.critic_agent import DONE_MESSAGE
-from app.agents.schemas import Intent, NotesAnswer, RefuseCategory, RouterDecision, SafetyVerdict, Verdict
+from app.agents.llm import ModerationResult
+from app.agents.schemas import (
+    CriticOutput,
+    Intent,
+    NotesAnswer,
+    RefuseCategory,
+    RouterDecision,
+    SafetyVerdict,
+    Verdict,
+)
 from app.core.disclaimers import REFUSAL
 from app.core.user_context import UserContext
 from app.schemas.chat_schemas import ChatMessageIn, PlanPreviewOut, ResumeIn
 from app.services import chat_service
 from tests.fakes.fake_llm import FakeLlm, FakeNotes, FakePassage, FakeSearch
-from tests.unit.agents.test_graph import planner_script
+from tests.unit.agents.test_graph import STEPS, planner_script
 
 USER = uuid.UUID("11111111-1111-1111-1111-111111111111")
+
+
+def _fake_chat_tables(monkeypatch):
+    """chats / chat_items (migration 0016) in memory: thread_id -> SimpleNamespace(chat, items)."""
+    repo = chat_service.chat_history_service.chat_repository
+    store: dict[str, SimpleNamespace] = {}
+
+    def create_chat(db, thread_id, user_id, title, now):
+        chat = SimpleNamespace(
+            thread_id=thread_id,
+            user_id=user_id,
+            title=title,
+            title_source="auto",
+            goal_id=None,
+            created_at=now,
+            updated_at=now,
+            items=[],
+        )
+        store[thread_id] = chat
+        return chat
+
+    def add_items(db, chat, items, now):
+        chat.items.extend(SimpleNamespace(kind=k, payload=p, created_at=now) for k, p in items)
+        chat.updated_at = now
+
+    monkeypatch.setattr(repo, "get_chat", lambda db, thread_id: store.get(thread_id))
+    monkeypatch.setattr(repo, "create_chat", create_chat)
+    monkeypatch.setattr(repo, "add_items", add_items)
+    monkeypatch.setattr(
+        repo, "items", lambda db, thread_id: store[thread_id].items if thread_id in store else []
+    )
+    monkeypatch.setattr(repo, "delete_chat", lambda db, thread_id: store.pop(thread_id, None) is not None)
+    return store
 
 
 @pytest.fixture()
@@ -58,6 +100,7 @@ def env(monkeypatch):
         return uuid.UUID("22222222-2222-2222-2222-222222222222")
 
     monkeypatch.setattr(chat_service.plan_service, "approve_plan", approve)
+    chats = _fake_chat_tables(monkeypatch)
     saver = InMemorySaver()
 
     @contextmanager
@@ -92,6 +135,7 @@ def env(monkeypatch):
         llm=llm,
         saver=saver,
         open_during_model_calls=open_during_model_calls,
+        chats=chats,
     )
 
 
@@ -163,6 +207,47 @@ def test_history_after_a_refresh_shows_messages_and_pending_questions_then_the_p
     calls_before = len(env.llm.calls)
     _history(env, thread)
     assert len(env.llm.calls) == calls_before
+
+
+def test_the_transcript_keeps_questions_answers_and_the_plan_in_order_with_a_title(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+
+    history = _history(env, thread)
+    kinds = [i.kind for i in history.items]
+    assert kinds[0] == "user" and history.items[0].payload["text"] == "Crack GATE"
+    assert kinds.index("questions") < kinds.index("answers") < kinds.index("plan")
+    picked = next(i for i in history.items if i.kind == "answers").payload["answers"]
+    assert picked == {"deadline": "2027-02-01", "level": "beginner"}
+    # the title follows the plan, with the deadline the user gave (not a date from the model)
+    assert history.title is not None and history.title.endswith(", by 1 Feb") and len(history.title) <= 40
+
+    events(chat_service.stream_resume(env.open_ctx, thread, ResumeIn(approve=True), **env.kwargs))
+    booked = _history(env, thread).items[-1]
+    assert booked.kind in ("booked", "assistant")
+    assert env.chats[thread].goal_id == uuid.UUID("22222222-2222-2222-2222-222222222222")
+
+
+def test_deleting_a_chat_removes_its_transcript_and_checkpoints(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+
+    @contextmanager
+    def saver(_uid):
+        yield env.saver
+
+    chat_service.delete_chat(UserContext(db=None, user_id=USER), thread, checkpointer=saver)  # type: ignore[arg-type]
+    assert thread not in env.chats
+    with pytest.raises(chat_service.NotFoundError):
+        _history(env, thread)
+    with pytest.raises(chat_service.NotFoundError):
+        chat_service.delete_chat(UserContext(db=None, user_id=USER), thread, checkpointer=saver)  # type: ignore[arg-type]
 
 
 def test_history_of_someone_elses_or_an_unknown_thread_is_not_found(env):
@@ -250,3 +335,51 @@ def test_a_refused_message_reaches_the_review_queue_as_its_category_only(env, mo
     out = events(chat_service.stream_message(env.open_ctx, body, **env.kwargs, notes=lambda _open: None))
     assert any(kind == "message" and data["text"].startswith(REFUSAL) for kind, data in out)
     assert logged == ["exam_cheating"]
+
+
+def test_the_fix_up_pass_says_what_it_is_doing():
+    from app.services.chat_service import fixing_label
+
+    assert fixing_label("Step 2 has no source.\nStep 4 is too big.\n") == (
+        "Improving the plan: fixing 2 things the check found"
+    )
+    assert fixing_label("") == "Improving the plan: fixing what the check found"
+
+
+def _to_plan(env):
+    first = events(
+        chat_service.stream_message(env.open_ctx, ChatMessageIn(message="Crack GATE"), **env.kwargs)
+    )
+    thread = first[-1][1]["thread_id"]
+    answers = ResumeIn(answers={"deadline": "2027-02-01", "level": "beginner"})
+    return thread, events(chat_service.stream_resume(env.open_ctx, thread, answers, **env.kwargs))
+
+
+def test_the_plan_shows_while_the_critic_checks_it_then_the_checked_plan_follows(env):
+    """Decision 3 (11 Dec 2026): a usable plan as soon as the Planner finishes."""
+    thread, second = _to_plan(env)
+    plans = [data for name, data in second if name == "plan"]
+    assert [p["checking"] for p in plans] == [True, False]
+    assert plans[1]["improved"] is False
+    names = [name for name, _ in second]
+    assert names.index("plan") < names.index("status", names.index("plan"))  # "Checking sources and safety"
+    assert ("status", {"step": chat_service.CHECKING_LABEL}) in second
+    kept = [i.kind for i in env.chats[thread].items]
+    assert kept.count("plan") == 1  # only the checked plan stays in the transcript
+
+
+def test_a_plan_moderation_flags_waits_for_the_critic(env):
+    env.llm.moderation = lambda text: ModerationResult(flagged="Cover my tracks" in text)
+    env.llm.script["CurriculumOutput"] = [STEPS.model_copy(update={"title": "Cover my tracks"})]
+    _, second = _to_plan(env)
+    assert [p["checking"] for name, p in second if name == "plan"] == [False]
+
+
+def test_after_a_fix_up_pass_the_plan_says_improved(env):
+    fix = CriticOutput(
+        approved=False, unsafe=False, must_revise=True, issues=["Step 2 is wrong"], failing_steps=[2]
+    )
+    env.llm.script["CriticOutput"] = [fix, CriticOutput(approved=True, unsafe=False)]
+    _, second = _to_plan(env)
+    plans = [data for name, data in second if name == "plan"]
+    assert [p["checking"] for p in plans] == [True, False] and plans[-1]["improved"] is True

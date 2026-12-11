@@ -29,7 +29,7 @@ from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
-from app.db.connect_retry import connect_with_retry
+from app.db.connect_retry import connect_with_retry, ipv4_hostaddr
 
 log = logging.getLogger(__name__)
 
@@ -46,12 +46,16 @@ def get_engine() -> Engine:
 
 
 def add_connect_retry(engine: Engine) -> None:
-    """Retry a failed *connect* (Neon waking up, a one-off DNS failure); see db/connect_retry.py."""
+    """Retry a failed *connect* (Neon waking up, a one-off DNS failure), and with DB_FORCE_IPV4 connect
+    over IPv4 (a network whose IPv6 is broken); see db/connect_retry.py."""
+
+    force_ipv4 = get_settings().db_force_ipv4
 
     @event.listens_for(engine, "do_connect")
     def _connect(dialect: Any, conn_rec: Any, cargs: Any, cparams: Any) -> Any:
+        params = ipv4_hostaddr(cparams) if force_ipv4 else cparams
         return connect_with_retry(
-            lambda: dialect.loaded_dbapi.connect(*cargs, **cparams),
+            lambda: dialect.loaded_dbapi.connect(*cargs, **params),
             retry_on=(psycopg.OperationalError,),
         )
 

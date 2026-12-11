@@ -75,3 +75,12 @@ def test_nothing_is_booked_before_start_after():
     inputs = PlanInputs(Shape.ROUTINE, SkillLevel.BEGINNER, sessions_per_week=3, weeks=4)
     out = compute_schedule(plan, inputs, evenings(28), FocusLevel.LOW, 2, NOW, TZ)
     assert out.sessions and all(block.start.date() >= date(2026, 12, 14) for _, block in out.sessions)
+
+
+def test_a_rest_week_moves_the_routine_instead_of_losing_week_one():
+    # E14 bug 4: with a rest week, week 1's sessions had no room and the plan "didn't fit".
+    plan = {**draft("routine"), "start_after": "2026-12-14"}
+    inputs = PlanInputs(Shape.ROUTINE, SkillLevel.BEGINNER, sessions_per_week=3, weeks=4)
+    out = compute_schedule(plan, inputs, evenings(35), FocusLevel.LOW, 2, NOW, TZ)
+    assert out.leftover_minutes == 0 and len(out.sessions) == 12
+    assert out.ends_on == datetime(2026, 12, 14, tzinfo=TZ) + timedelta(days=28)

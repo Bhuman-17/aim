@@ -49,3 +49,24 @@ def test_indian_grouping():
         "₹2,00,000",
         "₹1,23,45,678",
     )
+
+
+def test_a_negated_injury_is_not_an_injury() -> None:
+    """E14 bug 4: the tap answer "No injuries, outdoor runs" booked a week of rest."""
+    from app.skills.care_rules import has_injury
+
+    for fine in [
+        "No injuries, outdoor runs",
+        "no pain at all",
+        "I'm not injured",
+        "injury-free",
+        "without any pain",
+    ]:
+        assert not has_injury([fine]), fine
+    for hurt in [
+        "my knee hurts",
+        "No injuries but my ankle is swollen",
+        "sprained ankle last week",
+        "Knee/ankle issues, pain",
+    ]:
+        assert has_injury([hurt]), hurt

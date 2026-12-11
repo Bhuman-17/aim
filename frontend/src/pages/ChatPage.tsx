@@ -3,16 +3,20 @@
 // Notes (PDFs) attached with the picker go with every message until detached. With exactly one
 // attached and its PDF kept, every "[p. N]" in AIm's answers opens that PDF at page N.
 // Phones: one column. Laptops (≥1024 px): the plan preview sits beside the conversation.
-// ?thread=ID opens a recent chat, ?new=... starts a new one; a message handed over from the Home
+// ?thread=ID opens a past chat with its whole history (answered question cards, earlier plan cards),
+// ?new=... starts a new one; a message handed over from the Home
 // composer (router state) is sent once. "Here's what I picked up" shows what AIm understood.
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ChatReplan } from "../components/chat/ChatReplan";
 import { NotesPicker } from "../components/chat/NotesPicker";
 import { FeedbackButtons } from "../components/chat/FeedbackButtons";
 import { Animation, Celebration } from "../components/common/Animation";
 import { PlanPreviewCard } from "../components/chat/PlanPreviewCard";
 import { QuestionCard } from "../components/chat/QuestionCard";
+import { VoiceButton, type SpokenReply } from "../components/chat/VoiceButton";
+import { isApproval, planLine } from "../utils/voiceCommands";
+import { AnsweredCard, PastPlanCard, ReplanNote } from "../components/chat/TranscriptCards";
 import { CitedText } from "../components/notes/NoteCitation";
 import { useChat } from "../hooks/useChat";
 
@@ -41,6 +45,21 @@ export function ChatPage() {
 
 function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean }) {
   const chat = useChat({ thread, fresh });
+  const lastAnsweredId = [...chat.entries].reverse().find((e) => e.type === "answered")?.id;
+  // "Talk to AIm": what was said goes to the chat like typed text; a clear "approve" approves the
+  // waiting plan (the same as the button). The newest thing AIm said is what it speaks.
+  const onSaid = (said: string) => {
+    if (chat.plan && !chat.plan.checking && isApproval(said)) void chat.approve();
+    else void chat.send(said, attached);
+  };
+  const lastReply = [...chat.entries].reverse().find((e) => e.type === "text" && e.role === "assistant");
+  const spokenReply: SpokenReply | null = chat.plan
+    ? { id: `plan-${chat.plan.title}-${chat.plan.steps.length}`, text: planLine(chat.plan.title, chat.plan.steps.length, chat.plan.fits) }
+    : chat.questions
+      ? { id: `q-${chat.questions.map((q) => q.id).join()}`, text: `A few quick questions. ${chat.questions.map((q) => q.text).join(" ")} Tap your answers.` }
+      : lastReply?.type === "text"
+        ? { id: lastReply.id, text: lastReply.text }
+        : null;
   const location = useLocation();
   const navigate = useNavigate();
   const handed = useRef(false);
@@ -52,7 +71,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
     // "Reduce motion" users get a jump, not an animation (and a moving target can't be tapped mid-scroll).
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     endRef.current?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "end" });
-  }, [chat.lines.length, chat.questions, chat.plan, chat.status]);
+  }, [chat.entries.length, chat.questions, chat.plan, chat.status]);
 
   // A message typed on the Home page: send it once, then drop it so a refresh doesn't resend.
   const handedMessage = (location.state as { message?: string } | null)?.message;
@@ -71,16 +90,19 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
   return (
     <div className={`mx-auto grid gap-6 ${chat.plan ? "max-w-[1200px] lg:grid-cols-2" : "max-w-2xl"}`}>
       <section aria-label="Conversation" className="flex min-w-0 flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Chat</h1>
-          {chat.lines.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold">Chat</h1>
+            {chat.title && <p className="truncate text-sm text-muted">{chat.title}</p>}
+          </div>
+          {chat.entries.length > 0 && (
             <button className="min-h-11 px-2 text-sm text-muted underline" onClick={chat.startOver}>
               New conversation
             </button>
           )}
         </div>
 
-        {chat.lines.length === 0 && (
+        {chat.entries.length === 0 && (
           <div className="rounded-2xl border border-border bg-surface p-5">
             <p className="font-display text-xl font-semibold">
               What's your <span className="text-accent">AI</span>m?
@@ -102,25 +124,52 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
         )}
 
         <ul className="flex flex-col gap-3" aria-live="polite">
-          {chat.lines.map((line, index) => (
-            <li
-              key={line.id}
-              className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${
-                line.role === "user" ? "self-end bg-accent text-white" : "self-start border border-border bg-surface"
-              }`}
-            >
-              {line.role === "user" || attached.length !== 1 ? (
-                line.text
-              ) : (
-                <CitedText text={line.text} documentId={attached[0]} />
-              )}
-              {line.role === "assistant" && !chat.busy && (
-                <div className="mt-2 whitespace-normal">
-                  <FeedbackButtons kind="answer" excerpt={answerExcerpt(chat.lines, index)} />
-                </div>
-              )}
-            </li>
-          ))}
+          {chat.entries.map((entry) => {
+            if (entry.type === "answered")
+              return (
+                <li key={entry.id}>
+                  <AnsweredCard
+                    questions={entry.questions}
+                    answers={entry.answers}
+                    onChange={
+                      entry.id === lastAnsweredId && chat.plan && !chat.changing && !chat.busy ? chat.changeAnswers : undefined
+                    }
+                  />
+                </li>
+              );
+            if (entry.type === "plan")
+              return (
+                <li key={entry.id}>
+                  <PastPlanCard plan={entry.plan} outcome={entry.outcome} />
+                </li>
+              );
+            if (entry.type === "replan")
+              return (
+                <li key={entry.id} className="flex">
+                  <ReplanNote change={entry.change} />
+                </li>
+              );
+            const index = chat.lines.indexOf(entry);
+            return (
+              <li
+                key={entry.id}
+                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${
+                  entry.role === "user" ? "self-end bg-accent text-white" : "self-start border border-border bg-surface"
+                }`}
+              >
+                {entry.role === "user" || attached.length !== 1 ? (
+                  entry.text
+                ) : (
+                  <CitedText text={entry.text} documentId={attached[0]} />
+                )}
+                {entry.role === "assistant" && !chat.busy && (
+                  <div className="mt-2 whitespace-normal">
+                    <FeedbackButtons kind="answer" excerpt={answerExcerpt(chat.lines, index)} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
 
         {chat.pickedUp.length > 0 && (
@@ -142,7 +191,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
               const current = i === chat.steps.length - 1;
               return (
                 <li
-                  key={step}
+                  key={`${i}-${step}`} // a step can come back (the fix-up pass): the list only grows
                   className={`rounded-full border px-3 py-1 text-xs ${
                     current ? "aim-shim border-accent-line bg-accent-soft text-accent-ink" : "border-success-line bg-success-soft text-success-ink"
                   }`}
@@ -154,10 +203,10 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
           </ol>
         )}
         {chat.status && (
-          <p role="status" className="flex items-center gap-2 text-sm text-muted">
+          <div role="status" className="flex items-center gap-2 text-sm text-muted">
             <Animation name="plane" className="h-10 w-10 flex-none" />
             {chat.status}…
-          </p>
+          </div>
         )}
         <Celebration burst={chat.celebrate} />
         {chat.error && (
@@ -171,7 +220,16 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
           </p>
         )}
         {chat.replan && <ChatReplan key={chat.replan.id} change={chat.replan} onClose={chat.closeReplan} />}
-        {chat.questions && <QuestionCard questions={chat.questions} disabled={chat.busy} onSubmit={chat.answer} />}
+        {chat.questions && (
+          <QuestionCard
+            key={chat.changing ? "change" : "ask"}
+            questions={chat.questions}
+            disabled={chat.busy}
+            onSubmit={chat.answer}
+            initial={chat.changing ?? undefined}
+            onCancel={chat.changing ? chat.cancelChange : undefined}
+          />
+        )}
         {chat.plan && (
           <div className="lg:hidden">
             <PlanPreviewCard plan={chat.plan} disabled={chat.busy} onApprove={chat.approve} onChange={chat.change} />
@@ -198,6 +256,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
             placeholder={attached.length > 0 ? "Ask about your notes, or tell me a goal…" : "Tell me a goal…"}
             className="min-h-11 min-w-0 flex-1 rounded-xl px-3 outline-none"
           />
+          <VoiceButton onSaid={onSaid} reply={spokenReply} disabled={chat.busy} />
           <button
             disabled={chat.busy || !draft.trim()}
             className="min-h-11 rounded-xl bg-accent px-5 font-medium text-white disabled:opacity-50"

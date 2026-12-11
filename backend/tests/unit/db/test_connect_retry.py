@@ -51,3 +51,29 @@ def test_other_errors_are_not_retried():
 def test_attempts_must_be_positive():
     with pytest.raises(ValueError):
         connect_with_retry(lambda: "x", (TransientError,), attempts=0)
+
+
+def test_ipv4_hostaddr_adds_the_ipv4_address_and_keeps_the_host():
+    from app.db.connect_retry import ipv4_hostaddr
+
+    seen = {}
+
+    def resolve(host, port, family, kind):
+        seen.update(host=host, port=port, family=family)
+        return [(family, kind, 6, "", ("203.0.113.7", port))]
+
+    params = {"host": "ep-x.neon.tech", "port": 5432, "dbname": "pilot"}
+    out = ipv4_hostaddr(params, resolve=resolve)
+    assert out == {**params, "hostaddr": "203.0.113.7"}
+    assert seen["family"] == __import__("socket").AF_INET
+
+
+def test_ipv4_hostaddr_leaves_sockets_lists_and_failures_alone():
+    from app.db.connect_retry import ipv4_hostaddr
+
+    def boom(*_args):
+        raise OSError("no dns")
+
+    for params in ({"host": "/tmp/pg"}, {"host": "a,b"}, {"host": "h", "hostaddr": "1.2.3.4"}, {}):
+        assert ipv4_hostaddr(params, resolve=boom) == params
+    assert ipv4_hostaddr({"host": "h"}, resolve=boom) == {"host": "h"}

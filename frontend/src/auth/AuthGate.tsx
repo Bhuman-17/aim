@@ -1,5 +1,6 @@
 // AuthGate.tsx — Signs the user in before showing the app, and hands the token to apiClient.
-// Called by: main.tsx.  Calls: @auth0/auth0-react, api/apiClient.ts, pages/LandingPage.tsx (signed out).
+// Called by: main.tsx.  Calls: @auth0/auth0-react, api/apiClient.ts, pages/LandingPage.tsx (signed out),
+// auth/demo.ts + components/brand/DemoBanner.tsx ("Explore a demo": a read-only demo token, no Auth0).
 // Tested in: auth/AuthGate.test.tsx (Auth0 mocked).
 // VITE_AUTH_MODE=local skips Auth0 entirely (development only; the backend refuses it in production).
 //
@@ -11,9 +12,11 @@
 //    Auth0 application; docs/DEPLOY_CHECKLIST.md).
 
 import { Auth0Provider, useAuth0 } from "@auth0/auth0-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { setTokenGetter } from "../api/apiClient";
+import { DemoBanner } from "../components/brand/DemoBanner";
 import { LandingPage } from "../pages/LandingPage";
+import { DEMO_KEY, leaveDemo, readDemo, type DemoSession } from "./demo";
 import { setSignOut } from "./session";
 
 const AUTH_MODE = import.meta.env.VITE_AUTH_MODE ?? "local";
@@ -60,9 +63,32 @@ function Auth0Session({ children }: { children: ReactNode }) {
       loginWithRedirect({
         appState: { returnTo: window.location.pathname + window.location.search },
       });
-    return <LandingPage onSignIn={() => void signIn()} />;
+    const signUp = () => {
+      sessionStorage.removeItem(DEMO_KEY);
+      void loginWithRedirect({ authorizationParams: { screen_hint: "signup" } });
+    };
+    return (
+      <SignedOut onSignIn={() => void signIn()} onSignUp={signUp}>
+        {children}
+      </SignedOut>
+    );
   }
   return <>{children}</>;
+}
+
+/** Signed out: the landing page, or the read-only demo when this tab has a demo token. */
+export function SignedOut({ onSignIn, onSignUp, children }: { onSignIn: () => void; onSignUp: () => void; children: ReactNode }) {
+  const [demo, setDemo] = useState<DemoSession | null>(() => readDemo());
+  if (!demo) return <LandingPage onSignIn={onSignIn} onDemo={setDemo} />;
+  // Set before the children render, so their first requests already carry the demo token.
+  setTokenGetter(async () => readDemo()?.token ?? null);
+  setSignOut(leaveDemo);
+  return (
+    <>
+      <DemoBanner onSignUp={onSignUp} />
+      {children}
+    </>
+  );
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {

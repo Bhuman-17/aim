@@ -6,8 +6,9 @@ Calls:     httpx (already installed with the OpenAI SDK)
 Tested in: the evaluation runs
 
 A link counts as working on any 2xx/3xx answer. Results are cached per URL for the run. Some sites
-refuse automated requests (403/429); those are reported as "refused" and counted as broken, so the
-number is never rounded up.
+refuse automated requests (403/429); those count as broken, so the number is never rounded up, EXCEPT
+the known official sites that block bots but open in a browser (IRCTC, BLS, VFS, government visa and
+passport sites): the same list the app uses (app.integrations.link_check.BOT_BLOCKING_OFFICIAL).
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ from __future__ import annotations
 import threading
 
 import httpx
+
+from app.integrations.link_check import status_alive
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; aim-eval-linkcheck/1.0)"}
 
@@ -42,7 +45,7 @@ class LinkChecker:
         return code
 
     def broken(self, urls: list[str]) -> list[str]:
-        return [u for u in dict.fromkeys(urls) if not 200 <= self.status(u) < 400]
+        return [u for u in dict.fromkeys(urls) if not status_alive(u, self.status(u))]
 
     def checked(self) -> dict[str, int]:
         with self._lock:

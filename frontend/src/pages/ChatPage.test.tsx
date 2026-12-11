@@ -142,6 +142,45 @@ test("after a page refresh the conversation and the waiting plan are shown again
   expect(history).toHaveBeenCalledWith("u1:t1");
 });
 
+test("a past chat reopens with its title, the answered question card with my picks and the booked plan", async () => {
+  sessionStorage.setItem("aim.chat.thread", "u1:t2");
+  const at = "2026-12-10T10:00:00Z";
+  vi.spyOn(chatApi, "history").mockResolvedValue({
+    thread_id: "u1:t2",
+    lines: [{ role: "user", text: "Crack GATE" }],
+    questions: null,
+    round: 0,
+    plan: null,
+    goal_id: "g1",
+    title: "Crack GATE 2027, by 1 Feb",
+    items: [
+      { kind: "user", payload: { text: "Crack GATE" }, at },
+      {
+        kind: "questions",
+        payload: {
+          questions: [
+            { id: "level", text: "Where are you starting?", kind: "choice", allow_free_text: false, options: [{ label: "Beginner", value: "beginner" }, { label: "Revising", value: "revising" }] },
+          ],
+        },
+        at,
+      },
+      { kind: "answers", payload: { answers: { level: "revising" } }, at },
+      { kind: "plan", payload: PLAN as unknown as Record<string, unknown>, at },
+      { kind: "booked", payload: { goal_id: "g1" }, at },
+      { kind: "assistant", payload: { text: "Booked it." }, at },
+    ],
+  });
+  renderWithProviders(<ChatPage />);
+  expect(await screen.findByText("Crack GATE 2027, by 1 Feb")).toBeInTheDocument();
+  const answers = screen.getByRole("region", { name: "Your answers" });
+  expect(within(answers).getByText("Where are you starting?")).toBeInTheDocument();
+  expect(within(answers).getByText("Revising")).toBeInTheDocument();
+  expect(screen.getByText("Plan: Crack GATE 2027")).toBeInTheDocument();
+  expect(screen.getByText("Booked", { selector: "span" })).toBeInTheDocument();
+  expect(screen.getByText("Booked it.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Build my plan" })).not.toBeInTheDocument();
+});
+
 test("a conversation the server no longer knows is forgotten quietly", async () => {
   const { ApiError } = await import("../api/apiClient");
   sessionStorage.setItem("aim.chat.thread", "u1:gone");
@@ -241,8 +280,8 @@ test("multi-select questions send every picked option; picked-up facts and Book 
   expect(card.getByRole("link", { name: /Flights BOM → DXB/ })).toHaveAttribute("href", "https://www.google.com/travel/flights?q=x");
   expect(card.getByText("₹32,000")).toBeInTheDocument();
 
-  // the finished conversation is listed under Recent chats
-  expect(JSON.parse(localStorage.getItem("aim.chat.recent") ?? "[]")[0]).toMatchObject({ id: "u1:t9" });
+  // the answered question card stays in the conversation with the picks
+  expect(within(screen.getByRole("region", { name: "Your answers" })).getByText("Food, Shopping")).toBeInTheDocument();
 });
 
 test("'clear my day' shows the proposed moves with Approve, and approving applies them", async () => {
@@ -283,4 +322,117 @@ test("'clear my day' shows the proposed moves with Approve, and approving applie
   fireEvent.click(card.getByRole("button", { name: /Move them/ }));
   await waitFor(() => expect(act).toHaveBeenCalledWith("c1", "approve"));
   expect(await card.findByText("Moved 1 session")).toBeInTheDocument();
+});
+
+test("'Change my answers' reopens the card with my picks selected and asks for an updated plan", async () => {
+  const QUESTIONS = {
+    round: 1,
+    questions: [
+      {
+        id: "level",
+        text: "How much experience do you have?",
+        kind: "choice" as const,
+        allow_free_text: true,
+        options: [
+          { label: "New to this", value: "beginner" },
+          { label: "Confident", value: "advanced" },
+        ],
+      },
+    ],
+  };
+  vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "questions", data: QUESTIONS },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: null } },
+    ]),
+  );
+  const resume = vi.spyOn(chatApi, "resume").mockImplementation(
+    emit([
+      { event: "plan", data: PLAN },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: null } },
+    ]),
+  );
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Crack GATE" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "New to this" }));
+  fireEvent.click(screen.getByRole("button", { name: "Build my plan" }));
+  await screen.findAllByRole("article", { name: "Plan preview" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Change my answers" }));
+  expect(screen.getByRole("button", { name: "New to this" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Confident" }));
+  fireEvent.click(screen.getByRole("button", { name: "Update my plan" }));
+  expect(resume).toHaveBeenLastCalledWith("u1:t1", { answers: { level: "advanced" } }, expect.any(Function));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Update my plan" })).not.toBeInTheDocument());
+});
+
+test("questions can be answered as soon as 'done' arrives, even while the stream is still open", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation(async (...args: unknown[]) => {
+    const onEvent = args.find((a) => typeof a === "function") as (e: ChatEvent) => void;
+    onEvent({
+      event: "questions",
+      data: {
+        round: 1,
+        questions: [{ id: "level", text: "Level?", kind: "choice", allow_free_text: false, options: [{ label: "New", value: "beginner" }, { label: "Some", value: "intermediate" }] }],
+      },
+    });
+    onEvent({ event: "done", data: { thread_id: "u1:t1", goal_id: null } });
+    await new Promise(() => {}); // the server is still noting facts for memory on this stream
+  });
+  const resume = vi.spyOn(chatApi, "resume").mockImplementation(emit([{ event: "done", data: { thread_id: "u1:t1", goal_id: null } }]));
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Crack GATE" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "New" }));
+  const build = screen.getByRole("button", { name: "Build my plan" });
+  expect(build).toBeEnabled();
+  fireEvent.click(build);
+  await waitFor(() => expect(resume).toHaveBeenCalled());
+});
+
+test("the working line is not a paragraph, so the animation inside it is valid HTML (E14 bug 1)", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation((...args: unknown[]) => {
+    const onEvent = args.find((a) => typeof a === "function") as (e: ChatEvent) => void;
+    onEvent({ event: "status", data: { step: "Checking your request" } });
+    return new Promise(() => {}); // the stream stays open, so the working line stays
+  });
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Run 5 km" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const status = await screen.findByText("Checking your request…");
+  expect(status.closest('[role="status"]')).toBe(status);
+  expect(status.tagName).toBe("DIV");
+  expect(status.closest("p")).toBeNull();
+});
+
+test("a step that comes back (the fix-up pass) is shown again without a duplicate key (E14 bug 3)", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(chatApi, "send").mockImplementation((...args: unknown[]) => {
+    const onEvent = args.find((a) => typeof a === "function") as (e: ChatEvent) => void;
+    for (const step of ["Building your plan", "Checking the plan", "Building your plan"]) onEvent({ event: "status", data: { step } });
+    return new Promise(() => {});
+  });
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "Run 5 km" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("Building your plan…");
+  const steps = within(screen.getByRole("list", { name: "What AIm is doing" })).getAllByRole("listitem");
+  expect(steps.map((li) => li.textContent)).toEqual(["✓ Building your plan", "✓ Checking the plan", "Building your plan"]);
+  expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+});
+
+test("the early plan shows at once; a refusal from the check takes it away", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "plan", data: { ...PLAN, checking: true } },
+      { event: "message", data: { text: "I can't help plan that." } },
+      { event: "done", data: { thread_id: "u1:t1", goal_id: null } },
+    ]),
+  );
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "x" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("I can't help plan that.")).toBeInTheDocument();
+  expect(screen.queryAllByRole("article", { name: "Plan preview" })).toHaveLength(0);
 });

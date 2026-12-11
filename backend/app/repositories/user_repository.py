@@ -52,6 +52,12 @@ def update_preferences(db: Session, preference: Preference, changes: dict[str, o
     return preference
 
 
+def set_display_name(db: Session, user: User, name: str) -> User:
+    user.display_name = name
+    db.flush()
+    return user
+
+
 def set_terms_accepted(db: Session, user: User, accepted_at: datetime) -> User:
     user.terms_accepted_at = accepted_at
     db.flush()

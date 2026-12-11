@@ -3,7 +3,8 @@ using the conversation for context.
 
 - new_goal: they want help planning something new ("I want to...", "help me prepare for...",
   "plan my wedding", "six-pack by June").
-- edit_plan: change an existing plan ("move my study sessions", "make it lighter", "push the deadline").
+- edit_plan: change an existing plan ("move my study sessions", "make it lighter", "push the deadline",
+  "make it cheaper", "move it to January", "add a desert safari" when a plan was already made in this chat).
 - quick_event: tell AIm about a one-off busy time ("I'm busy 3-5 today", "doctor at 4 tomorrow").
 - check_in: report progress on a session ("done with chapter 2", "skipped today's run").
 - progress_question: ask about their own progress or time ("am I on track?", "how am I doing?",

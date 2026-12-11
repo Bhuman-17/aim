@@ -44,8 +44,9 @@ import logging
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
+from datetime import date
 from functools import lru_cache
-from typing import Any
+from typing import Any, cast
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
@@ -66,13 +67,16 @@ from app.integrations.web_search import WebSearch, build_web_search
 from app.repositories import goal_repository, user_repository
 from app.schemas.chat_schemas import ChatHistoryOut, ChatLineOut, ChatMessageIn, ResumeIn
 from app.services import (
+    chat_history_service,
     document_service,
+    goal_edit_service,
     insights_service,
     memory_service,
     plan_service,
     replan_service,
     review_service,
 )
+from app.skills.trace_mask import mask_for_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +94,9 @@ NODE_LABELS = {
     "replan": "Finding new times",
 }
 
+# While the early plan is on screen and the Critic checks it.
+CHECKING_LABEL = "Checking sources and safety (you can read the plan)"
+
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
 Checkpointer = Callable[[uuid.UUID], AbstractContextManager[BaseCheckpointSaver[Any]]]
 NotesFactory = Callable[[OpenContext], NotesSearch]
@@ -97,6 +104,12 @@ NotesFactory = Callable[[OpenContext], NotesSearch]
 
 def default_notes(open_ctx: OpenContext) -> NotesSearch:
     return document_service.NotesSearcher(open_ctx)
+
+
+def langfuse_mask(app_env: str) -> Callable[..., Any] | None:
+    """Full text in traces only in development (for evals); everywhere else no emails, phones, names or
+    long user text (skills/trace_mask.py, decision of 11 Dec 2026)."""
+    return None if app_env == "development" else mask_for_tracing
 
 
 @lru_cache
@@ -111,6 +124,7 @@ def _langfuse_ready() -> bool:
         secret_key=settings.langfuse_secret_key,
         base_url=settings.langfuse_base_url,
         environment=settings.app_env,
+        mask=langfuse_mask(settings.app_env),
     )
     return True
 
@@ -179,8 +193,11 @@ def _run(
 ) -> Iterator[str]:
     try:
         goal_id: str | None = None
+        turn = chat_history_service.Turn()
         if resume is not None and resume.approve:
             goal_id = _book_approved_plan(open_ctx, thread_id or "", checkpointer)  # committed first
+            turn.goal_id = goal_id
+            turn.add("booked", {"goal_id": goal_id})
         # A short transaction for the checks; it is closed again BEFORE any model call, so no
         # database transaction (and pooled connection) is held while the model thinks.
         with open_ctx() as ctx:
@@ -204,6 +221,13 @@ def _run(
             )
         # The checkpointer has its own autocommit connection: each checkpoint is written at once.
         text = clean_message(message or "") if resume is None else ""  # a refused message stops here
+        if resume is None:
+            turn.first_message = text
+            turn.add("user", {"text": text})
+        elif resume.answers is not None:
+            turn.add("answers", {"answers": {k: clean_message(v) for k, v in resume.answers.items()}})
+        elif not resume.approve and resume.feedback:
+            turn.add("user", {"text": clean_message(resume.feedback), "change_request": True})
         # the checks passed: show progress at once, before the first model call
         yield sse(
             "status", {"step": "Reading your message" if resume is None else "Picking up where we left off"}
@@ -220,7 +244,15 @@ def _run(
                 graph_input = Command(resume={"approved": True, "goal_id": goal_id})
             else:
                 graph_input = _resume_command(graph, config, resume)
-            yield from _stream(open_ctx, graph, graph_input, config)
+            for event, data in _stream(open_ctx, graph, graph_input, config):
+                _keep(turn, event, data)
+                yield sse(event, data)
+            values = graph.get_state(cast(RunnableConfig, config)).values
+            user_text = " ".join(
+                str(m.content) for m in values.get("messages", []) if isinstance(m, HumanMessage)
+            )
+            facts = {**(values.get("answers") or {}), **(values.get("extracted") or {})}  # the user's own
+            chat_history_service.record(open_ctx, thread, turn, facts, user_text)
             yield sse("done", {"thread_id": thread, "goal_id": goal_id})
             if resume is None and _allowed(graph, config):
                 memory_service.remember(open_ctx, deps.llm, text)
@@ -264,6 +296,8 @@ def get_history(
         lines=lines,
         goal_id=values.get("goal_id"),
         picked_up=picked_up(values.get("extracted") or {}),
+        title=chat_history_service.get_title(ctx, thread),
+        items=chat_history_service.transcript(ctx, thread),
     )
     if pending and pending.get("type") == "questions":
         history.questions = pending["questions"]
@@ -272,6 +306,18 @@ def get_history(
         answers, care, flags = values.get("answers", {}), pending.get("care_area"), pending.get("flags", [])
         history.plan = plan_service.build_preview(ctx, pending["draft"], answers, care, flags)
     return history
+
+
+def delete_chat(ctx: UserContext, thread_id: str, checkpointer: Checkpointer = user_checkpointer) -> None:
+    """Delete a conversation: its title and transcript, and the graph's checkpoints (all under RLS)."""
+    thread = _own_thread(ctx, thread_id)
+    found = chat_history_service.delete(ctx, thread)
+    with checkpointer(ctx.user_id) as saver:
+        config: RunnableConfig = {"configurable": {"thread_id": thread}}
+        had_state = bool(build_graph(saver).get_state(config).values)
+        saver.delete_thread(thread)
+    if not (found or had_state):
+        raise NotFoundError("Conversation")
 
 
 def _book_approved_plan(open_ctx: OpenContext, thread_id: str, checkpointer: Checkpointer) -> str:
@@ -284,10 +330,25 @@ def _book_approved_plan(open_ctx: OpenContext, thread_id: str, checkpointer: Che
             pending, values = _pending_interrupt(build_graph(saver), config)
             if pending.get("type") != "plan":
                 raise ValidationFailedError("The conversation isn't waiting for a plan decision.")
+            booked = values.get("goal_id")
+            if booked:  # this chat's plan is already booked: the new plan changes it (undo on the Goal page)
+                revision = goal_edit_service.propose_from_draft(
+                    ctx, uuid.UUID(str(booked)), pending["draft"], _deadline_day(values.get("answers", {}))
+                )
+                goal_edit_service.approve(ctx, revision.id)
+                return str(booked)
             goal_id = plan_service.approve_plan(
                 ctx, pending["draft"], values.get("answers", {}), values.get("questions_asked", [])
             )
     return str(goal_id)
+
+
+def _deadline_day(answers: dict[str, Any]) -> date | None:
+    """The deadline the user answered, if it is a plain date (a changed answer moves the booked plan)."""
+    try:
+        return date.fromisoformat(str(answers.get("deadline", ""))[:10])
+    except ValueError:
+        return None
 
 
 def _require_terms(ctx: UserContext) -> None:
@@ -359,7 +420,7 @@ def _pending_interrupt(graph: Any, config: dict[str, Any]) -> tuple[dict[str, An
 def _resume_command(graph: Any, config: dict[str, Any], resume: ResumeIn) -> Command[Any]:
     pending, _ = _pending_interrupt(graph, config)
     if resume.answers is not None:
-        if pending.get("type") != "questions":
+        if pending.get("type") not in ("questions", "plan"):  # at the plan: "Change my answers"
             raise ValidationFailedError("The conversation isn't waiting for answers.")
         return Command(resume={"answers": {k: clean_message(v) for k, v in resume.answers.items()}})
     if pending.get("type") != "plan":
@@ -367,22 +428,58 @@ def _resume_command(graph: Any, config: dict[str, Any], resume: ResumeIn) -> Com
     return Command(resume={"approved": False, "feedback": clean_message(resume.feedback or "")})
 
 
-def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[str, Any]) -> Iterator[str]:
+# What the transcript keeps of each streamed event (status lines are not kept).
+TRANSCRIPT_KIND = {
+    "message": "assistant",
+    "questions": "questions",
+    "plan": "plan",
+    "plan_change": "plan_change",
+    "picked_up": "picked_up",
+}
+
+
+def _keep(turn: chat_history_service.Turn, event: str, data: dict[str, Any]) -> None:
+    kind = TRANSCRIPT_KIND.get(event)
+    if kind is None or (event == "plan" and data.get("checking")):
+        return  # the early plan is replaced by the checked one; only that one is kept
+    turn.add(kind, data)
+    if event == "plan":
+        turn.plan_title = str(data.get("title") or "") or None
+
+
+Event = tuple[str, dict[str, Any]]
+
+
+def fixing_label(note: str) -> str:
+    """The progress line while the plan's one fix-up pass runs (it can take 20-30 s: say why)."""
+    count = len([line for line in note.splitlines() if line.strip()])
+    if count <= 1:
+        return "Improving the plan: fixing what the check found"
+    return f"Improving the plan: fixing {count} things the check found"
+
+
+def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[str, Any]) -> Iterator[Event]:
     for chunk in graph.stream(graph_input, config, stream_mode="updates"):
         for node, update in chunk.items():
             if node == "__interrupt__":
                 for pending in update:
                     yield _interrupt_event(open_ctx, graph, config, pending.value)
                 continue
-            if node in NODE_LABELS:
-                yield sse("status", {"step": NODE_LABELS[node]})
+            if node == "early_screen" and (update or {}).get("early_preview"):
+                yield _plan_event(open_ctx, graph, config, checking=True)
+                yield "status", {"step": CHECKING_LABEL}
+                continue
+            if node == "critic" and (update or {}).get("phase") == "revise":
+                yield "status", {"step": fixing_label((update or {}).get("revision_note", ""))}
+            elif node in NODE_LABELS:
+                yield "status", {"step": NODE_LABELS[node]}
             if node == "clarifier" and (update or {}).get("extracted"):
-                yield sse("picked_up", {"facts": picked_up(update["extracted"])})
+                yield "picked_up", {"facts": picked_up(update["extracted"])}
             for msg in (update or {}).get("messages", []):
                 if isinstance(msg, AIMessage):
-                    yield sse("message", {"text": str(msg.content)})
+                    yield "message", {"text": str(msg.content)}
             if node == "replan" and (update or {}).get("plan_change"):
-                yield sse("plan_change", update["plan_change"])
+                yield "plan_change", update["plan_change"]
 
 
 class ChatReplanner:
@@ -403,12 +500,28 @@ class ChatReplanner:
             return change.model_dump(mode="json") if change else None
 
 
-def _interrupt_event(open_ctx: OpenContext, graph: Any, config: dict[str, Any], value: dict[str, Any]) -> str:
+def _interrupt_event(
+    open_ctx: OpenContext, graph: Any, config: dict[str, Any], value: dict[str, Any]
+) -> Event:
     if value.get("type") == "questions":
-        return sse("questions", {"questions": value["questions"], "round": value.get("round", 0)})
+        return "questions", {"questions": value["questions"], "round": value.get("round", 0)}
+    return _plan_event(open_ctx, graph, config, checking=False, pending=value)
+
+
+def _plan_event(
+    open_ctx: OpenContext,
+    graph: Any,
+    config: dict[str, Any],
+    checking: bool,
+    pending: dict[str, Any] | None = None,
+) -> Event:
+    """The plan card: early (checking, straight from the Planner) or final (from the approval pause)."""
     values = graph.get_state(config).values
+    draft = pending["draft"] if pending else values["draft"]
+    care_area = pending.get("care_area") if pending else values.get("care_area")
+    flags = pending.get("flags", []) if pending else []
     with open_ctx() as ctx:  # a short read-only transaction: free time for the preview
-        preview = plan_service.build_preview(
-            ctx, value["draft"], values.get("answers", {}), value.get("care_area"), value.get("flags", [])
-        )
-    return sse("plan", preview.model_dump(mode="json"))
+        preview = plan_service.build_preview(ctx, draft, values.get("answers", {}), care_area, flags)
+    preview.checking = checking
+    preview.improved = not checking and values.get("revisions", 0) > 0
+    return "plan", preview.model_dump(mode="json")

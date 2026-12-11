@@ -4,7 +4,7 @@
 // Called by: components/layout/AppLayout.tsx.  Calls: hooks/useNotifications.ts.
 // Tested in: components/notifications/NotificationsBell.test.tsx, by hand at 390 / 1280 px.
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useNotificationActions, useNotifications } from "../../hooks/useNotifications";
 
 function BellIcon() {

@@ -11,6 +11,11 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `link_builder.py`: "Book and do" links. URL templates (Google Flights with IATA codes and dates, Booking.com with check-in/out, IRCTC, Google Maps transit) filled only with facts the user gave, source `template`; links from search results (`search: <query>`), visa links only on government domains. The model never writes a URL.
 - `budget.py`: parses the user's stated budget ("₹3 lakh", "15k each") and splits it with the playbook's fixed percentages; the lines always add up to the total.
 - `memory_rules.py`: what the Memory Keeper may save (clean keys, no health details unless the user asked to remember them) and which questions saved facts already answer.
+- `chat_title.py`: chat titles, sentence case and ≤ 40 characters ("Dubai family trip, 25–31 Dec"); names the user capitalised, acronyms and numbers keep their case; dates only from the user's facts.
+- `goal_edit.py`: rules for editing a booked plan: the new step list (a step with done work can't be removed), remaining minutes, scheduler rules for "N hours a day", the deadline check, the budget rescaled with the same split, and the plain-words change lines for the preview.
+- `spoken_text.py`: a reply turned into words to speak (no Markdown, links, citations or emoji), cut at a sentence end.
+- `photo_query.py`: which itinerary steps are day cards ("Day 2: Old Dubai") and their photo search words (at most 6 per plan).
+- `display_name.py`: the name AIm may call someone. Never an email or a "+tag" handle; token claims `name` → `given_name` → `nickname`, else None and the app asks once.
 - `autonomy.py`: assistant / co-pilot (default) / autopilot. Autopilot applies a re-plan only when every moved session is 30 min or less; otherwise it waits for the user.
 - `ics_export.py`: a goal's booked sessions as an .ics file (icalendar), stable UIDs (`<session id>@aim`, so re-importing updates), optional reminder 10/15/30/60 min before each session. Times come only from the database.
 - `standing.py`: "Am I on track?" in words (on track / ahead / slightly behind / at risk) from work done vs time gone, with a sessions-per-week fix.
@@ -18,3 +23,6 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `briefing.py`: the opt-in daily briefing email: due once a day from the chosen hour, outside quiet hours; plain text from sessions and standings.
 - `weekly_clashes.py`: a weekly commitment the user mentioned ("mock every Saturday") that falls inside a plan's fixed dates.
 - `care_rules.py`: fixed notes decided by code: injury -> see a professional, nothing booked the first week; a money goal's monthly saving figure; "AIm can't book or pay".
+- `trace_mask.py`: what quality traces (Langfuse) may keep outside development: emails, phone numbers and cued names become [email] / [phone] / [name], long text is trimmed with its length; numbers, labels and timings stay. A negated injury ("no injuries") is not an injury (`care_rules.has_injury`).
+- `data_export.py`: rows → readable JSON (ids and dates as ISO strings), steps nested under their goal, a deterministic ZIP with a README.
+- `demo_data.py`: the demo account's fixed sample goals (GATE / 5K / Dubai), real public sources, minutes from `effort_estimator`, sessions laid out around today (past done, one missed).

@@ -44,3 +44,33 @@ test("a photo that fails to load falls back to the illustration and drops the cr
   expect(img).toHaveAttribute("src", "/illustrations/travel.svg");
   expect(screen.queryByText("A. Photographer")).not.toBeInTheDocument();
 });
+
+test("photos say 'Photo by … on Unsplash' with both links; a day card shows its own photo", () => {
+  const day = {
+    position: 1,
+    title: "Day 1: Old Dubai and the souks",
+    description: "Walk the creek.",
+    est_minutes: 240,
+    optional: false,
+    source_ref: null,
+    latest_by: null,
+    image: { url: "https://images.unsplash.com/day-1", alt: "Spice souk", source: "unsplash", credit_name: "B. Shooter", credit_url: "https://unsplash.com/@b" },
+  };
+  renderWithProviders(<PlanPreviewCard plan={{ ...plan, steps: [day] }} onApprove={() => {}} onChange={() => {}} />);
+  expect(screen.getByRole("link", { name: "A. Photographer" })).toHaveAttribute("href", "https://unsplash.com/@a");
+  const unsplash = screen.getAllByRole("link", { name: "Unsplash" });
+  expect(unsplash[0].getAttribute("href")).toContain("utm_source=aim");
+  expect(screen.getByRole("img", { name: "Spice souk" })).toHaveAttribute("src", "https://images.unsplash.com/day-1");
+  expect(screen.getByRole("link", { name: "B. Shooter" })).toBeInTheDocument();
+});
+
+test("while the plan is checked, Approve waits; the checked plan says when it was improved (decision 3)", () => {
+  const first = renderWithProviders(<PlanPreviewCard plan={{ ...plan, checking: true }} onApprove={() => {}} onChange={() => {}} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Checking sources and safety");
+  expect(screen.getByRole("button", { name: "Approve and add to calendar" })).toBeDisabled();
+  first.unmount();
+  renderWithProviders(<PlanPreviewCard plan={{ ...plan, checking: false, improved: true }} onApprove={() => {}} onChange={() => {}} />);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByText(/Improved/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve and add to calendar" })).toBeEnabled();
+});

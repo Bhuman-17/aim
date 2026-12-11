@@ -3,6 +3,7 @@
 // After a change (new goal, new event) we "invalidate" the related queries so screens refresh.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { calendarApi, eventsApi, goalsApi, meApi, planChangesApi, sessionsApi, type PlanChangeAction } from "../api/pilotApi";
+import { chatApi } from "../api/chatApi";
 import type { EventCreate, EventUpdate, GoalCreate, OccurrenceScope, Preferences, SessionMark } from "../types/api";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: meApi.get });
@@ -14,6 +15,18 @@ export function useAcceptTerms() {
     onSuccess: (me) => client.setQueryData(["me"], me),
   });
 }
+
+export function useUpdateProfile() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => meApi.updateProfile(name),
+    onSuccess: (me) => client.setQueryData(["me"], me),
+  });
+}
+
+/** Past chats, newest first (GET /chats); `query` searches titles and messages. */
+export const useChats = (query = "") =>
+  useQuery({ queryKey: ["chats", query.trim()], queryFn: () => chatApi.list(query) });
 
 export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: goalsApi.list });
 export const useGoal = (goalId: string) =>

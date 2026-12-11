@@ -12,7 +12,7 @@ import uuid
 
 import pytest
 
-from app.db.connect_retry import connect_with_retry
+from app.db.connect_retry import connect_psycopg
 from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
 psycopg = pytest.importorskip("psycopg")
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(not DB_URL, reason=SKIP_REASON)
 
 def connect(**kwargs):
     """psycopg.connect, retried on a Neon wake-up / DNS hiccup (like the app's own connections)."""
-    return connect_with_retry(lambda: psycopg.connect(DB_URL, **kwargs), retry_on=(psycopg.OperationalError,))
+    return connect_psycopg(DB_URL or "", **kwargs)
 
 
 def as_user(cur, user_id):

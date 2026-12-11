@@ -10,7 +10,8 @@ Tested in: the evaluation runs (evaluation/run_evals.py)
 What it records: every server-sent event with the seconds since the message was sent, the
 questions of each round, the answers given, the plan preview card, the final graph state
 (verdict, intent, playbooks, extracted facts, feasibility...) and the timings
-first_event_s (first visible progress) and plan_s (plan card shown).
+first_event_s (first visible progress), plan_s (a usable plan card shown: since 11 Dec the plan shows
+as soon as the Planner finishes, while the Critic checks it) and checked_plan_s (the checked plan).
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ class ChatRun:
     state: dict[str, Any] = field(default_factory=dict)
     first_event_s: float | None = None
     plan_s: float | None = None
+    checked_plan_s: float | None = None
     error: str | None = None
     thread_id: str | None = None
 
@@ -101,6 +103,7 @@ class Driver:
         stream = chat_service.stream_message(open_ctx, body, **kwargs)
         for round_no in range(max_rounds + 1):
             pending: dict[str, Any] | None = None
+            done_at: float | None = None
             for raw in stream:
                 event = _parse(raw)
                 event["t"] = round(time.perf_counter() - start, 3)
@@ -109,16 +112,20 @@ class Driver:
                     out.first_event_s = event["t"]
                 if event["event"] == "done":
                     out.thread_id = event["data"].get("thread_id")
+                    done_at = time.perf_counter()
                 elif event["event"] == "questions":
                     pending = event["data"]
                     out.rounds.append(pending.get("questions", []))
                 elif event["event"] == "plan":
-                    out.plan = event["data"]
-                    out.plan_s = event["t"]
+                    _record_plan(out, event)
                 elif event["event"] == "error":
                     out.error = event["data"].get("message")
             if pending is None or answer is None or round_no == max_rounds or not out.thread_id:
                 break
+            if done_at is not None:
+                # The app lets the user answer as soon as "done" arrives (useChat.ts); work the server
+                # still does on that stream (the memory note) overlaps the user's turn, as in the app.
+                start += time.perf_counter() - done_at
             thinking = time.perf_counter()
             answers = answer(out.transcript(), pending.get("questions", []))
             start += time.perf_counter() - thinking  # server time only: plan_s excludes the user's turn
@@ -130,7 +137,42 @@ class Driver:
             out.state = _plain(dict(snapshot.values or {}))
         return out
 
+    def resume(
+        self, open_ctx: Callable[[], Any], thread_id: str, body: ResumeIn, saver: MemorySaver
+    ) -> ChatRun:
+        """One resume (changed answers, approve, feedback) on a thread `run` started with `saver`."""
+        kwargs: dict[str, Any] = {
+            "gateway": lambda: self.gateway,
+            "search": lambda: self.search,
+            "checkpointer": lambda _user: nullcontext(saver),
+            "notes": lambda oc: document_service.NotesSearcher(oc, embedder=lambda: self.embedder),
+        }
+        out = ChatRun(thread_id=thread_id)
+        start = time.perf_counter()
+        for raw in chat_service.stream_resume(open_ctx, thread_id, body, **kwargs):
+            event = _parse(raw)
+            event["t"] = round(time.perf_counter() - start, 3)
+            out.events.append(event)
+            if event["event"] == "questions":
+                out.rounds.append(event["data"].get("questions", []))
+            elif event["event"] == "plan":
+                _record_plan(out, event)
+            elif event["event"] == "error":
+                out.error = event["data"].get("message")
+        snapshot = build_graph(saver).get_state({"configurable": {"thread_id": thread_id}})
+        out.state = _plain(dict(snapshot.values or {}))
+        return out
+
 
 def _plain(values: dict[str, Any]) -> dict[str, Any]:
     """The saved state without the message objects (they are in the events already)."""
     return {k: v for k, v in values.items() if k != "messages"}
+
+
+def _record_plan(out: Any, event: dict[str, Any]) -> None:
+    """The first plan card is when the user can read it; the plan kept is the checked one."""
+    out.plan = event["data"]
+    if out.plan_s is None:
+        out.plan_s = event["t"]
+    if not event["data"].get("checking"):
+        out.checked_plan_s = event["t"]

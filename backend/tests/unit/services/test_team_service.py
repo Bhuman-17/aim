@@ -23,9 +23,11 @@ def test_invite_email_explains_privacy_and_expiry():
     assert body.count("http://localhost:5173/join/t") == 1
 
 
-def test_names_fall_back_to_the_email_name():
+def test_names_never_come_from_the_email():
+    # A1: an email (or the part before "@", or a "+tag") is never shown as a name
     assert team_service._name(" Priya ", "p@example.com") == "Priya"
-    assert team_service._name(None, "sam.k@example.com") == "sam.k"
+    assert team_service._name(None, "sam.k+aim@example.com") == "Teammate"
+    assert team_service._name("sam.k+aim@example.com", None) == "Teammate"
     assert team_service._name(None, None) == "Teammate"
 
 

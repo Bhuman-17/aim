@@ -5,7 +5,7 @@
 // Every number comes from the backend (SQL + skills/progress.py). Each chart sits in its own ErrorBoundary
 // (ChartFrame) with a "Show as table" view. Phones: one column; laptops: charts side by side.
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { AskProgress } from "../components/progress/AskProgress";
 import { BurndownChart } from "../components/progress/BurndownChart";

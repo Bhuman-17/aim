@@ -57,6 +57,7 @@ from app.schemas.team_schemas import (
     WorkloadOut,
 )
 from app.services import calendar_service
+from app.skills.display_name import teammate_name
 from app.skills.recurrence import expand_occurrences
 from app.skills.slot_finder import find_free_slots
 from app.skills.time_block import TimeBlock
@@ -99,9 +100,9 @@ def list_teams(ctx: UserContext) -> list[TeamOut]:
 
 
 def _name(display_name: str | None, email: str | None) -> str:
-    if display_name and display_name.strip():
-        return display_name.strip()
-    return (email or "Teammate").split("@")[0]
+    """Never the email or a part of it (skills/display_name.py); the email is shown on its own line."""
+    del email
+    return teammate_name(display_name)
 
 
 def get_team(ctx: UserContext, space_id: uuid.UUID) -> TeamDetailOut:

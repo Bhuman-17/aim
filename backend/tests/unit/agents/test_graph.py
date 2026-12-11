@@ -627,3 +627,34 @@ def test_an_injected_line_in_the_notes_never_reaches_the_model_and_is_flagged():
     assert "B+ tree keeps all keys" in seen[0]
     assert reply.startswith("Heads-up: p. 6 of your notes has a line written as an instruction to an AI")
     assert "I ignored it" in reply and reply.endswith("[p. 6].")
+
+
+def test_change_my_answers_at_the_plan_rebuilds_it_with_the_new_picks():
+    graph, config, llm = run(planner_script())
+    say(graph, config, "Crack GATE")
+    resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}})
+    plan = interrupt_of(resume(graph, config, {"answers": {"level": "advanced"}}))
+    assert plan["type"] == "plan"
+    assert llm.count("CurriculumOutput") == 2
+    state = graph.get_state(config).values
+    assert state["answers"] == {"deadline": "2027-02-01", "level": "advanced"}  # old picks kept, one changed
+    # minutes follow the new level (effort estimator), never the model
+    assert plan["draft"]["steps"][0]["est_minutes"] == estimate_step_minutes(
+        StepSize.SMALL, SkillLevel.ADVANCED
+    )
+
+
+def test_a_typed_change_after_booking_revises_this_chats_plan():
+    script = planner_script(
+        SafetyVerdict=[ALLOW, ALLOW],
+        RouterDecision=[RouterDecision(intent=Intent.NEW_GOAL), RouterDecision(intent=Intent.EDIT_PLAN)],
+    )
+    graph, config, llm = run(script)
+    say(graph, config, "Crack GATE")
+    resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}})
+    resume(graph, config, {"approved": True, "goal_id": "goal-123"})
+    plan = interrupt_of(say(graph, config, "make it lighter, fewer hours"))
+    assert plan["type"] == "plan"  # the same plan, changed: no new questions, no new goal
+    assert llm.count("ClarifierOutput") == 1
+    assert llm.count("CurriculumOutput") == 2
+    assert graph.get_state(config).values["goal_id"] == "goal-123"

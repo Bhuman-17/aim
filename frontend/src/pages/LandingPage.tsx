@@ -1,9 +1,13 @@
 // LandingPage.tsx — The public page before sign-in (docs/design/Landing.dc.html): hero with a live
 // plan card, what AIm plans, how it works, and why it can be trusted. "Sign in" / "Start planning
-// free" call onSignIn (Auth0 login in auth0 mode; in local mode it simply opens the app).
+// free" call onSignIn (Auth0 login in auth0 mode; in local mode it simply opens the app). "Explore a
+// demo" (when VITE_DEMO_ENABLED=true and AuthGate passes onDemo) opens the read-only demo account.
 // Called by: auth/AuthGate.tsx (signed out), App.tsx (route /welcome, to review it in local mode).
-// Calls: nothing (static copy).  Tested in: pages/LandingPage.test.tsx, by hand at 390 / 1280 px.
+// Calls: auth/demo.ts (startDemo) for "Explore a demo"; otherwise static copy.  Tested in: pages/LandingPage.test.tsx, by hand at 390 / 1280 px.
+import { useState } from "react";
+import { demoEnabled, startDemo, type DemoSession } from "../auth/demo";
 import { AimMark, AimWordmark } from "../components/brand/AimLogo";
+import { LegalLinks } from "./LegalPage";
 
 const steps = [
   { t: "Operating systems: deadlocks", when: "Mon 6 pm", done: true },
@@ -38,7 +42,17 @@ const trust = [
 const primary = "inline-flex min-h-11 items-center rounded-xl bg-accent px-6 py-3 font-semibold text-white hover:bg-accent-ink";
 const secondary = "inline-flex min-h-11 items-center rounded-xl border border-border-strong px-6 py-3 font-semibold text-ink hover:bg-accent-soft";
 
-export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
+export function LandingPage({ onSignIn, onDemo }: { onSignIn: () => void; onDemo?: (demo: DemoSession) => void }) {
+  const [demoState, setDemoState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+  const openDemo = async () => {
+    setDemoState({ busy: true, error: null });
+    try {
+      const demo = await startDemo();
+      onDemo?.(demo);
+    } catch (e) {
+      setDemoState({ busy: false, error: e instanceof Error ? e.message : "The demo isn't available right now." });
+    }
+  };
   return (
     <div className="min-h-dvh bg-[#FBFBFE] text-ink">
       <header className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-7">
@@ -72,10 +86,21 @@ export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
             <button type="button" onClick={onSignIn} className={primary}>
               Start planning free
             </button>
-            <a href="#how" className={secondary}>
-              See how it works
-            </a>
+            {demoEnabled && onDemo ? (
+              <button type="button" onClick={() => void openDemo()} disabled={demoState.busy} className={secondary}>
+                {demoState.busy ? "Opening the demo…" : "Explore a demo"}
+              </button>
+            ) : (
+              <a href="#how" className={secondary}>
+                See how it works
+              </a>
+            )}
           </div>
+          {demoState.error && (
+            <p role="alert" className="mt-3 text-sm text-care-ink">
+              {demoState.error}
+            </p>
+          )}
           <p className="mt-6 font-display text-xl font-semibold">
             What’s your <span className="text-accent">AI</span>m?
           </p>
@@ -163,8 +188,9 @@ export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
       </section>
 
       <footer className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-2 px-5 py-8 text-sm text-muted sm:px-7">
-        <span>© 2026 AIm</span>
-        <span>Plans are AI-generated and may be wrong: you decide what to follow.</span>
+        <span className="inline-flex min-h-11 items-center">© 2026 AIm</span>
+        <LegalLinks />
+        <span className="inline-flex min-h-11 items-center">Plans are AI-generated and may be wrong: you decide what to follow.</span>
       </footer>
     </div>
   );

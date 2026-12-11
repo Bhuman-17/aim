@@ -50,6 +50,7 @@ const TEAM: TeamDetail = {
 const PAGES: { path: string; ready: (page: Page) => Promise<void> }[] = [
   { path: "/", ready: (p) => expect(p.getByRole("heading", { name: "Am I on track?" })).toBeVisible() },
   { path: "/chat", ready: (p) => expect(p.getByLabel("Message AIm")).toBeVisible() },
+  { path: "/chats", ready: (p) => expect(p.getByRole("heading", { name: "Chats" })).toBeVisible() },
   { path: "/notes", ready: (p) => expect(p.getByRole("heading", { name: "Notes", level: 1 })).toBeVisible() },
   { path: "/calendar", ready: (p) => expect(p.locator(".fc-timegrid-body")).toBeVisible({ timeout: 30_000 }) },
   { path: "/goals", ready: (p) => expect(p.getByRole("heading", { name: "Goals" })).toBeVisible() },
@@ -57,7 +58,7 @@ const PAGES: { path: string; ready: (page: Page) => Promise<void> }[] = [
   { path: "/dashboard", ready: (p) => expect(p.locator("svg.recharts-surface").first()).toBeVisible({ timeout: 30_000 }) },
   { path: "/teams", ready: (p) => expect(p.getByRole("heading", { name: "Teams" })).toBeVisible() },
   { path: "/teams/t1", ready: (p) => expect(p.getByRole("heading", { name: "Running club" })).toBeVisible({ timeout: 30_000 }) },
-  { path: "/settings", ready: (p) => expect(p.getByRole("button", { name: "Save" })).toBeVisible() },
+  { path: "/settings", ready: (p) => expect(p.getByRole("button", { name: "Save", exact: true })).toBeVisible() },
   { path: "/operations", ready: (p) => expect(p.getByRole("heading", { name: "Operations" })).toBeVisible({ timeout: 30_000 }) },
 ];
 

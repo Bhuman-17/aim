@@ -106,8 +106,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             model_questions = [
                 _model_question(q, rounds)
                 for q in out.questions
-                if q.options
-                and len(q.options) >= 2
+                if len(tap_options(q.options)) >= 2
                 and not already_known(q.text, extracted)
                 and not asks_known(q.fact_key, q.id, extracted, answers)
             ]
@@ -124,13 +123,29 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     return update
 
 
+# The app adds its own "Other" box to every model question; the model's copy would show twice (E14 bug 2).
+_OTHER = re.compile(r"^(other|others|something else|anything else)\b.*$", re.IGNORECASE)
+
+
+def tap_options(options: list[str]) -> list[str]:
+    """The model's options without blanks, repeats, or its own "Other" (the app adds that one)."""
+    seen: set[str] = set()
+    kept: list[str] = []
+    for option in options:
+        text = option.strip()
+        if text and not _OTHER.match(text) and text.lower() not in seen:
+            seen.add(text.lower())
+            kept.append(text)
+    return kept
+
+
 def _model_question(q: Any, rounds: int, prefix: str = "") -> dict[str, Any]:
     qid = f"q{rounds + 1}_{prefix or q.id}"[:40]
     return {
         "id": qid,
         "text": q.text.strip(),
         "kind": QuestionKind.CHOICE.value,
-        "options": [{"label": o.strip(), "value": o.strip()} for o in q.options[:4]],
+        "options": [{"label": o, "value": o} for o in tap_options(q.options)[:4]],
         "allow_free_text": True,
         "multi_select": bool(getattr(q, "multi_select", False)),
     }

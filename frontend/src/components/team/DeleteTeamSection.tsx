@@ -3,7 +3,7 @@
 // Deleting never deletes anyone's goals or calendar: every shared goal goes back to the person who
 // shared it, with its steps and sessions. The server checks the owner rule again.
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useTeamActions } from "../../hooks/useTeams";
 import type { TeamDetail } from "../../types/api";
 

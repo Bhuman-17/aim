@@ -1,7 +1,7 @@
 // phone-states.spec.ts — The phone checks (e2e/phoneChecks.ts) at 375 px on states a page only shows after
 // a tap or with certain data: the open notification centre, a plan card with "Book and do" links, a budget,
 // a picture and 👍/👎 (and the 👎 form open), a goal saved with links and budget, the reviewer queue with long
-// items, and Settings with quiet hours on.
+// items, Settings with quiet hours on, the first-run welcome and tour, and a plan shown while it is checked.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, e2e/phoneChecks.ts.
 import { expect, test } from "@playwright/test";
 import type { AppNotification, Goal, ReviewItem } from "../src/types/api";
@@ -63,6 +63,31 @@ test("375 px: the open notification centre", async ({ page }) => {
   await expect(centre.getByRole("heading", { name: "Notifications" })).toBeVisible();
   await expect(centre.getByText("Starts in 15 min: Easy walk-run")).toBeVisible();
   await checkPhonePage(page, "notification centre");
+  expect(api.unknown).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("375 px: the first-run welcome and the tour", async ({ page }) => {
+  const { api, errors } = await open(page, "/", undefined, { welcome: true });
+  await expect(page.getByRole("heading", { name: "What's your AIm?" })).toBeVisible();
+  await checkPhonePage(page, "welcome");
+  await page.getByRole("button", { name: "Show me how it works" }).click();
+  await expect(page.getByRole("heading", { name: "1. Tell AIm your goal" })).toBeVisible();
+  await checkPhonePage(page, "tour step 1");
+  expect(api.unknown).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("375 px: a plan shown while it is being checked", async ({ page }) => {
+  const { api, errors } = await open(page, "/chat", undefined, { checkingPlan: true });
+  await page.getByLabel("Message AIm").fill("I want to run 5 km");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("button", { name: "Not yet" }).click();
+  await page.getByRole("button", { name: "Build my plan" }).click();
+  const card = page.getByRole("article", { name: "Plan preview" });
+  await expect(card.getByText("Checking sources and safety…")).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByRole("button", { name: "Approve and add to calendar" })).toBeDisabled();
+  await checkPhonePage(page, "plan card, checking");
   expect(api.unknown).toEqual([]);
   expect(errors).toEqual([]);
 });

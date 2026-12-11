@@ -4,7 +4,7 @@
 // Roles: owner > lead (invite, change roles) > member > viewer (read only). The server checks every rule;
 // this screen only hides what you can't do.
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useTeamActions } from "../../hooks/useTeams";
 import type { TeamDetail, TeamInvite, TeamRole } from "../../types/api";
 

@@ -18,7 +18,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core import roles
 from app.core.config import get_settings
-from app.core.errors import ForbiddenError, NotFoundError
+from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
 from app.integrations.object_storage import ObjectStorage, StorageError, get_object_storage, user_prefix
 from app.repositories import user_repository
@@ -28,9 +28,11 @@ from app.schemas.me_schemas import (
     MeOut,
     PreferencesOut,
     PreferencesUpdate,
+    ProfileUpdate,
     SpaceOut,
 )
 from app.skills.autonomy import Autonomy, approval_mode_for
+from app.skills.display_name import clean_name
 
 logger = logging.getLogger(__name__)
 
@@ -40,9 +42,11 @@ def get_me(ctx: UserContext) -> MeOut:
     preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
     if user is None or preferences is None:
         raise NotFoundError("User")
+    name = clean_name(user.display_name)  # an email saved by an older sign-in is not a name
     return MeOut(
         id=user.id,
-        display_name=user.display_name,
+        display_name=name,
+        needs_name=name is None,
         email=user.email,
         timezone=user.timezone,
         terms_accepted_at=user.terms_accepted_at,
@@ -53,6 +57,18 @@ def get_me(ctx: UserContext) -> MeOut:
         is_reviewer=roles.is_reviewer(ctx),
         voice_enabled=get_settings().elevenlabs_enabled,
     )
+
+
+def update_profile(ctx: UserContext, changes: ProfileUpdate) -> MeOut:
+    """Save the name AIm calls the user (asked once on first sign-in, editable on the You page)."""
+    name = clean_name(changes.display_name)
+    if name is None:
+        raise ValidationFailedError("Please enter a name, not an email address.")
+    user = user_repository.get_user(ctx.db, ctx.user_id)
+    if user is None:
+        raise NotFoundError("User")
+    user_repository.set_display_name(ctx.db, user, name)
+    return get_me(ctx)
 
 
 def update_preferences(ctx: UserContext, changes: PreferencesUpdate) -> PreferencesOut:

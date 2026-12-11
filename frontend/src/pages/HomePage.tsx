@@ -5,7 +5,7 @@
 // hooks/useNotifications.ts, utils/briefing.ts.  Tested in: pages/HomePage.test.tsx.
 // Every number here comes from the backend (progress, calendar, free slots); briefing.ts only counts.
 import { useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { Animation } from "../components/common/Animation";
 import { useNotifications } from "../hooks/useNotifications";
 import { useCalendarRange, useMe } from "../hooks/usePilotData";

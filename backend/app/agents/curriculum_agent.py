@@ -239,6 +239,20 @@ def source_ref(source: dict[str, Any]) -> dict[str, Any]:
     return {"kind": "url", "url": source["url"], "title": source["title"]}
 
 
+def keep_passing_steps(draft: dict[str, Any], keep: dict[str, Any] | None) -> dict[str, Any]:
+    """After a fix-up pass that was told to change only some steps: every other step is put back
+    exactly as the user already saw it. When the model changed the number of steps, the new draft is
+    kept as a whole (positions no longer line up)."""
+    if not keep:
+        return draft
+    before = keep["draft"]["steps"]
+    if len(before) != len(draft["steps"]):
+        return draft
+    fix = set(keep["fix"])
+    steps = [new if new["position"] in fix else old for old, new in zip(before, draft["steps"], strict=True)]
+    return {**draft, "steps": steps}
+
+
 def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     deps = deps_from(config)
     sources = state.get("sources", [])
@@ -287,10 +301,12 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         **plan_extras(state, sources, deps.memory),
         **care_extras(state, deps.today),
     }
+    draft = keep_passing_steps(draft, state.get("revision_keep"))
     update: dict[str, Any] = {
         "draft": draft,
         "plan_shape": shape.value,
         "revision_note": "",
+        "revision_keep": None,
         "pending_questions": [],
     }
 

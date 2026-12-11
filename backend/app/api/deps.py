@@ -6,7 +6,8 @@ Calls:     core/security.py, db/session.py, repositories/user_repository.py
 Tested in: tests/integration/test_auth.py
 
 What happens on every request, in order:
-  1. Read the Authorization header and verify the token (or use the local dev login).
+  1. Read the Authorization header and verify the token (or use the local dev login). The shared
+     demo account (core/demo.py) is refused anything but GET.
   2. Open one database transaction.
   3. Find or create the AIm user for this login.
   4. Set app.user_id (and app.roles for reviewers/admins) so row-level security knows who is asking.
@@ -19,18 +20,28 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from fastapi import Header
+from fastapi import Header, Request
 
+from app.core import demo
 from app.core import roles as aim_roles
+from app.core.errors import ForbiddenError
 from app.core.security import AuthClaims, claims_from_header
 from app.core.user_context import UserContext
 from app.db.session import get_or_create_user_id, open_session, set_current_roles, set_current_user
 from app.repositories import user_repository
 
 
-def get_claims(authorization: str | None = Header(default=None)) -> AuthClaims:
+def read_only_demo(claims: AuthClaims, method: str) -> None:
+    """The shared demo account (core/demo.py) may look at everything and change nothing."""
+    if demo.DEMO_ROLE in claims.roles and method not in ("GET", "HEAD"):
+        raise ForbiddenError(demo.READ_ONLY)
+
+
+def get_claims(request: Request, authorization: str | None = Header(default=None)) -> AuthClaims:
     """Step 1 only: who is signed in. Used by streaming routes, which open their own session."""
-    return claims_from_header(authorization)
+    claims = claims_from_header(authorization)
+    read_only_demo(claims, request.method)
+    return claims
 
 
 @contextmanager
@@ -50,6 +61,10 @@ def open_user_context(claims: AuthClaims) -> Iterator[UserContext]:
         yield ctx
 
 
-def get_user_context(authorization: str | None = Header(default=None)) -> Iterator[UserContext]:
-    with open_user_context(claims_from_header(authorization)) as ctx:
+def get_user_context(
+    request: Request, authorization: str | None = Header(default=None)
+) -> Iterator[UserContext]:
+    claims = claims_from_header(authorization)
+    read_only_demo(claims, request.method)
+    with open_user_context(claims) as ctx:
         yield ctx

@@ -77,7 +77,8 @@ export interface Notifications {
 
 export interface Me {
   id: string;
-  display_name: string | null;
+  display_name: string | null; // never an email (backend skills/display_name.py)
+  needs_name?: boolean; // ask "What should AIm call you?" once
   email: string | null;
   timezone: string;
   terms_accepted_at: string | null; // null = show the consent screen first
@@ -238,6 +239,37 @@ export interface GoalStep {
   source_ref: SourceRef | null;
 }
 
+/** POST /goals/{id}/edits: what to change in a booked plan. Anything left out stays as it is. */
+export interface GoalStepEdit {
+  id?: string; // none = a new step (then est_minutes is needed)
+  title: string;
+  est_minutes?: number;
+}
+
+export interface GoalEdit {
+  title?: string;
+  deadline?: string; // YYYY-MM-DD
+  hours_per_day?: number;
+  budget_total_inr?: number;
+  steps?: GoalStepEdit[];
+}
+
+/** A change to a booked plan: the preview, then applied / rejected / undone. */
+export interface GoalRevision {
+  id: string;
+  goal_id: string;
+  source: "page" | "chat";
+  status: "proposed" | "applied" | "rejected" | "undone";
+  summary: string[];
+  fits: boolean;
+  needed_minutes: number;
+  available_minutes: number;
+  leftover_minutes: number;
+  sessions: { step_title: string; starts_at: string; ends_at: string }[];
+  created_at: string;
+  can_undo: boolean;
+}
+
 export interface SourceRef {
   kind: "url" | "document";
   url?: string;
@@ -274,6 +306,7 @@ export interface PreviewStep {
   optional: boolean;
   source_ref: SourceRef | null;
   latest_by: string | null;
+  image?: PlanImage | null; // an itinerary's day card photo (Unsplash), when there is one
 }
 
 export interface PreviewSession {
@@ -305,6 +338,10 @@ export interface PlanPreview {
   links?: PlanLink[]; // "Book and do" (skills/link_builder.py)
   budget?: PlanBudget | null; // the user's own budget, split by skills/budget.py
   image?: PlanImage | null;
+  /** Shown straight from the Planner while the Critic checks it: Approve waits for the checked plan. */
+  checking?: boolean;
+  /** The Critic's fix-up pass changed some steps before you approve. */
+  improved?: boolean;
 }
 
 export interface Feasibility {
@@ -350,6 +387,25 @@ export interface ChatHistory {
   plan: PlanPreview | null;
   goal_id: string | null;
   picked_up?: PickedUpFact[];
+  title?: string | null; // the chat's title (migration 0016)
+  items?: ChatItem[]; // the full transcript in order, when it was recorded
+}
+
+/** One thing the chat showed (GET /chat/{id} items): what to draw again when the chat reopens. */
+export interface ChatItem {
+  kind: "user" | "assistant" | "questions" | "answers" | "plan" | "plan_change" | "picked_up" | "booked";
+  payload: Record<string, unknown>;
+  at: string;
+}
+
+/** One past chat (GET /chats). */
+export interface ChatSummary {
+  thread_id: string;
+  title: string;
+  title_source: "auto" | "user";
+  goal_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export type ChatEvent =

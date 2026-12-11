@@ -19,11 +19,14 @@ preview), then writes the goal, its answers, steps and work sessions in the user
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.disclaimers import CARE_NOTES, PLAN_PREVIEW_LINE
 from app.core.user_context import UserContext
@@ -31,7 +34,7 @@ from app.integrations.images import get_image_finder
 from app.models.goal import Goal, GoalAnswer, GoalStatus
 from app.models.step import Step
 from app.models.work_session import WorkSession
-from app.repositories import goal_repository, step_repository, user_repository
+from app.repositories import goal_repository, photo_cache_repository, step_repository, user_repository
 from app.schemas.chat_schemas import (
     BudgetOut,
     FeasibilityOut,
@@ -44,11 +47,15 @@ from app.schemas.chat_schemas import (
 from app.services import calendar_service
 from app.skills.backward_scheduler import CountdownTask, LeadTime, plan_countdown
 from app.skills.feasibility import Feasibility, assess
+from app.skills.photo_query import MAX_DAY_PHOTOS, day_photo_query
 from app.skills.plan_inputs import PlanInputs, Shape, parse_plan_inputs, scheduling_shape
 from app.skills.priority_score import Importance, Priority, calculate_priority_score
 from app.skills.routine_planner import place_routine, progression
 from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps
 from app.skills.time_block import TimeBlock
+
+logger = logging.getLogger(__name__)
+PHOTO_CACHE_AGE = timedelta(days=30)
 
 MIN_SLOT_MINUTES = 15
 
@@ -89,8 +96,13 @@ def compute_schedule(
     """Pure: the timetable for a draft plan in the given free time (no database, no model)."""
     steps = draft["steps"]
     ends_on = plan_window(inputs, now, tz)
+    routine_start = now
     if draft.get("start_after"):  # e.g. a week of rest after an injury (skills/care_rules.py)
         start = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), tz)
+        if inputs.shape == Shape.ROUTINE and start > now:
+            # The routine's weeks count from the end of the rest, so week 1 isn't lost (E14 bug 4).
+            routine_start = start
+            ends_on = start + (ends_on - now)
         free_slots = [TimeBlock(max(b.start, start), b.end) for b in free_slots if b.end > start]
         free_slots = [b for b in free_slots if b.minutes >= MIN_SLOT_MINUTES]
     rules = rules_for_focus(focus, max_sessions_per_day)
@@ -99,7 +111,7 @@ def compute_schedule(
     if inputs.shape == Shape.ROUTINE:
         assert inputs.weeks is not None and inputs.sessions_per_week is not None
         routine = place_routine(
-            progression(inputs.level, inputs.weeks, inputs.sessions_per_week), free_slots, now
+            progression(inputs.level, inputs.weeks, inputs.sessions_per_week), free_slots, routine_start
         )
         phases = len(steps)
         placed = [
@@ -156,6 +168,9 @@ def _inputs(ctx: UserContext, draft: dict[str, Any], answers: dict[str, str]) ->
 def _outcome(ctx: UserContext, draft: dict[str, Any], inputs: PlanInputs) -> ScheduleOutcome:
     now = ctx.now()
     end = plan_window(inputs, now, ctx.tz)
+    if inputs.shape == Shape.ROUTINE and draft.get("start_after"):  # a rest week moves the end too
+        rest = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), ctx.tz)
+        end += max(timedelta(0), rest - now)
     slots = calendar_service.free_blocks(ctx, now, end, MIN_SLOT_MINUTES)
     preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
     focus = FocusLevel(preferences.focus_level) if preferences else FocusLevel.MEDIUM
@@ -175,6 +190,7 @@ def build_preview(
     titles = {s["position"]: s["title"] for s in draft["steps"]}
     assert outcome.ends_on is not None
     feasibility = _feasibility(ctx, draft, outcome)
+    day_photos = _day_photos(ctx, draft)
     return PlanPreviewOut(
         title=draft["title"],
         domain=draft["domain"],
@@ -189,6 +205,7 @@ def build_preview(
                 optional=s["optional"],
                 source_ref=s["source_ref"],
                 latest_by=outcome.latest_by.get(s["position"]),
+                image=day_photos.get(s["position"]),
             )
             for s in draft["steps"]
         ],
@@ -215,13 +232,54 @@ def build_preview(
         ),
         links=[LinkOut(**link) for link in draft.get("links", [])],
         budget=BudgetOut(**draft["budget"]) if draft.get("budget") else None,
-        image=ImageOut(**_image(draft)),
+        image=ImageOut(**_image(ctx, draft)),
     )
 
 
-def _image(draft: dict[str, Any]) -> dict[str, Any]:
+class _DbPhotos:
+    """The shared Unsplash cache (migration 0018) as integrations/images.PhotoStore; 30 days fresh."""
+
+    def __init__(self, ctx: UserContext) -> None:
+        self._ctx = ctx
+
+    def get(self, key: str) -> tuple[bool, dict[str, Any] | None]:
+        row = photo_cache_repository.get(self._ctx.db, key)
+        if row is None or self._ctx.now() - row.fetched_at > PHOTO_CACHE_AGE:
+            return False, None
+        return True, row.photo
+
+    def put(self, key: str, photo: dict[str, Any] | None) -> None:
+        try:
+            with self._ctx.db.begin_nested():  # a failed write never spoils the plan's transaction
+                photo_cache_repository.put(self._ctx.db, key, photo)
+        except SQLAlchemyError as error:
+            logger.warning("Photo cache write failed (%s)", type(error).__name__)
+
+
+def _photos(ctx: UserContext) -> _DbPhotos | None:
+    return _DbPhotos(ctx) if ctx.db is not None else None
+
+
+def _image(ctx: UserContext, draft: dict[str, Any]) -> dict[str, Any]:
     query = draft.get("image_query") or draft["title"]
-    return get_image_finder().for_plan(query, draft.get("playbook")).as_dict()
+    return get_image_finder().for_plan(query, draft.get("playbook"), _photos(ctx)).as_dict()
+
+
+def _day_photos(ctx: UserContext, draft: dict[str, Any]) -> dict[int, ImageOut]:
+    """Photos for an itinerary's day cards ("Day 2: Old Dubai"), at most MAX_DAY_PHOTOS, none if absent."""
+    if draft.get("plan_shape") != "itinerary" and draft.get("playbook") != "travel":
+        return {}
+    place = str(draft.get("image_query") or draft["title"])
+    finder, store = get_image_finder(), _photos(ctx)
+    out: dict[int, ImageOut] = {}
+    for step in draft["steps"]:
+        if len(out) >= MAX_DAY_PHOTOS:
+            break
+        query = day_photo_query(place, step["title"])
+        photo = finder.photo(query, store) if query else None
+        if photo is not None:
+            out[step["position"]] = ImageOut.model_validate(photo, from_attributes=True)
+    return out
 
 
 WELLBEING_DAYS = 14  # the wellbeing check looks at the next two weeks

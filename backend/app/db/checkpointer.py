@@ -2,7 +2,7 @@
 checkpointer.py — Conversation memory for LangGraph, stored in Postgres and private per user.
 
 Called by: services/chat_service.py
-Calls:     psycopg, langgraph-checkpoint-postgres, db/connect_retry.py
+Calls:     psycopg, langgraph-checkpoint-postgres, db/connect_retry.py (retry; IPv4 with DB_FORCE_IPV4)
 Tested in: tests/integration/test_row_level_security.py (test_chat_threads_are_private)
 
 Each chat request opens its own connection as the app role (pilot_app, from DB_URL) and sets
@@ -20,10 +20,11 @@ from typing import Any
 
 import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 
 from app.core.config import get_settings
-from app.db.connect_retry import connect_with_retry
+from app.db.connect_retry import connect_with_retry, ipv4_hostaddr
 
 
 def psycopg_url(sqlalchemy_url: str) -> str:
@@ -33,9 +34,13 @@ def psycopg_url(sqlalchemy_url: str) -> str:
 
 @contextmanager
 def user_checkpointer(user_id: uuid.UUID) -> Iterator[PostgresSaver]:
-    url = psycopg_url(get_settings().db_url)
+    settings = get_settings()
+    url = psycopg_url(settings.db_url)
+    # DB_FORCE_IPV4: the same IPv4 shortcut as the app's engine (db/connect_retry.ipv4_hostaddr)
+    extra = ipv4_hostaddr(conninfo_to_dict(url)) if settings.db_force_ipv4 else {}
+    hostaddr = {"hostaddr": extra["hostaddr"]} if "hostaddr" in extra else {}
     conn: psycopg.Connection[Any] = connect_with_retry(
-        lambda: psycopg.connect(url, autocommit=True, prepare_threshold=0, row_factory=dict_row),
+        lambda: psycopg.connect(url, autocommit=True, prepare_threshold=0, row_factory=dict_row, **hostaddr),
         retry_on=(psycopg.OperationalError,),
     )
     try:

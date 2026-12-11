@@ -46,8 +46,22 @@ ROUND_UP_TO = 100
 HIGH_SHARE = 50  # saving more than this % of income -> say it's a stretch
 
 
+# "No injuries", "no pain", "not injured", "injury-free", "without pain": the opposite of an injury
+# (E14 bug 4: the tap answer "No injuries, outdoor runs" booked a week of rest and broke week 1).
+NEGATED = re.compile(
+    r"\b(no|not|never|without|zero|nil|none)\b(\s+\w+){0,2}?\s+" + INJURY.pattern[2:-2] + r"\b"
+    r"|\b(injury|pain)[- ]free\b",
+    re.I,
+)
+
+
 def has_injury(texts: Iterable[str]) -> bool:
-    return any(INJURY.search(t or "") for t in texts)
+    """A mention of pain or an injury that isn't negated in the same clause."""
+    for text in texts:
+        for clause in re.split(r"[,.;!?\n]|\bbut\b", text or "", flags=re.I):
+            if INJURY.search(NEGATED.sub(" ", clause)):
+                return True
+    return False
 
 
 def asks_to_book_or_pay(texts: Iterable[str]) -> bool:

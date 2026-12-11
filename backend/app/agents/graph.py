@@ -8,6 +8,7 @@ Tested in: tests/unit/agents/test_graph.py (fake LLM + in-memory checkpointer)
     START -> safety_gate --refuse/support/clarify--> END (the gate wrote the reply)
                  | allow
                router --chat, edit_plan, ...--> conversation -> END
+                 |    \--edit_plan, this chat has a plan--> start_edit -> curriculum (revise it)
                  |    \--notes_question--> notes (answer from the user's PDFs, cites pages) -> END
                  |    \--replan--> replan ("clear my day" / "I missed two days": proposed moves) -> END
                  |    \--progress_question--> insights (allow-listed SQL, numbers from the DB) -> END
@@ -19,7 +20,7 @@ Tested in: tests/unit/agents/test_graph.py (fake LLM + in-memory checkpointer)
                             critic --unsafe--> END                                |
                               |  \--needs one revision--> curriculum              |
                             await_approval (pause) --approved--> END              |
-                              \--"change something"--> safety_recheck ------------+
+                              \--"change something" / changed answers--> safety_recheck
                                   (recheck routes back by phase: clarify -> clarifier,
                                    missing -> critic, revise -> curriculum)
 
@@ -56,6 +57,8 @@ def _after_gate(state: PilotState) -> str:
 
 def _after_router(state: PilotState) -> str:
     intent = state.get("intent")
+    if intent == "edit_plan" and state.get("draft"):
+        return "start_edit"  # this chat already made a plan: change it, don't start a new goal
     if intent == "new_goal":
         return "conversation" if state.get("playbooks") == ["clarify"] else "clarifier"
     if (
@@ -80,7 +83,7 @@ def _after_recheck(state: PilotState) -> str:
 
 
 def _after_curriculum(state: PilotState) -> str:
-    return "ask_questions" if state.get("pending_questions") else "critic"
+    return "ask_questions" if state.get("pending_questions") else "early_screen"
 
 
 def _after_critic(state: PilotState) -> str:
@@ -111,14 +114,17 @@ def build_graph(
     graph.add_node("ask_questions", clarifier_agent.ask_questions)
     graph.add_node("research", curriculum_agent.research)
     graph.add_node("curriculum", curriculum_agent.build_steps)
+    graph.add_node("early_screen", critic_agent.screen_early)
     graph.add_node("critic", critic_agent.review)
     graph.add_node("await_approval", critic_agent.await_approval)
+    graph.add_node("start_edit", critic_agent.start_edit)
 
     graph.add_edge(START, "safety_gate")
     graph.add_conditional_edges("safety_gate", _after_gate, ["router", END])
     graph.add_conditional_edges(
-        "router", _after_router, ["clarifier", "conversation", "notes", "insights", "replan"]
+        "router", _after_router, ["clarifier", "conversation", "notes", "insights", "replan", "start_edit"]
     )
+    graph.add_edge("start_edit", "curriculum")
     graph.add_edge("conversation", END)
     graph.add_edge("notes", END)
     graph.add_edge("replan", END)
@@ -127,7 +133,8 @@ def build_graph(
     graph.add_edge("ask_questions", "safety_recheck")
     graph.add_conditional_edges("safety_recheck", _after_recheck, ["clarifier", "critic", "curriculum", END])
     graph.add_edge("research", "curriculum")
-    graph.add_conditional_edges("curriculum", _after_curriculum, ["ask_questions", "critic"])
+    graph.add_conditional_edges("curriculum", _after_curriculum, ["ask_questions", "early_screen"])
+    graph.add_edge("early_screen", "critic")
     graph.add_conditional_edges("critic", _after_critic, ["curriculum", "await_approval", END])
     graph.add_conditional_edges("await_approval", _after_approval, ["safety_recheck", END])
     return graph.compile(checkpointer=checkpointer)

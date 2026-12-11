@@ -55,11 +55,9 @@ def _code_head() -> str:
 
 
 def _database_revision(url: str) -> str | None:
-    import psycopg
+    from app.db.connect_retry import connect_psycopg
 
-    from app.db.connect_retry import connect_with_retry
-
-    with connect_with_retry(lambda: psycopg.connect(url), retry_on=(psycopg.OperationalError,)) as conn:
+    with connect_psycopg(url) as conn:
         row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
         conn.rollback()
     return str(row[0]) if row else None
