@@ -1,7 +1,8 @@
 """
 connect_retry.py — Retries opening a database connection a few times before giving up.
 
-Called by: db/session.py (hooked into SQLAlchemy's "do_connect" event)
+Called by: db/session.py (hooked into SQLAlchemy's "do_connect" event), db/checkpointer.py,
+           tests/integration (connect_psycopg)
 Calls:     nothing but the connect function it is given, and time.sleep
 Tested in: tests/unit/db/test_connect_retry.py
 
@@ -69,3 +70,17 @@ def ipv4_hostaddr(
     except OSError:
         return params  # let the normal connect report the problem
     return {**params, "hostaddr": infos[0][4][0]} if infos else params
+
+
+def connect_psycopg(url: str, **kwargs: Any) -> Any:
+    """psycopg.connect(url) with the retry above, over IPv4 when DB_FORCE_IPV4 is on (scripts, tests)."""
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict
+
+    from app.core.config import get_settings
+
+    if get_settings().db_force_ipv4 and "hostaddr" not in kwargs:
+        found = ipv4_hostaddr(conninfo_to_dict(url))
+        if "hostaddr" in found:
+            kwargs = {**kwargs, "hostaddr": found["hostaddr"]}
+    return connect_with_retry(lambda: psycopg.connect(url, **kwargs), retry_on=(psycopg.OperationalError,))

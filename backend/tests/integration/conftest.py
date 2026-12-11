@@ -31,12 +31,10 @@ COUNTS = {
 
 
 def _counts() -> dict[str, int]:
-    import psycopg
-
-    from app.db.connect_retry import connect_with_retry
+    from app.db.connect_retry import connect_psycopg
 
     assert OWNER_URL
-    with connect_with_retry(lambda: psycopg.connect(OWNER_URL), retry_on=(psycopg.OperationalError,)) as conn:
+    with connect_psycopg(OWNER_URL) as conn:
         with conn.cursor() as cur:
             out = {}
             for name, sql in COUNTS.items():
