@@ -4,6 +4,56 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Night run 10 Dec 2026 + day run 11 Dec: interim summary (branch `night/2026-12-10`, not merged)
+
+> Interim checkpoint written at 01:00 on 11 Dec, before the day run continues. The final summary replaces
+> this section at the end of the day run.
+
+### Done (one commit each, all pushed)
+| Task | Commit | Notes |
+| --- | --- | --- |
+| A1 names never an email | 62d6a92 | asks once "What should AIm call you?" |
+| A2/A3 chats | 2cd55e8 | tidy titles, full history, Chats page |
+| A4 edit a booked plan | f24f188 | preview → approve → undo; migration 0017 |
+| A5 stale tab after deploy | 4528332 | reloads once |
+| B6 plan speed | 0d5c194 | **partly**: link check capped at 4 s, questions answerable on "done". p95 target not met yet (see below) |
+| B7 eval failures | 2fa2cc7 | live red-team 108 cases: refuse 100%, support 100%, false refusals 0% |
+| C8 voice | 3ac0b24 | ElevenLabs Scribe tokens + backend TTS, per-user/day char caps |
+| C9 photos | 1cafecc | Unsplash with shared cache (migration 0018), safe search, 40/h cap |
+| C10 onboarding | 78c4f46 | welcome + 4 example goals + 3-step tour, empty states |
+| D11 upgrades | 90e057b | React Router 7, Vite 7, Vitest 4; `npm audit` 0 vulnerabilities |
+| D12 Sentry | d2726ed | off without DSN; sdk defaults collect user text, all switched off + scrubbed |
+| D13 legal pages | 0e41558 | /legal/privacy, terms, ai-disclaimer, contact (template) |
+| dev: LOCAL_USER_SUB | 020cd46 | test passes run as a throwaway local user |
+| E14 bugs 1–4 | 051ff38 | see docs/BUGS.md; bug 4 (serious): "No injuries" read as an injury |
+
+### Not done yet (day run)
+Plan-speed redesign (decision 3), Langfuse masking (decision 2), support email on Contact (decision 1),
+rest of E14, E15, E16, E17, F18, F19, extra tasks 4–10.
+
+### Plan speed (B6), before
+G001/G009/G016: 92 / 67 / 62 s to a plan. The Critic's fix-up pass (Curriculum + Critic again, 20–35 s)
+runs on 33 of 50 plans; this is what decision 3 removes from the wait.
+
+### Spend so far
+OpenAI ≈ $0.30 of $6 · ElevenLabs 52 of 3,000 characters · Unsplash a few requests (≤ 40/h kept).
+
+### New production migrations (in order)
+`0016_chats`, `0017_goal_revisions`, `0018_photo_cache` (DEV is at 0018; production at 0015).
+
+### New env vars
+Render: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_STT_MODEL`,
+`ELEVENLABS_TTS_MODEL`, `ELEVENLABS_TTS_OUTPUT_FORMAT`, `ELEVENLABS_AUTO_SPEAK`, `VOICE_CHARS_PER_USER_PER_DAY`,
+`VOICE_CHARS_PER_DAY`, `UNSPLASH_REQUESTS_PER_HOUR`, `SENTRY_DSN` (optional). Vercel: `VITE_SENTRY_DSN` (optional).
+
+### ElevenLabs authentication
+AIm uses single-use Scribe tokens and backend TTS. If an ElevenLabs Agent is used, turn on
+"Enable authentication" in the agent's Security settings so only AIm's signed URLs can start a conversation.
+
+**Next action:** day run step 1–3 (support email, Langfuse masking, plan-first + background Critic).
+
+---
+
 ## Production migrated to 0015, 10 Dec 2026 (branch `night/2026-12-09`; code not deployed yet)
 
 - **Checks first:** both `PROD_DB_MIGRATION_URL` and `PROD_DB_URL` point at `ep-purple-resonance`, direct
