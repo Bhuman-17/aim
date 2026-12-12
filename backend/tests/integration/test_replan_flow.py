@@ -200,6 +200,17 @@ def test_sick_for_two_days_moves_every_session_on_them_after_the_last_day(ctx):
         assert (s.starts_at, s.ends_at) == original[s.id]  # undo restores the calendar exactly
 
 
+def test_two_separate_days_off_leave_the_day_between_alone(ctx):
+    """ "Off Tue and Thu": Wednesday's session stays; the others never land on a day off."""
+    d1 = _tomorrow(ctx, 18)
+    d2, d3 = d1 + timedelta(days=1), d1 + timedelta(days=2)
+    on_d1, between, on_d3 = _plan(ctx, [d1, d2, d3])
+    change = replan_service.clear_days(ctx, d1.date(), d3.date(), only=[d1.date(), d3.date()])
+    assert change is not None
+    assert {i.session_id for i in change.items if i.action != "keep"} == {str(on_d1.id), str(on_d3.id)}
+    assert all(n.starts_at.astimezone(ctx.tz).date() > d3.date() for i in change.items for n in i.new)
+
+
 def test_clear_today_with_nothing_left_today_changes_nothing(ctx, monkeypatch):
     late, next_evening = _tomorrow(ctx, 23), _tomorrow(ctx, 18) + timedelta(days=1)
     _plan(ctx, [next_evening])

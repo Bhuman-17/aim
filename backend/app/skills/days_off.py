@@ -20,7 +20,8 @@ Rules:
      to Sunday", "I have a test on Monday". "sat" and "sun" alone need a word like "on" ("I sat all day").
   9. Days it can't hold in one range are never guessed: an exception ("except Friday", "Friday is fine"),
      a list with gaps ("Tue and Thu"), or a range longer than MAX_DAYS gives None and `unclear_days` is
-     True, so the caller asks. None without `unclear_days` means no day was named: the rest of today.
+     True, so the caller asks, unless `separate_days` can name each day.
+     None without `unclear_days` means no day was named: the rest of today.
 """
 
 from __future__ import annotations
@@ -118,6 +119,22 @@ def days_off(text: str, today: date) -> tuple[date, date] | None:
     if week := _WEEK.search(said):
         return _week(week["which"].lower(), week["what"].lower(), today)
     return None
+
+
+def separate_days(text: str, today: date) -> tuple[date, ...]:
+    """Single days with gaps between them: "off Tue and Thu" on a Monday. () when there is any doubt:
+    an exception, another day elsewhere in the text, or a list that wraps past today ("Tue and Thu" on
+    a Wednesday: this Thursday or next?). The caller asks then."""
+    said = _NOT_OFF.sub(" ", text or "")
+    several = _SEVERAL.search(said)
+    if not several or any(
+        p.search(said) for p in (_EXCEPTION, _DATE, _ANY_NTH, _BACK, _RANGE, _UNTIL, _WEEK)
+    ):
+        return ()
+    if len(_ONE.findall(said)) != len(_ONE.findall(several[0])) or _LENGTH.search(said):
+        return ()
+    days = tuple(_date_of(m["day"], today) for m in _ONE.finditer(several[0]))
+    return days if all(a < b for a, b in zip(days, days[1:], strict=False)) else ()
 
 
 def unclear_days(text: str) -> bool:

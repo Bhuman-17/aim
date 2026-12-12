@@ -68,8 +68,9 @@ class ChatReplanner(Protocol):
     (PlanChangeOut), or None when there is nothing to move."""
 
     def clear_today(self) -> dict[str, Any] | None: ...
-    def clear_days(self, first: str, last: str) -> dict[str, Any] | None:
-        """Moves every session from `first` to `last` (ISO dates, both included) after `last`."""
+    def clear_days(self, first: str, last: str, only: list[str] | None = None) -> dict[str, Any] | None:
+        """Moves every session from `first` to `last` (ISO dates, both included) after `last`; with
+        `only`, just the sessions on those days."""
         ...
 
     def respread_missed(self) -> dict[str, Any] | None: ...

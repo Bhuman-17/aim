@@ -18,6 +18,7 @@ deadline is named, and the goal is called at risk.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Any
 
@@ -26,7 +27,7 @@ from langchain_core.runnables import RunnableConfig
 
 from app.agents.common import deps_from
 from app.agents.state import PilotState
-from app.skills.days_off import days_off, unclear_days
+from app.skills.days_off import days_off, separate_days, unclear_days
 
 logger = logging.getLogger(__name__)
 
@@ -54,11 +55,16 @@ def replan(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         return _say(NO_REPLANNER)
     try:
         days = days_off(said, deps.today) if kind != "missed" else None
-        if kind != "missed" and days is None and unclear_days(said):
+        apart = separate_days(said, deps.today) if kind != "missed" and days is None else ()
+        if apart:
+            days = (apart[0], apart[-1])
+        elif kind != "missed" and days is None and unclear_days(said):
             return _say(WHICH_DAYS)  # never clear a day the user didn't mean (reviewer round 2)
         if days and days != (deps.today, deps.today):
             kind = "days"
-            change = deps.replanner.clear_days(days[0].isoformat(), days[1].isoformat())
+            change = deps.replanner.clear_days(
+                days[0].isoformat(), days[1].isoformat(), [d.isoformat() for d in apart] or None
+            )
         elif kind == "missed":
             change = deps.replanner.respread_missed()
         else:
@@ -67,16 +73,20 @@ def replan(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         logger.warning("Re-plan from chat failed (%s)", type(error).__name__)
         return _say(FAILED)
     if change is None:
-        text = {"missed": NOTHING_MISSED, "days": nothing_on(days)}.get(kind, NOTHING_TODAY)
+        text = {"missed": NOTHING_MISSED, "days": nothing_on(days, apart)}.get(kind, NOTHING_TODAY)
         return _say(f"{text} {REST}" if unwell else text)
-    return {"messages": [AIMessage(describe(change, kind, unwell, days))], "plan_change": change}
+    return {"messages": [AIMessage(describe(change, kind, unwell, days, apart))], "plan_change": change}
 
 
-def nothing_on(days: tuple[date, date] | None) -> str:
-    return f"Nothing is planned on {_span(days)}, so there's nothing to move." if days else NOTHING_TODAY
+def nothing_on(days: tuple[date, date] | None, apart: Sequence[date] = ()) -> str:
+    return (
+        f"Nothing is planned on {_span(days, apart)}, so there's nothing to move." if days else NOTHING_TODAY
+    )
 
 
-def _span(days: tuple[date, date] | None) -> str:
+def _span(days: tuple[date, date] | None, apart: Sequence[date] = ()) -> str:
+    if apart:
+        return ", ".join(f"{d:%a %d %b}" for d in apart[:-1]) + f" and {apart[-1]:%a %d %b}"
     if not days:
         return "today"
     first, last = days
@@ -84,7 +94,11 @@ def _span(days: tuple[date, date] | None) -> str:
 
 
 def describe(
-    change: dict[str, Any], kind: str, unwell: bool = False, days: tuple[date, date] | None = None
+    change: dict[str, Any],
+    kind: str,
+    unwell: bool = False,
+    days: tuple[date, date] | None = None,
+    apart: Sequence[date] = (),
 ) -> str:
     """The reply: what moves where (from the change's own times), and whether a deadline is now at risk."""
     items = [i for i in change.get("items", []) if i.get("action") != "keep"]
@@ -103,9 +117,9 @@ def describe(
         )
     elif kind == "days":
         lead = (
-            f"Done: I moved every session on {_span(days)}"
+            f"Done: I moved every session on {_span(days, apart)}"
             if applied
-            else f"Here's how I'd move every session on {_span(days)}"
+            else f"Here's how I'd move every session on {_span(days, apart)}"
         ) + ", to free time after it:"
     else:
         lead = (

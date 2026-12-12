@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.skills.days_off import days_off, unclear_days
+from app.skills.days_off import days_off, separate_days, unclear_days
 
 WED = date(2026, 12, 9)  # a Wednesday
 
@@ -110,3 +110,18 @@ def test_a_plain_clear_my_day_is_not_unclear():
         "I've been sick for 3 days, clear it",
     ):
         assert days_off(text, WED) == (WED, WED) or not unclear_days(text)
+
+
+def test_separate_days_are_each_named_when_there_is_no_doubt():
+    mon, tue, thu = date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 17)
+    assert separate_days("I'm off Tue and Thu", mon) == (tue, thu)
+    assert separate_days("off on Mon, Wed and Fri", mon) == (mon, date(2026, 12, 16), date(2026, 12, 18))
+    for text in (
+        "off Tue and Thu except Thu",
+        "off Tue and Thu, back on Friday",
+        "off Tue and Thu this week, and the 20th",
+        "I'm off Tue",
+        "clear my day",
+    ):
+        assert separate_days(text, mon) == ()
+    assert separate_days("I'm off Tue and Thu", WED) == ()  # tomorrow or next week? ask

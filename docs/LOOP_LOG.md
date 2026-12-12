@@ -120,7 +120,7 @@ rounds in a row" is NOT met. After the fixes, the failing conversations were run
 | P1-7 | "dopahar 2 baje" read as 02:00, "raat 12 baje" as noon | a86d4e2 | unit tests |
 | P2 | Two held-back events offered the same time; "right after" wording | a86d4e2 | unit tests |
 | P2 | "Done!" does not mention work that did not fit | e01e6c1 (18:00) | unit + database test |
-| P2 | "Tue and Thu" is asked about, not cleared separately | none yet | **OPEN** |
+| P2 | "Tue and Thu" is asked about, not cleared separately | each day is cleared on its own (18:10); still asked when it isn't clear which week is meant | unit + chat + database tests |
 
 Also fixed: "does it fit" counted all free time, not only the hours the user allowed (a86d4e2); a run "today"
 was offered the same date next year (eecfb52).

@@ -25,6 +25,7 @@ Approving checks the proposal isn't stale (sessions changed, or the new times ar
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -89,17 +90,22 @@ def clear_today(ctx: UserContext, reason: str = "You cleared the rest of today")
     return clear_days(ctx, today, today, reason)
 
 
-def clear_days(ctx: UserContext, first: date, last: date, reason: str | None = None) -> PlanChangeOut | None:
+def clear_days(
+    ctx: UserContext, first: date, last: date, reason: str | None = None, only: Sequence[date] = ()
+) -> PlanChangeOut | None:
     """ "I'm sick Tue–Wed, reshuffle everything": every session still ahead from `first` to `last`
-    (both included) moves to free time after `last`. None when nothing is planned on those days."""
+    (both included) moves to free time after `last`. `only`: just those days ("off Tue and
+    Thu"), the days between stay as they are. None when nothing is planned on those days."""
     now = ctx.now()
     start = max(now, datetime.combine(first, time.min, tzinfo=ctx.tz))
     end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=ctx.tz)
     if end <= start:
         return None
-    off = TimeBlock(start, end)
+    midnights = [datetime.combine(d, time.min, tzinfo=ctx.tz) for d in only]
+    off = [TimeBlock(max(now, m), m + timedelta(days=1)) for m in midnights if m + timedelta(days=1) > now]
+    off = off or [TimeBlock(start, end)]
     rows = work_session_repository.list_open_sessions_in_plans(ctx.db, ctx.user_id, now)
-    cleared = [r for r in rows if _block(ctx, r).overlaps(off)]
+    cleared = [r for r in rows if any(_block(ctx, r).overlaps(o) for o in off)]
     if not cleared:
         return None
     free = [
@@ -108,7 +114,7 @@ def clear_days(ctx: UserContext, first: date, last: date, reason: str | None = N
         if b.end - max(b.start, end) >= timedelta(minutes=MIN_FREE_MINUTES)
     ]
     result = replan_for_event(
-        [off],
+        off,
         [_goal_session(ctx, r) for r in rows],
         free,
         {str(r.goal_id): r.deadline.astimezone(ctx.tz) for r in rows},
@@ -117,7 +123,9 @@ def clear_days(ctx: UserContext, first: date, last: date, reason: str | None = N
     )
     if not result.changes:
         return None
-    if reason is None:
+    if reason is None and only:
+        reason = "You're off " + ", ".join(f"{d:%a %d %b}" for d in only)
+    elif reason is None:
         reason = f"You're off {first:%a %d %b}" + (f" to {last:%a %d %b}" if last != first else "")
     return _record(ctx, rows, result, reason)
 

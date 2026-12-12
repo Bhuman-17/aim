@@ -685,8 +685,8 @@ class FakeReplanner:
         self.calls.append("clear_today")
         return self.change
 
-    def clear_days(self, first, last):
-        self.calls.append(f"days {first} {last}")
+    def clear_days(self, first, last, only=None):
+        self.calls.append(f"days {first} {last}" + (f" only {only}" if only else ""))
         return self.change
 
     def respread_missed(self):
@@ -766,6 +766,14 @@ def test_sick_on_named_days_moves_those_days_not_just_today():
     assert "Rest well." in reply and llm.count("Reply") == 0
     graph, config, _ = run_replan("clear_today", FakeReplanner(None))
     assert "Nothing is planned on Fri 04 Dec" in last_reply(say(graph, config, "I'm off Friday, clear it"))
+
+
+def test_two_separate_days_off_are_cleared_without_the_days_between():
+    replanner = FakeReplanner(_change())
+    graph, config, _ = run_replan("clear_today", replanner)
+    reply = last_reply(say(graph, config, "I'm off Sunday and Tuesday, move my sessions"))
+    assert replanner.calls == ["days 2026-12-06 2026-12-08 only ['2026-12-06', '2026-12-08']"]
+    assert "every session on Sun 06 Dec and Tue 08 Dec" in reply
 
 
 def test_days_it_cannot_read_are_asked_about_and_nothing_is_cleared():

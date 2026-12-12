@@ -21,7 +21,7 @@ data, and a "Done!" reply that says what was booked and what did not fit.
 | 16 test conversations | 10 pass 3/3, 4 do not, #10 passes outside the evals, #11 is not built |
 | E2E three runs | 108/108, 108/108, 107 + 1 flaky (iPhone WebKit closed before the page opened) |
 | Full `qa.sh` on the final code | PASSED: 873 unit, 101 database, 189 frontend, 108 e2e (0 flaky), no secrets found |
-| Independent reviewer, round 2 | no P0, 7 P1 (6 fixed); no round 3, so "two clean rounds" is not met |
+| Independent reviewer, round 2 | no P0, 7 P1 (6 fixed, the P1-6 one is open); no round 3, so "two clean rounds" is not met |
 
 The full eval was not run again after its last fixes (60fd3a7, 4c4bf31, e01e6c1), to stay inside the $15 cap
 (about $12 used, estimated).
@@ -35,7 +35,6 @@ The full eval was not run again after its last fixes (60fd3a7, 4c4bf31, e01e6c1)
 
 ### Known issues (OPEN)
 - A fitness goal with a date is planned as a one-off countdown (reviewer P1-6).
-- "Tue and Thu" off is asked about instead of cleared.
 - Hinglish users get the fixed questions in English (G060); the number of sessions varies for a routine (G063).
 - "By tonight": the longer plan is sometimes only mentioned (G056). Low end of a budget range is used (G052).
 - Risk label G010, G014, G042; guardrail G035, G050; link G001; no tap button on an offered time.
