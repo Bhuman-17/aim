@@ -152,6 +152,11 @@ SESSION_MIN, SESSION_MAX = 10, 180
 
 
 _DAILY = re.compile(_LENGTH.pattern + r"\s*(?:a|per|each|every)?\s*(?:day|daily|session|roz|din)", re.I)
+_SESSION_KEY = re.compile(r"session|per_day|daily|time_per|length", re.I)
+# a plain "45 minutes" in the user's words is a session length; hours alone ("3 hours on weekdays")
+# are a daily budget, and anything over PLAIN_MAX minutes is rarely one sitting
+_PLAIN_MINUTES = re.compile(r"\b(?P<n>\d{1,3})\s*(?:minutes?|mins?)\b", re.I)
+PLAIN_MAX = 90
 
 
 def session_minutes(facts: dict[str, str], texts: list[str] | None = None) -> int | None:
@@ -159,10 +164,15 @@ def session_minutes(facts: dict[str, str], texts: list[str] | None = None) -> in
     from a fact the clarifier picked up or, since its key names vary, the user's own words
     ("... 1 hour a day", "roz 45 min")."""
     candidates = [str(facts.get(key) or "") for key in LENGTH_KEYS]
+    # the clarifier's own key names vary ("hours_per_session", "duration_per_session", "daily_minutes")
+    candidates += [str(value or "") for key, value in facts.items() if _SESSION_KEY.search(key)]
     for text in texts or []:
         daily = _DAILY.search(text)
         if daily:
             candidates.append(daily.group(0))
+        plain = _PLAIN_MINUTES.search(text)  # "I have 45 minutes after work", "20 minutes of yoga"
+        if plain and int(plain["n"]) <= PLAIN_MAX:
+            candidates.append(plain.group(0))
     for text in candidates:
         match = _LENGTH.search(text)
         if match:

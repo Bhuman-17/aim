@@ -122,3 +122,12 @@ def test_the_checkup_comes_first_and_gates_every_step():
     assert out[0]["title"] == CLEARANCE_STEP["title"] and out[0]["fixed"] == "clearance"
     assert out[1]["prereq_positions"] == [1] and out[2]["prereq_positions"] == [1, 2]
     assert with_clearance_step(out) == out  # never added twice
+
+
+def test_only_the_users_answer_counts_not_aims_question():
+    # R09: tapping "None" on AIm's own injury question booked only a doctor visit
+    asked = "My answers:\nAny injuries or health conditions I should work around? - None"
+    assert not has_injury([asked])
+    assert not has_injury(["Any pain or injuries? - No"])
+    assert has_injury(["Any injuries or health conditions I should work around? - My left knee hurts"])
+    assert has_injury(["Is it bad that my knee hurts when I run?"])  # the user's own question still counts

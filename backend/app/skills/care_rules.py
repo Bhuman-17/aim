@@ -93,10 +93,16 @@ NEGATED = re.compile(
 )
 
 
+# an answered question as agents/common.py answers_text writes it: "Any injuries ...? - None"
+ANSWERED = re.compile(r"^[^\n]*\?\s+-\s+(?P<answer>[^\n]*)$", re.M)
+
+
 def has_injury(texts: Iterable[str]) -> bool:
-    """A mention of pain or an injury that isn't negated in the same clause."""
+    """A mention of pain or an injury that isn't negated in the same clause. In an answered question
+    only the user's answer counts: AIm's own question ("Any injuries?") is not the user saying so."""
     for text in texts:
-        for clause in re.split(r"[,.;!?\n]|\bbut\b", text or "", flags=re.I):
+        said = ANSWERED.sub(lambda m: m["answer"], text or "")
+        for clause in re.split(r"[,.;!?\n]|\bbut\b", said, flags=re.I):
             if INJURY.search(NEGATED.sub(" ", clause)):
                 return True
     return False

@@ -199,6 +199,12 @@ _MONTH_WORDS = re.compile(
     rf"(?P<month>{_MONTH_NAMES})\b(?!\s*\d)",
     re.I,
 )
+# a month with its year ("May 2027", "late March 2028"): the year says it is a time, never the verb
+_MONTH_YEAR = re.compile(
+    r"(?:\b(?P<part>early|mid|middle\s+of|late|end\s+of|start\s+of|beginning\s+of)[\s-]+)?"
+    rf"\b(?P<month>{_MONTH_NAMES})\s+(?P<year>20\d\d)\b",
+    re.I,
+)
 _PART_DAY = {
     "early": 1,
     "start of": 1,
@@ -210,9 +216,32 @@ _PART_DAY = {
 }
 
 
+def _month_with_year(texts: list[str], extracted: dict[str, str], today: date) -> date | None | bool:
+    """'May 2027', 'late March 2028', a '2027-05' fact: that month in that year. False when there is
+    none; None when it is in the past."""
+    for text in texts:
+        match = _MONTH_YEAR.search(text)
+        if match:
+            number = _MONTHS.get(match["month"][:3].lower())
+            part = re.sub(r"\s+", " ", (match["part"] or "").lower())
+            if number is not None:
+                day = date(int(match["year"]), number, _PART_DAY.get(part, 1))
+                return day if day > today else None
+    for value in extracted.values():
+        iso = re.fullmatch(r"\s*(20\d\d)-(0[1-9]|1[0-2])\s*", str(value))
+        if iso:
+            day = date(int(iso.group(1)), int(iso.group(2)), 1)
+            return day if day > today else None
+    return False
+
+
 def month_in_words(texts: list[str], extracted: dict[str, str], today: date) -> date | None:
     """'in May' -> 1 May, 'mid-Feb' -> 15 Feb, 'end of March' -> 24 Mar: the next such day after today
-    (this month: a week from today). From the user's words, or a fact that is only a month name."""
+    (this month: a week from today). From the user's words, or a fact that is only a month name.
+    With a year ('May 2027', a '2027-05' fact) it is that month in that year."""
+    with_year = _month_with_year(texts, extracted, today)
+    if with_year is not False:
+        return with_year if isinstance(with_year, date) else None
     found: tuple[str, str] | None = None
     for text in texts:
         match = _MONTH_WORDS.search(text)

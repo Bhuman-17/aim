@@ -101,6 +101,26 @@ def test_session_minutes_from_the_users_words():
 
     words = ["Plan my AWS Solutions Architect study for the next 6 weeks, 1 hour a day."]
     assert session_minutes({"hours_per_weekday": "1"}, words) == 60
-    assert session_minutes({}, ["roz 45 min yoga"]) is None  # "roz" comes first: not "45 min a day"
+    assert session_minutes({}, ["roz 45 min yoga"]) == 45  # "roz" (daily) first is still 45 min a sitting
     assert session_minutes({}, ["45 min daily"]) == 45
     assert session_minutes({}, ["I run 5 km three times a week"]) is None
+
+
+def test_a_session_length_under_any_session_key_or_in_plain_words_is_kept():
+    from app.skills.time_preference import session_minutes
+
+    # G019 / G020: the clarifier's key names vary; the user's own words say it plainly
+    assert session_minutes({"hours_per_session": "45 minutes"}) == 45
+    assert session_minutes({"duration_per_session": "20 minutes"}) == 20
+    assert session_minutes({}, ["Start gym 3 times a week, beginner, I have 45 minutes after work."]) == 45
+    assert session_minutes({}, ["20 minutes of yoga every day, habit for 30 days"]) == 20
+
+
+def test_an_overall_duration_or_a_weekday_budget_is_not_a_session_length():
+    from app.skills.time_preference import session_minutes
+
+    assert session_minutes({"duration": "30 days"}) is None
+    assert session_minutes({"hours_per_weekday": "3"}) is None  # no unit: not a length
+    assert session_minutes({}, ["I can study 3 hours on weekdays and 6 on weekends."]) is None
+    assert session_minutes({}, ["Run 5 km in 8 weeks"]) is None
+    assert session_minutes({}, ["My exam is in 120 minutes of travel"]) is None  # over 90 min in words

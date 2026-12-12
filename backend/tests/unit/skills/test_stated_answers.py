@@ -147,3 +147,17 @@ def test_a_month_in_the_users_words_is_the_date_with_early_mid_late():
     out = prefill(Shape.ITINERARY, {}, TODAY, texts=["Kedarnath yatra in May"])
     assert out.answers["fixed_date"] == "2027-05-01" and out.questions == []
     assert out.assumed == {"fixed_date": "2027-05-01"}  # shown as an "I assumed" chip
+
+
+def test_a_month_with_its_year_is_the_date_in_that_year():
+    # G010 "UPSC prelims May 2027", G013 "by June 2027": the year says it is a time, not the verb "may"
+    assert month_in_words(["UPSC prelims May 2027, I work 9 to 6"], {}, TODAY) == date(2027, 5, 1)
+    assert month_in_words(["AWS SAA by June 2027"], {}, TODAY) == date(2027, 6, 1)
+    assert month_in_words(["Launch in late March 2028"], {}, TODAY) == date(2028, 3, 24)
+    assert month_in_words([], {"exam_month_year": "2027-05"}, TODAY) == date(2027, 5, 1)
+
+
+def test_a_month_and_year_already_past_is_not_a_date():
+    assert month_in_words(["I passed in May 2025"], {}, TODAY) is None
+    assert month_in_words([], {"joined": "2024-03"}, TODAY) is None
+    assert month_in_words(["You may 2 times a week"], {}, TODAY) is None
