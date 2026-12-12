@@ -94,3 +94,15 @@ def test_a_daily_habit_means_seven_sessions_a_week():
     assert (
         "sessions_per_week" not in prefill(Shape.EFFORT, {}, TODAY, extracted={"x": "1 hour a day"}).answers
     )
+
+
+def test_by_tonight_is_a_deadline_today_not_a_past_date():
+    # golden G056 "Finish the full CA Inter syllabus by tonight": plan tonight, don't ask "has passed"
+    out = prefill(Shape.EFFORT, {"end_of": "day"}, TODAY)
+    assert out.questions == [] and out.answers["deadline"] == TODAY.isoformat()
+    # tonight's date said as a date is still accepted when they also said "tonight"
+    out = prefill(Shape.EFFORT, {"date": TODAY.isoformat(), "end_of": "day"}, TODAY)
+    assert out.questions == [] and out.answers["deadline"] == TODAY.isoformat()
+    # the model sometimes copies it as an extracted fact instead of the field
+    out = prefill(Shape.EFFORT, {}, TODAY, extracted={"end_of": "day"})
+    assert out.questions == [] and out.answers["deadline"] == TODAY.isoformat()

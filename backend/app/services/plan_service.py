@@ -83,6 +83,8 @@ def plan_window(inputs: PlanInputs, now: datetime, tz: ZoneInfo) -> datetime:
         return now + timedelta(days=7 * inputs.weeks)
     day = inputs.deadline if inputs.shape == Shape.EFFORT else inputs.fixed_date
     assert day is not None
+    if day <= now.astimezone(tz).date():  # "by tonight": until midnight, not the start of today
+        day = now.astimezone(tz).date() + timedelta(days=1)
     return datetime.combine(day, time(0, 0), tz)
 
 

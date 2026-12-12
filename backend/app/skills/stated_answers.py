@@ -16,8 +16,9 @@ usable, so a wrong or impossible value is asked about instead of planned with:
 
 Relative time ("in 30 days", "6 weeks", "within a year", "by the end of this month") is copied by the
 model as a NUMBER and a unit (in_days / in_weeks / in_months / end_of); this skill turns it into the
-date (today + N) and, for routines, the number of weeks, so the user is not asked for a deadline they
-already gave and the model never computes a date. When the model left those empty, a duration fact it
+date (today + N; "by tonight" is today, the one same-day deadline accepted) and, for routines, the
+number of weeks, so the user is not asked for a deadline they already gave and the model never
+computes a date. When the model left those empty, a duration fact it
 extracted ("duration_days": "30") is used the same way.
 """
 
@@ -100,7 +101,9 @@ def relative_end(
     stated: dict[str, object], today: date, extracted: dict[str, str] | None = None
 ) -> date | None:
     """The date a relative time ("in 30 days", "by the end of this month") points at, or None."""
-    end_of = str(stated.get("end_of") or "").strip().lower()
+    end_of = str(stated.get("end_of") or (extracted or {}).get("end_of") or "").strip().lower()
+    if end_of == "day":  # "by tonight", "by today", "by end of day"
+        return today
     if end_of == "week":
         return today + timedelta(days=6 - today.weekday() or 7)
     if end_of == "month":
@@ -148,9 +151,12 @@ def prefill(
     relative = None if shape == Shape.ITINERARY else relative_end(stated, today, extracted)
     if start is None and relative is not None and relative > today:
         start = relative
+    tonight = relative == today and shape != Shape.ITINERARY  # "by tonight": today is the deadline
+    if start is None and tonight:
+        start = today
     end = _date(stated.get("end_date"))  # type: ignore[arg-type]
     if start is not None:
-        if start <= today:
+        if start < today or (start == today and not tonight):
             suggestion = _next_year(start, today)
             out.questions.append(
                 Question(

@@ -83,3 +83,13 @@ def test_a_deadline_answers_a_countdown_date_too():
     assert required_questions(Shape.COUNTDOWN, TODAY, {"deadline"}) == []
     inputs = parse_plan_inputs(Shape.COUNTDOWN, {"deadline": "2027-02-14"}, TODAY)
     assert inputs.fixed_date == date(2027, 2, 14)
+
+
+def test_today_is_a_valid_deadline_and_yesterday_is_not():
+    # "by tonight" (golden G056) is accepted; the clarifier only lets today through when it was said
+    assert (
+        parse_plan_inputs(Shape.EFFORT, {"deadline": "2026-12-03", "level": "beginner"}, TODAY).deadline
+        == TODAY
+    )
+    with pytest.raises(InvalidAnswerError):
+        parse_plan_inputs(Shape.EFFORT, {"deadline": "2026-12-02", "level": "beginner"}, TODAY)

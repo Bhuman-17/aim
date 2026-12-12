@@ -13,7 +13,7 @@ from datetime import date
 from typing import Any
 
 from app.agents.common import AgentDeps
-from app.agents.curriculum_agent import plan_extras, playbook_queries, research
+from app.agents.curriculum_agent import plan_extras, playbook_queries, research, tonight_rule
 from app.integrations.web_search import SearchResult
 from tests.fakes.fake_llm import FakeLlm, FakeSearch
 
@@ -97,3 +97,12 @@ def test_plan_extras_build_links_and_budget() -> None:
 def test_no_budget_or_links_for_a_goal_without_them() -> None:
     extras = plan_extras({"playbooks": ["exam"], "goal_title": "GATE"}, [])  # type: ignore[arg-type]
     assert extras["links"] == [] and extras["budget"] is None
+
+
+def test_a_study_plan_due_tonight_gets_the_tonight_rule():
+    # golden G056 "Finish the full CA Inter syllabus by tonight": tonight's best use, honestly framed
+    today = date(2026, 12, 9)
+    tonight = {"answers": {"deadline": "2026-12-09"}, "plan_shape": "effort"}
+    assert "The deadline is TONIGHT" in tonight_rule(tonight, today)
+    assert tonight_rule({"answers": {"deadline": "2026-12-20"}, "plan_shape": "effort"}, today) == ""
+    assert tonight_rule({"answers": {"deadline": "2026-12-09"}, "plan_shape": "routine"}, today) == ""

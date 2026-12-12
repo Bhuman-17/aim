@@ -135,3 +135,13 @@ def test_one_hour_a_day_gives_one_hour_session_a_day():
     days = [block.start.date() for _, block in out.sessions]
     assert len(days) == len(set(days))  # one a day
     assert all(block.minutes == 60 for _, block in out.sessions)
+
+
+def test_a_deadline_today_runs_to_midnight_and_tonight_is_planned():
+    # "by tonight": the plan ends at the end of today, not at its start (golden G056)
+    inputs = PlanInputs(Shape.EFFORT, SkillLevel.BEGINNER, deadline=NOW.date())
+    assert plan_window(inputs, NOW, TZ) == datetime.combine(NOW.date() + timedelta(days=1), time(0, 0), TZ)
+    later = PlanInputs(Shape.EFFORT, SkillLevel.BEGINNER, deadline=date(2026, 12, 20))
+    assert plan_window(later, NOW, TZ) == datetime(
+        2026, 12, 20, 0, 0, tzinfo=TZ
+    )  # the exam day itself is free

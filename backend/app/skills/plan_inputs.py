@@ -187,8 +187,8 @@ def _parse_future_date(question_id: str, raw: str, today: date) -> date:
         value = date.fromisoformat(raw.strip()[:10])
     except ValueError as error:
         raise InvalidAnswerError(question_id, "Please pick a date from the calendar.") from error
-    if value <= today:
-        raise InvalidAnswerError(question_id, "Please pick a date after today.")
+    if value < today:  # today is fine: "by tonight" (the clarifier lets it through only when said)
+        raise InvalidAnswerError(question_id, "Please pick today or a later date.")
     if value > today + timedelta(days=MAX_DAYS_AHEAD):
         raise InvalidAnswerError(question_id, "Please pick a date within the next two years.")
     return value

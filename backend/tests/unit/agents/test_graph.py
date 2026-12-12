@@ -849,3 +849,27 @@ def test_a_busy_time_without_a_clash_or_a_valid_time_says_so():
     )
     graph, config = run_busy(BusyTime(found=False), FakeReplanner(None))
     assert "Which day and time" in last_reply(say(graph, config, "I'm busy"))
+
+
+def test_a_plan_due_tonight_is_planned_for_tonight_as_an_effort_plan():
+    """Golden G056 "Finish the full CA Inter syllabus by tonight": the deadline today is kept (not asked
+    again), the planner gets the tonight rule, and a countdown becomes effort (nothing to count back)."""
+    countdown = STEPS.model_copy(update={"plan_shape": "countdown"})
+    systems: list[str] = []
+
+    def curriculum(system, _messages):
+        systems.append(system)
+        return countdown
+
+    graph, config, _ = run(planner_script(CurriculumOutput=curriculum))
+    questions = interrupt_of(say(graph, config, "Finish the full syllabus by tonight"))
+    plan = interrupt_of(
+        resume(
+            graph,
+            config,
+            {"answers": {"deadline": TODAY.isoformat(), "level": "beginner", "q1_branch": "CSE"}},
+        )
+    )
+    assert questions["type"] == "questions" and plan["type"] == "plan"
+    assert plan["draft"]["plan_shape"] == "effort"
+    assert "The deadline is TONIGHT" in systems[0]

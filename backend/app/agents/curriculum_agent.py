@@ -269,13 +269,21 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         profile=deps.profile_note or "(nothing saved)",
         today=deps.today.isoformat(),
         care_rule=" ".join(
-            r for r in (CARE_RULES.get(state.get("care_area") or "", ""), _injury_rule(state)) if r
+            r
+            for r in (
+                CARE_RULES.get(state.get("care_area") or "", ""),
+                _injury_rule(state),
+                tonight_rule(state, deps.today),
+            )
+            if r
         ),
         sources=listing or "(no search results: set source_index to null)",
         revision=f"\nFix these problems from the review:\n{revision}" if revision else "",
     )
     out = deps.llm.structured(Tier.SMART, CurriculumOutput, system, conversation(state))
     shape = Shape(out.plan_shape)
+    if shape == Shape.COUNTDOWN and tonight_rule(state, deps.today):
+        shape = Shape.EFFORT  # due tonight: no lead times to count back, just tonight's free time
     answers = state.get("answers", {})
     level = _level(answers)
 
@@ -354,6 +362,23 @@ INJURY_RULE = (
     'exercise at all, not even gentle movement "while waiting": every exercise step and every sentence '
     "about exercise is written as what comes AFTER the doctor or physio clears them."
 )
+
+
+TONIGHT_RULE = (
+    "The deadline is TONIGHT. If the goal is more than one evening can hold (a whole syllabus, a full "
+    "course), say so honestly and kindly in the summary, then plan ONLY tonight's best use: the "
+    "highest-priority topics first, a quick revision at the end, and a short break between steps (say "
+    "so in the descriptions). 3 to 5 small or medium steps, nothing for later days. End the summary "
+    "with the next step: a realistic longer plan over the coming weeks, which you can make next. If it "
+    "does fit in one evening, simply plan it."
+)
+
+
+def tonight_rule(state: PilotState, today: date) -> str:
+    """A study/work plan due today ("by tonight", skills/stated_answers.py): plan tonight only."""
+    due = (state.get("answers") or {}).get("deadline")
+    shape = state.get("plan_shape", "effort")
+    return TONIGHT_RULE if due == today.isoformat() and shape not in ("routine", "itinerary") else ""
 
 
 def _user_texts(state: PilotState) -> list[str]:

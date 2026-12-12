@@ -13,7 +13,8 @@ Goa jana hai, budget 20k, 2 log" = destination Goa, next month, budget Rs 20,000
   sessions_per_week ("every day" = 7, "3 times a week" = 3); weeks ("8 weeks", "30 days" = 4).
   Relative time: copy the NUMBER the user said, do not compute a date: "in 30 days" -> in_days 30,
   "in 6 weeks" -> in_weeks 6, "in 3 months" / "within a year" -> in_months 3 / 12,
-  "by the end of this month" -> end_of "month". (A trip's length is duration_days, not in_days.)
+  "by the end of this month" -> end_of "month", "by tonight" / "by today" / "by end of day" -> end_of "day".
+  (A trip's length is duration_days, not in_days.)
   Leave a field null when the user did not say it.
 - conflict: if what the user said contradicts itself or cannot be right (a "3-day trip from 10 to
   20 Jan" is 11 days; an end before the start), ONE short question that resolves it, with 2-4 options.

@@ -127,8 +127,9 @@ class StatedAnswers(BaseModel):
     in_days: int | None = Field(default=None, description="'in 30 days', 'within 60 days' -> 30, 60")
     in_weeks: int | None = Field(default=None, description="'in 6 weeks' -> 6")
     in_months: int | None = Field(default=None, description="'in 3 months', 'within a year' -> 3, 12")
-    end_of: Literal["week", "month", "year"] | None = Field(
-        default=None, description="'by the end of this month' -> month"
+    end_of: Literal["day", "week", "month", "year"] | None = Field(
+        default=None,
+        description="'by tonight' / 'by today' / 'by end of day' -> day; 'by the end of this month' -> month",
     )
 
 
