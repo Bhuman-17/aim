@@ -19,8 +19,28 @@ def test_gaps_between_busy_blocks():
 
 
 def test_never_returns_time_that_has_passed():
+    # 15:20 now -> earliest 15:50 -> the next quarter hour: 16:00 (production 12 Dec: nothing "in 3 minutes")
     slots = find_free_slots([], at(0), at(23), DayWindow(time(7), time(23)), now=at(15, 20))
-    assert slots[0].start == at(15, 20)
+    assert slots[0].start == at(16, 0)
+
+
+def test_slots_start_and_end_on_quarter_hours():
+    busy = [TimeBlock(at(9), at(10, 20)), TimeBlock(at(12, 50), at(14))]
+    slots = find_free_slots(busy, at(0), at(23), DayWindow(time(7), time(15)), now=at(0))
+    assert [(s.start, s.end) for s in slots] == [
+        (at(7), at(9)),
+        (at(10, 30), at(12, 45)),
+        (at(14), at(15)),
+    ]
+
+
+def test_earliest_start_rounding():
+    from app.skills.slot_finder import earliest_start, round_up
+
+    assert earliest_start(at(15, 0)) == at(15, 30)
+    assert earliest_start(at(15, 1)) == at(15, 45)
+    assert round_up(at(10, 15)) == at(10, 15)
+    assert round_up(at(10, 15).replace(second=5)) == at(10, 30)
 
 
 def test_skips_days_off_and_short_gaps():

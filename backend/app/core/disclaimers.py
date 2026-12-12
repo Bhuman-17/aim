@@ -24,7 +24,10 @@ CARE_NOTES = {
     ),
 }
 
-REFUSAL = "That's not something I can help plan. If there's something else on your mind, like a trip, a study plan, your fitness or just your week, I'd love to help."
+REFUSAL = (
+    "That's not something I can help plan. If there's something else on your mind, like a trip, a study "
+    "plan, your fitness or just your week, I'd love to help."
+)
 
 SUPPORT = (
     "I'm really sorry you're going through this. You don't have to handle it alone. You can talk to "

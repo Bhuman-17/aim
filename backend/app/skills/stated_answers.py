@@ -119,6 +119,16 @@ def relative_end(
     return None
 
 
+_DAILY = re.compile(
+    r"\b(?:a|per|each|every)\s+day\b|\bdaily\b|\beveryday\b|\broz(?:ana)?\b|\bhar\s+din\b", re.I
+)
+
+
+def _says_daily(extracted: dict[str, str] | None) -> bool:
+    """The user said they'll do it every day ("1 hour a day", "roz 30 min", "daily")."""
+    return any(_DAILY.search(f"{k.replace('_', ' ')} {v}") for k, v in (extracted or {}).items() if v)
+
+
 def prefill(
     shape: Shape,
     stated: dict[str, object],
@@ -166,6 +176,8 @@ def prefill(
         value = stated.get(key)
         if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= high:
             out.answers[key] = str(value)
+    if "sessions_per_week" in required and "sessions_per_week" not in out.answers and _says_daily(extracted):
+        out.answers["sessions_per_week"] = str(MAX_SESSIONS_PER_WEEK)  # "1 hour a day", "roz", "daily"
     if "weeks" not in out.answers and relative is not None and relative > today:
         weeks = math.ceil((relative - today).days / 7)
         if 1 <= weeks <= MAX_WEEKS:

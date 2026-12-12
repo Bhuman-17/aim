@@ -81,13 +81,18 @@ def week_minutes(level: SkillLevel, week: int) -> tuple[int, bool]:
     return (_round(grown * EASY_WEEK_FACTOR) if easy else grown), easy
 
 
-def progression(level: SkillLevel, weeks: int, sessions_per_week: int) -> list[RoutineSession]:
-    """Every session of the routine, week by week (rules 1 and 2)."""
+def progression(
+    level: SkillLevel, weeks: int, sessions_per_week: int, session_minutes: int | None = None
+) -> list[RoutineSession]:
+    """Every session of the routine, week by week (rules 1 and 2). `session_minutes`: the length the
+    user asked for ("1 hour a day", skills/time_preference.py) replaces the table's length."""
     if weeks < 1 or sessions_per_week < 1 or sessions_per_week > 7:
         raise ValueError("weeks must be >= 1 and sessions_per_week between 1 and 7")
     sessions: list[RoutineSession] = []
     for week in range(1, weeks + 1):
         minutes, easy = week_minutes(level, week)
+        if session_minutes:
+            minutes = session_minutes
         sessions.extend(RoutineSession(week, i, minutes, easy) for i in range(1, sessions_per_week + 1))
     return sessions
 

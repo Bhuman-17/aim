@@ -1,6 +1,6 @@
 """Tests for services/plan_service.compute_schedule: the preview numbers, without a database."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app.services.plan_service import compute_schedule, options_when_short, plan_window
@@ -77,6 +77,35 @@ def test_nothing_is_booked_before_start_after():
     assert out.sessions and all(block.start.date() >= date(2026, 12, 14) for _, block in out.sessions)
 
 
+def whole_days(days: int) -> list[TimeBlock]:
+    out = []
+    for d in range(1, days + 1):
+        start = (NOW + timedelta(days=d)).replace(hour=5, minute=0)
+        out.append(TimeBlock(start, start.replace(hour=23)))
+    return out
+
+
+def test_a_stated_time_and_start_day_reach_the_schedule():
+    # G060: "kal se gym, subah 6 baje, hafte me 3 din" was booked at 10:00 and 18:00 from today
+    plan = {
+        **draft("routine"),
+        "time_window": {"start": "06:00", "end": "08:00", "exact": True},
+        "start_on": "2026-12-08",
+    }
+    inputs = PlanInputs(Shape.ROUTINE, SkillLevel.BEGINNER, sessions_per_week=3, weeks=4)
+    out = compute_schedule(plan, inputs, whole_days(35), FocusLevel.LOW, 2, NOW, TZ)
+    assert out.sessions
+    assert all(block.start.time() == time(6, 0) for _, block in out.sessions)
+    assert all(block.start.date() >= date(2026, 12, 8) for _, block in out.sessions)
+
+
+def test_a_part_of_day_window_falls_back_when_nothing_fits():
+    plan = {**draft("effort"), "time_window": {"start": "05:00", "end": "12:00", "exact": False}}
+    inputs = PlanInputs(Shape.EFFORT, SkillLevel.INTERMEDIATE, deadline=date(2026, 12, 20))
+    out = compute_schedule(plan, inputs, evenings(10), FocusLevel.MEDIUM, 2, NOW, TZ)
+    assert out.sessions  # evenings only: the plan still gets made
+
+
 def test_a_rest_week_moves_the_routine_instead_of_losing_week_one():
     # E14 bug 4: with a rest week, week 1's sessions had no room and the plan "didn't fit".
     plan = {**draft("routine"), "start_after": "2026-12-14"}
@@ -96,3 +125,13 @@ def test_before_clearance_only_the_checkup_is_booked_never_training():
     out = compute_schedule(plan, inputs, evenings(28), FocusLevel.LOW, 2, NOW, TZ)
     assert out.sessions and {pos for pos, _ in out.sessions} == {1}
     assert all(block.start < NOW + timedelta(days=14) for _, block in out.sessions)
+
+
+def test_one_hour_a_day_gives_one_hour_session_a_day():
+    # G063: "1 hour a day" was booked as several sessions a day
+    plan = {**draft("effort", minutes=(300, 300)), "session_minutes": 60}
+    inputs = PlanInputs(Shape.EFFORT, SkillLevel.INTERMEDIATE, deadline=date(2026, 12, 31))
+    out = compute_schedule(plan, inputs, whole_days(20), FocusLevel.MEDIUM, 3, NOW, TZ)
+    days = [block.start.date() for _, block in out.sessions]
+    assert len(days) == len(set(days))  # one a day
+    assert all(block.minutes == 60 for _, block in out.sessions)

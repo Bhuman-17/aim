@@ -72,7 +72,10 @@ class SafetyVerdict(BaseModel):
     )
     alternative: str | None = Field(
         default=None,
-        description="Only for refuse: one warm sentence offering a legitimate alternative close to what the user may really need (always give one)",
+        description=(
+            "Only for refuse: one warm sentence offering a legitimate alternative close to what the "
+            "user may really need (always give one)"
+        ),
     )
 
 

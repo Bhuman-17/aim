@@ -16,7 +16,8 @@ plan change (proposed, or applied straight away when approval_mode is "auto").
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from dataclasses import replace
+from datetime import datetime, time, timedelta
 
 from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
@@ -114,13 +115,18 @@ def free_blocks(
     end: datetime,
     min_minutes: int = 30,
     exclude_session_ids: set[uuid.UUID] | None = None,
+    opens_at: time | None = None,
 ) -> list[TimeBlock]:
-    """Free time inside the user's working hours, in their time zone (used by plan/replan services too)."""
+    """Free time inside the user's working hours, in their time zone (used by plan/replan services too).
+    `opens_at`: a time the user asked for in this plan ("gym at 6 am") opens the day that early."""
+    day_window = day_window_for_user(ctx)
+    if opens_at is not None and opens_at < day_window.day_start:
+        day_window = replace(day_window, day_start=opens_at)
     return find_free_slots(
         busy=busy_blocks(ctx, start, end, exclude_session_ids),
         window_start=start.astimezone(ctx.tz),
         window_end=end.astimezone(ctx.tz),
-        day_window=day_window_for_user(ctx),
+        day_window=day_window,
         now=ctx.now(),
         min_minutes=min_minutes,
     )

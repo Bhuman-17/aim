@@ -75,3 +75,22 @@ def test_relative_time_is_not_a_trip_date_and_impossible_spans_are_ignored():
 def test_playbook_defaults_fill_only_what_was_not_said():
     out = prefill(Shape.ROUTINE, {"weeks": 6}, TODAY, defaults={"weeks": "4", "sessions_per_week": "7"})
     assert out.answers["weeks"] == "6" and out.answers["sessions_per_week"] == "7"
+
+
+def test_a_daily_habit_means_seven_sessions_a_week():
+    # "1 hour a day for the next 6 weeks" (golden G063): the user said how often, so it's every day
+    for fact in ({"hours_per_day": "1 hour a day"}, {"routine": "roz 30 min"}, {"how_often": "daily"}):
+        assert prefill(Shape.ROUTINE, {}, TODAY, extracted=fact).answers["sessions_per_week"] == "7"
+    # a number the user said wins, and "3 days a week" is not daily
+    assert (
+        prefill(Shape.ROUTINE, {"sessions_per_week": 3}, TODAY, extracted={"x": "1 hour a day"}).answers[
+            "sessions_per_week"
+        ]
+        == "3"
+    )
+    assert (
+        "sessions_per_week" not in prefill(Shape.ROUTINE, {}, TODAY, extracted={"x": "3 days a week"}).answers
+    )
+    assert (
+        "sessions_per_week" not in prefill(Shape.EFFORT, {}, TODAY, extracted={"x": "1 hour a day"}).answers
+    )

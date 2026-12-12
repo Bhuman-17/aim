@@ -71,6 +71,7 @@ from app.skills.plan_inputs import (
     parse_plan_inputs,
     scheduling_shape,
 )
+from app.skills.time_preference import session_minutes, start_from, window_from
 from app.skills.weekly_clashes import weekly_clashes
 
 logger = logging.getLogger(__name__)
@@ -304,6 +305,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         **plan_extras(state, sources, deps.memory),
         **care_extras(state, deps.today),
         "area": area_for(out.domain, state.get("playbooks") or [], out.title),
+        **time_extras(state, shape, deps.today, deps.memory),
     }
     draft = keep_passing_steps(draft, state.get("revision_keep"))
     if draft.get("waits_for_clearance"):  # the check-up comes first, whatever the model wrote
@@ -323,6 +325,26 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         ]
         update["phase"] = "missing"
     return update
+
+
+def time_extras(state: PilotState, shape: Shape, today: date, memory: dict[str, str]) -> dict[str, Any]:
+    """When in the day and from which day the user wants the sessions (skills/time_preference.py):
+    "subah 6 baje", "mornings" (said now or saved earlier), "kal se". A trip's or event's date is
+    never a start date, so `start_on` is only for routines and study/work plans."""
+    facts = {
+        k: str(v) for k, v in {**(state.get("answers") or {}), **(state.get("extracted") or {})}.items() if v
+    }
+    extras: dict[str, Any] = {}
+    window = window_from(facts, memory)
+    if window:
+        extras["time_window"] = window.as_dict()
+    if shape in (Shape.ROUTINE, Shape.EFFORT) and (length := session_minutes(facts, _user_texts(state))):
+        extras["session_minutes"] = length  # "1 hour a day"
+    if shape in (Shape.ROUTINE, Shape.EFFORT):
+        start = start_from(facts, _user_texts(state), today)
+        if start:
+            extras["start_on"] = start.isoformat()
+    return extras
 
 
 INJURY_RULE = (

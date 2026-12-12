@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
@@ -465,8 +466,12 @@ def fixing_label(note: str) -> str:
 
 
 def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[str, Any]) -> Iterator[Event]:
+    started = time.monotonic()
     for chunk in graph.stream(graph_input, config, stream_mode="updates"):
         for node, update in chunk.items():
+            # step names and seconds only (no content): where a slow plan spends its time; Langfuse has
+            # the same steps as spans when tracing is on
+            logger.info("graph step %s done at %.1f s", node, time.monotonic() - started)
             if node == "__interrupt__":
                 for pending in update:
                     yield _interrupt_event(open_ctx, graph, config, pending.value)

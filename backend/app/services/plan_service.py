@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -54,6 +54,7 @@ from app.skills.priority_score import Importance, Priority, calculate_priority_s
 from app.skills.routine_planner import place_routine, progression
 from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps
 from app.skills.time_block import TimeBlock
+from app.skills.time_preference import TimeWindow, apply_window
 
 logger = logging.getLogger(__name__)
 PHOTO_CACHE_AGE = timedelta(days=30)
@@ -100,21 +101,33 @@ def compute_schedule(
     if draft.get("waits_for_clearance"):
         return _clearance_only(steps, free_slots, focus, max_sessions_per_day, now, ends_on)
     routine_start = now
-    if draft.get("start_after"):  # e.g. a week of rest after an injury (skills/care_rules.py)
-        start = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), tz)
+    # a week of rest after an injury (skills/care_rules.py) or "from tomorrow" (skills/time_preference.py)
+    first_day = max((d for d in (draft.get("start_after"), draft.get("start_on")) if d), default=None)
+    if first_day:
+        start = datetime.combine(date.fromisoformat(first_day), time(0, 0), tz)
         if inputs.shape == Shape.ROUTINE and start > now:
             # The routine's weeks count from the end of the rest, so week 1 isn't lost (E14 bug 4).
             routine_start = start
             ends_on = start + (ends_on - now)
         free_slots = [TimeBlock(max(b.start, start), b.end) for b in free_slots if b.end > start]
         free_slots = [b for b in free_slots if b.minutes >= MIN_SLOT_MINUTES]
+    window = TimeWindow.from_dict(draft.get("time_window"))
+    if window:  # "6 am", "mornings": only free time inside that window, if there is any
+        free_slots = apply_window(free_slots, window, MIN_SLOT_MINUTES) or free_slots
     rules = rules_for_focus(focus, max_sessions_per_day)
+    if draft.get("session_minutes"):  # "1 hour a day": one session a day of that length
+        length = int(draft["session_minutes"])
+        rules = replace(
+            rules, session_minutes=length, min_session_minutes=min(30, length), max_sessions_per_day=1
+        )
     available = sum(slot.minutes for slot in free_slots)
 
     if inputs.shape == Shape.ROUTINE:
         assert inputs.weeks is not None and inputs.sessions_per_week is not None
         routine = place_routine(
-            progression(inputs.level, inputs.weeks, inputs.sessions_per_week), free_slots, routine_start
+            progression(inputs.level, inputs.weeks, inputs.sessions_per_week, draft.get("session_minutes")),
+            free_slots,
+            routine_start,
         )
         phases = len(steps)
         placed = [
@@ -204,7 +217,9 @@ def _outcome(ctx: UserContext, draft: dict[str, Any], inputs: PlanInputs) -> Sch
     if inputs.shape == Shape.ROUTINE and draft.get("start_after"):  # a rest week moves the end too
         rest = datetime.combine(date.fromisoformat(draft["start_after"]), time(0, 0), ctx.tz)
         end += max(timedelta(0), rest - now)
-    slots = calendar_service.free_blocks(ctx, now, end, MIN_SLOT_MINUTES)
+    window = TimeWindow.from_dict(draft.get("time_window"))
+    opens_at = window.start if window and window.exact else None  # "gym at 6 am", though the day starts at 7
+    slots = calendar_service.free_blocks(ctx, now, end, MIN_SLOT_MINUTES, opens_at=opens_at)
     preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
     focus = FocusLevel(preferences.focus_level) if preferences else FocusLevel.MEDIUM
     per_day = preferences.max_sessions_per_day if preferences else 2

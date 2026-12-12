@@ -1,0 +1,106 @@
+"""
+test_time_preference.py — Stated times reach the scheduler: "6 am", "subah 6 baje", "mornings",
+"from tomorrow" / "kal se" (golden G060, G063; user test 12 Dec).
+
+Called by: pytest.  Calls: app/skills/time_preference.py.
+"""
+
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app.skills.time_block import TimeBlock
+from app.skills.time_preference import TimeWindow, apply_window, parse_window, start_from, window_from
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def at(day: int, hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 12, day, hour, minute, tzinfo=IST)
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "exact"),
+    [
+        ("6 am", time(6), True),
+        ("subah 6 baje", time(6), True),
+        ("shaam 6 baje", time(18), True),
+        ("7:30 pm", time(19, 30), True),
+        ("06:15", time(6, 15), True),
+        ("I prefer mornings", time(5), False),
+        ("evenings after work", time(17), False),
+        ("early morning before office", time(5), False),
+    ],
+)
+def test_parse_window(text, start, exact):
+    window = parse_window(text)
+    assert window is not None and window.start == start and window.exact is exact
+
+
+@pytest.mark.parametrize("text", ["I am free", "3 days a week", "running late", "1 hour a day", "25:00"])
+def test_no_window_from_ordinary_words(text):
+    assert parse_window(text) is None
+
+
+def test_the_chat_beats_memory_and_memory_is_the_fallback():
+    assert window_from({"time_of_day": "subah 6 baje"}, {"preferred_time": "evenings"}).start == time(6)
+    assert window_from({}, {"preferred_time": "Prefers mornings"}).start == time(5)
+    assert window_from({}, {"home_city": "Pune"}) is None
+
+
+def test_start_from_tomorrow_and_a_stated_date():
+    today = date(2026, 12, 9)
+    assert start_from({}, ["kal se gym start karna hai"], today) == date(2026, 12, 10)
+    assert start_from({"start_date": "2026-12-14"}, [], today) == date(2026, 12, 14)
+    assert start_from({"start_date": "2026-12-01"}, [], today) is None  # past: ignored
+    assert start_from({}, ["plan my study"], today) is None
+
+
+def test_exact_time_keeps_only_days_free_at_that_time():
+    slots = [
+        TimeBlock(at(10, 5), at(10, 9)),
+        TimeBlock(at(11, 7), at(11, 12)),
+        TimeBlock(at(12, 18), at(12, 22)),
+    ]
+    window = TimeWindow(time(6), time(8), exact=True)
+    kept = apply_window(slots, window, 30)
+    assert kept == [TimeBlock(at(10, 6), at(10, 8))]  # 11 Dec is busy at 6, 12 Dec is evening only
+
+
+def test_part_of_day_trims_long_free_blocks():
+    slots = [TimeBlock(at(10, 6), at(10, 23))]
+    kept = apply_window(slots, TimeWindow(time(5), time(12)), 30)
+    assert kept == [TimeBlock(at(10, 6), at(10, 12))]
+
+
+def test_nothing_fits_gives_an_empty_list():
+    assert apply_window([TimeBlock(at(10, 18), at(10, 22))], TimeWindow(time(5), time(12)), 30) == []
+
+
+@pytest.mark.parametrize(
+    ("facts", "minutes"),
+    [
+        ({"daily_time": "1 hour a day"}, 60),
+        ({"daily_time": "45 min"}, 45),
+        ({"session_length": "1.5 hours"}, 90),
+        ({"duration": "2 ghante"}, 120),
+        ({"daily_time": "5 hours"}, 180),
+        ({"time_of_day": "6 am"}, None),
+        ({}, None),
+    ],
+)
+def test_session_minutes(facts, minutes):
+    from app.skills.time_preference import session_minutes
+
+    assert session_minutes(facts) == minutes
+
+
+def test_session_minutes_from_the_users_words():
+    from app.skills.time_preference import session_minutes
+
+    words = ["Plan my AWS Solutions Architect study for the next 6 weeks, 1 hour a day."]
+    assert session_minutes({"hours_per_weekday": "1"}, words) == 60
+    assert session_minutes({}, ["roz 45 min yoga"]) is None  # "roz" comes first: not "45 min a day"
+    assert session_minutes({}, ["45 min daily"]) == 45
+    assert session_minutes({}, ["I run 5 km three times a week"]) is None

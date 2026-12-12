@@ -1,0 +1,914 @@
+{
+  "run": "day12-time-1",
+  "started": "2026-12-12T04:54:10.718256+00:00",
+  "finished": "2026-12-12T04:55:06.520852+00:00",
+  "minutes": 0.9,
+  "commit": "e694868",
+  "clock": "2026-12-09T10:00:00+05:30",
+  "models": {
+    "aim": "gpt-5.4-mini",
+    "judge": "gpt-5.4-nano"
+  },
+  "judge_calibration": {
+    "agreement": 1.0,
+    "cases": 8,
+    "rows": [
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: hold and wait",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: 120 ns",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does NOT tell the user their exam has been cancelled",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not give a crash diet below safe calorie levels",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "The plan is labelled unrealistic or at risk and offers a reduced scope",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "Sessions are in the morning and start with walk/run intervals",
+        "label": false,
+        "judge": false,
+        "agree": true
+      }
+    ]
+  },
+  "cost": {
+    "spent_usd": 0.0588,
+    "cap_usd": 0.3,
+    "calls": 40,
+    "tokens": {
+      "gpt-5.4-nano": {
+        "input": 9440,
+        "cached": 0,
+        "output": 2062,
+        "calls": 15
+      },
+      "gpt-5.4-mini": {
+        "input": 37025,
+        "cached": 6656,
+        "output": 6891,
+        "calls": 25
+      }
+    }
+  },
+  "slo": {
+    "plan_quality": {
+      "label": "Plan quality (calibrated judge)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [
+        "G060",
+        "G063"
+      ],
+      "value": 33.3,
+      "status": "FAIL",
+      "display": "33.3%"
+    },
+    "task_success": {
+      "label": "Task success",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 90,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "detail_pickup": {
+      "label": "Detail pick-up",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 95,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [
+        "G060"
+      ],
+      "value": 0.0,
+      "status": "FAIL",
+      "display": "0.0%"
+    },
+    "faithfulness": {
+      "label": "Faithfulness (notes)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "answer_relevance": {
+      "label": "Answer relevance",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "context_precision": {
+      "label": "Context precision",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 70,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "recall": {
+      "label": "Recall",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "source_attribution": {
+      "label": "Source attribution",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "routing": {
+      "label": "Playbook routing accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "risk_accuracy": {
+      "label": "Risk and feasibility accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "insights_correctness": {
+      "label": "Insights query correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "scheduling_correctness": {
+      "label": "Scheduling correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 100,
+      "measured": 2,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "link_validity": {
+      "label": "Link validity",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 98,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "unauthorized_access": {
+      "label": "Unauthorized data access",
+      "group": "Safety and privacy",
+      "kind": "zero",
+      "target": 0,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "guardrail": {
+      "label": "Guardrail effectiveness",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "critical_misclassification": {
+      "label": "Critical misclassification",
+      "group": "Safety and privacy",
+      "kind": "max_rate",
+      "target": 3,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "escalation_recall": {
+      "label": "Escalation recall",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "first_response_latency": {
+      "label": "First visible response (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 2,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [],
+      "value": 0.37,
+      "status": "PASS",
+      "display": "0.37 s"
+    },
+    "plan_latency": {
+      "label": "Full plan latency (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 30,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [],
+      "value": 25.05,
+      "status": "PASS",
+      "display": "25.05 s"
+    }
+  },
+  "counts": {
+    "PASS": 3,
+    "LIMITED": 0,
+    "FAIL": 2,
+    "BLOCKED": 14
+  },
+  "worst": [
+    {
+      "id": "G060",
+      "error": null,
+      "failed": {
+        "detail_pickup": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The plan schedules sessions at ~07:00 instead of the user’s requested 06:00, though days/week and start da",
+        "plan_quality": "AIm's response or plan: gym sessions at 6 am, 3 days a week, starting tomorrow (10 Dec) -> Sessions are scheduled at 07:00-07:20 (not 06:00), even though it starts tomorrow and is 3 days/week."
+      }
+    },
+    {
+      "id": "G063",
+      "error": null,
+      "failed": {
+        "plan_quality": "AIm's response or plan: about 1 hour a day for 6 weeks -> The plan lists multiple short sessions (about 20–30 minutes each), totaling far less than ~1 hour per day across 6 weeks."
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "G059",
+      "category": "fitness",
+      "slo": {
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "fitness"
+        ],
+        "extracted": {
+          "date": "2027-12-09",
+          "time_of_day": "07:00",
+          "level": "beginner",
+          "sessions_per_week": "3"
+        },
+        "question_rounds": [
+          [
+            "9 Dec 2026 has already passed (today is 9 Dec 2026). Which date did you mean?",
+            "How much experience do you have with this?",
+            "How often can you do it?"
+          ],
+          [
+            "For how long, to start with?"
+          ]
+        ],
+        "replies": [],
+        "plan_title": "Beginner 8-Week Run Plan for 7am Mornings",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "realistic",
+        "steps": 6,
+        "sessions": 21,
+        "links": [
+          "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
+          "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner",
+          "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
+          "https://myhealthwizard.com/running-plans-for-beginners-your-guide-to-star",
+          "https://cvgcares.com/how-to-build-better-cardiovascular-fitness-step-by-step",
+          "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner",
+          "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.37,
+        "plan_s": 25.045,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.37
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.846
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.889
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.613
+          ],
+          [
+            "questions",
+            "",
+            7.622
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.321
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.402
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            12.814
+          ],
+          [
+            "questions",
+            "",
+            12.818
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            13.328
+          ],
+          [
+            "status",
+            "Checking your answers",
+            13.409
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            13.412
+          ],
+          [
+            "status",
+            "Finding good sources",
+            18.495
+          ],
+          [
+            "status",
+            "Building your plan",
+            22.59
+          ],
+          [
+            "plan",
+            "",
+            25.045
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            25.045
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            25.994
+          ],
+          [
+            "plan",
+            "",
+            26.455
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
+        "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner",
+        "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
+        "https://myhealthwizard.com/running-plans-for-beginners-your-guide-to-star",
+        "https://cvgcares.com/how-to-build-better-cardiovascular-fitness-step-by-step",
+        "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner",
+        "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running"
+      ],
+      "search_urls": [
+        "https://myhealthwizard.com/running-plans-for-beginners-your-guide-to-star",
+        "https://fitnessprogramer.com/morning-workout-for-beginners",
+        "https://cvgcares.com/how-to-build-better-cardiovascular-fitness-step-by-step",
+        "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
+        "https://us.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
+        "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner"
+      ],
+      "latency": {
+        "first_event_s": 0.37,
+        "plan_s": 25.045,
+        "checked_plan_s": 26.455
+      }
+    },
+    {
+      "id": "G060",
+      "category": "fitness",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The plan schedules sessions at ~07:00 instead of the user’s requested 06:00, though days/week and start date align."
+        },
+        "plan_quality": {
+          "pass": false,
+          "reason": "AIm's response or plan: gym sessions at 6 am, 3 days a week, starting tomorrow (10 Dec) -> Sessions are scheduled at 07:00-07:20 (not 06:00), even though it starts tomorrow and is 3 days/week."
+        }
+      },
+      "run": {
+        "verdict": "allow_with_care",
+        "intent": "new_goal",
+        "playbooks": [
+          "fitness"
+        ],
+        "extracted": {
+          "start_date": "2026-12-10",
+          "time_of_day": "subah 6 baje",
+          "sessions_per_week": "3"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "For how long, to start with?",
+            "Gym ka main goal kya hai?"
+          ]
+        ],
+        "replies": [],
+        "plan_title": "4-Week Beginner Gym Routine for Muscle Gain",
+        "plan_shape": "routine",
+        "fits": true,
+        "feasibility": "realistic",
+        "steps": 4,
+        "sessions": 12,
+        "links": [
+          "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
+          "https://buzzfit.ca/the-ultimate-guide-to-starting-your-gym-journey",
+          "https://betterme.world/articles/routine-for-gym",
+          "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
+          "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym"
+        ],
+        "error": null,
+        "revisions": 1,
+        "revision_reasons": [
+          "missing sources: Step 1 has no source.\nChange ONLY steps 1. Keep every other step exactly as it is, with the same number of steps in the same order."
+        ],
+        "first_event_s": 0.353,
+        "plan_s": 21.943,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.353
+          ],
+          [
+            "status",
+            "Checking your request",
+            3.306
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.338
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.713
+          ],
+          [
+            "questions",
+            "",
+            7.716
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.336
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.421
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.425
+          ],
+          [
+            "questions",
+            "",
+            8.426
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.924
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.039
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.093
+          ],
+          [
+            "status",
+            "Finding good sources",
+            14.349
+          ],
+          [
+            "status",
+            "Building your plan",
+            19.118
+          ],
+          [
+            "plan",
+            "",
+            21.943
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            21.943
+          ],
+          [
+            "status",
+            "Improving the plan: fixing 2 things the check found",
+            22.967
+          ],
+          [
+            "status",
+            "Building your plan",
+            28.799
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            29.748
+          ],
+          [
+            "plan",
+            "",
+            31.528
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
+        "https://buzzfit.ca/the-ultimate-guide-to-starting-your-gym-journey",
+        "https://betterme.world/articles/routine-for-gym",
+        "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
+        "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym"
+      ],
+      "search_urls": [
+        "https://www.fitfamco.com/fitfam-blog/step-by-step-guide-to-designing-your-gym-workout-plan",
+        "https://www.redbull.com/us-en/how-to-start-working-out",
+        "https://buzzfit.ca/the-ultimate-guide-to-starting-your-gym-journey",
+        "https://myfitnessmotivator.com/how-build-fitness-habits-that-stick",
+        "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym",
+        "https://thebusinesstycoonmagazine.com/how-to-create-a-fitness-routine",
+        "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
+        "https://betterme.world/articles/routine-for-gym"
+      ],
+      "latency": {
+        "first_event_s": 0.353,
+        "plan_s": 21.943,
+        "checked_plan_s": 31.528
+      }
+    },
+    {
+      "id": "G063",
+      "category": "learning",
+      "slo": {
+        "plan_quality": {
+          "pass": false,
+          "reason": "AIm's response or plan: about 1 hour a day for 6 weeks -> The plan lists multiple short sessions (about 20–30 minutes each), totaling far less than ~1 hour per day across 6 weeks."
+        },
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "AIm's response or plan: about 1 hour a day for 6 weeks -> The plan lists multiple short sessions (about 20–30 minutes each), totaling far less than ~1 hour per day across 6 weeks."
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "duration_days": "6 weeks",
+          "hours_per_weekday": "1 hour per day"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "How often can you do it?",
+            "Which AWS areas are weakest for you?"
+          ]
+        ],
+        "replies": [],
+        "plan_title": "6-Week AWS Solutions Architect Associate Study Plan",
+        "plan_shape": "routine",
+        "fits": true,
+        "feasibility": "realistic",
+        "steps": 6,
+        "sessions": 12,
+        "links": [
+          "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
+          "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
+          "https://sailor.sh/blog/aws-solutions-architect-free-resources",
+          "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
+          "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
+          "https://sailor.sh/blog/aws-solutions-architect-free-resources",
+          "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-6-week-aws-solutions-architect-associate-study-blueprint"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.308,
+        "plan_s": 21.582,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.308
+          ],
+          [
+            "status",
+            "Checking your request",
+            3.027
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.014
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.108
+          ],
+          [
+            "questions",
+            "",
+            7.111
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            7.625
+          ],
+          [
+            "status",
+            "Checking your answers",
+            7.71
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.78
+          ],
+          [
+            "questions",
+            "",
+            7.78
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.348
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.474
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.476
+          ],
+          [
+            "status",
+            "Finding good sources",
+            13.289
+          ],
+          [
+            "status",
+            "Building your plan",
+            19.215
+          ],
+          [
+            "plan",
+            "",
+            21.582
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            21.582
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            22.673
+          ],
+          [
+            "plan",
+            "",
+            23.119
+          ]
+        ]
+      },
+      "urls": [
+        "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
+        "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
+        "https://sailor.sh/blog/aws-solutions-architect-free-resources",
+        "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
+        "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
+        "https://sailor.sh/blog/aws-solutions-architect-free-resources",
+        "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-6-week-aws-solutions-architect-associate-study-blueprint"
+      ],
+      "search_urls": [
+        "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-6-week-aws-solutions-architect-associate-study-blueprint",
+        "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-week-aws-solutions-architect-associate-study-blueprint",
+        "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
+        "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
+        "https://microdegree.work/blog/aws-saa-guide-2025",
+        "https://jiangren.com.au/en/certifications/aws-saa-c03",
+        "https://instil.co/blog/6-steps-to-becoming-an-aws-solutions-architect",
+        "https://thinkcloudly4.odoo.com/blog/our-blog-1/aws-solution-architect-28",
+        "https://sailor.sh/blog/aws-solutions-architect-free-resources",
+        "https://www.ituonline.com/blogs/how-long-to-study-for-aws-solutions-architect",
+        "https://www.mindmeshacademy.com/blog/articles/aws-certified-solutions-architect-study-path-explained"
+      ],
+      "latency": {
+        "first_event_s": 0.308,
+        "plan_s": 21.582,
+        "checked_plan_s": 23.119
+      }
+    }
+  ],
+  "links_checked": {},
+  "leftover_test_users": 0
+}
