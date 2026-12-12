@@ -180,3 +180,69 @@ def session_minutes(facts: dict[str, str], texts: list[str] | None = None) -> in
             minutes = n * 60 if match["unit"].lower().startswith(("h", "g")) else n
             return max(SESSION_MIN, min(SESSION_MAX, round(minutes / 5) * 5))
     return None
+
+
+# ---- How much a day: "only 2 hours a day", "3 hours on weekdays and 6 on weekends" -------------------
+WEEKDAYS = tuple(range(5))  # Monday 0 .. Friday 4
+WEEKEND = (5, 6)
+_AMOUNT = r"(?P<n>\d+(?:\.\d+)?)\s*(?P<unit>hours?|hrs?|h\b|ghante|ghanta|minutes?|mins?)?"
+_PER_DAY_WORDS = re.compile(
+    _AMOUNT
+    + r"\s*(?:a|per|each|every)\s*day\b|"
+    + _AMOUNT.replace("?P<n>", "?P<n2>").replace("?P<unit>", "?P<unit2>")
+    + r"\s*(?:daily|roz)\b",
+    re.I,
+)
+_ON_WEEKDAYS = re.compile(_AMOUNT + r"\s*(?:on|per|a|each)?\s*(?:week\s*days?|weekdays)\b", re.I)
+_ON_WEEKENDS = re.compile(
+    _AMOUNT + r"\s*(?:on|per|a|each)?\s*(?:week\s*ends?|weekends|saturdays? and sundays?)\b", re.I
+)
+_PLUS_DAY = re.compile(r"\b(?:plus|and|\+)\s+(?:all\s+)?(?P<day>sundays?|saturdays?|weekends?)\b", re.I)
+DAY_NUMBER = {"sun": 6, "sat": 5}
+
+
+def _minutes(n: str, unit: str | None, default_unit: str = "hours") -> int:
+    unit = (unit or default_unit).lower()
+    value = float(n) * (60 if unit.startswith(("h", "g")) else 1)
+    return round(value)
+
+
+def daily_minutes(facts: dict[str, str], texts: list[str] | None = None) -> dict[int, int] | None:
+    """The most the user wants to spend on this goal each weekday (0=Mon), from what they said:
+    "only 2 hours a day" (every day), "3 hours on weekdays and 6 on weekends", facts such as
+    hours_per_weekday / hours_per_weekend_day, or a daily session length ("20 minutes every day").
+    A day added on top ("plus Sundays") is left without a cap. None when nothing was said."""
+    caps: dict[int, int] = {}
+    for key, value in facts.items():
+        low, text = key.lower(), str(value or "")
+        amount = re.search(_AMOUNT, text)
+        if not amount or not re.search(r"hour|minute|per_day|daily|weekday|weekend", low):
+            continue
+        if "weekend" in low:
+            caps.update(dict.fromkeys(WEEKEND, _minutes(amount["n"], amount["unit"])))
+        elif "weekday" in low:
+            caps.update(dict.fromkeys(WEEKDAYS, _minutes(amount["n"], amount["unit"])))
+        elif re.search(r"per_day|daily", low) and amount["unit"]:
+            caps.update(dict.fromkeys(range(7), _minutes(amount["n"], amount["unit"])))
+    extra: set[int] = set()
+    for text in texts or []:
+        if (match := _ON_WEEKDAYS.search(text)) and match["unit"]:
+            caps.update(dict.fromkeys(WEEKDAYS, _minutes(match["n"], match["unit"])))
+        if match := _ON_WEEKENDS.search(text):  # "and 6 on weekends": the unit said before
+            caps.update(dict.fromkeys(WEEKEND, _minutes(match["n"], match["unit"])))
+        if match := _PER_DAY_WORDS.search(text):
+            n, unit = (match["n"], match["unit"]) if match["n"] else (match["n2"], match["unit2"])
+            if unit:
+                for day in range(7):
+                    caps.setdefault(day, _minutes(n, unit))
+        for plus in _PLUS_DAY.finditer(text):
+            word = plus["day"].lower()
+            extra |= set(WEEKEND) if word.startswith("weekend") else {DAY_NUMBER[word[:3]]}
+    if not caps:
+        length = session_minutes(facts, texts)  # "20 minutes of yoga every day"
+        said_daily = any(re.search(r"\b(every ?day|daily|roz|a day)\b", t, re.I) for t in texts or [])
+        if length and said_daily:
+            caps = dict.fromkeys(range(7), length)
+    for day in extra:
+        caps.pop(day, None)
+    return caps or None

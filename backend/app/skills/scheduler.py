@@ -11,12 +11,15 @@ Rules it guarantees (each one has a test):
   3. Nothing is booked after the deadline.
   4. Session length follows the user's focus level (fixes the old bug where every session was 30 min).
   5. At most `max_sessions_per_day` sessions per day for one goal, so a goal can't eat a whole day.
+  6. With `daily_minutes` (weekday 0=Mon -> minutes, from what the user said: "only 2 hours a day"),
+     never more than that on that weekday; the last session of a day may be shorter to fill it.
   6. If the plan doesn't fit, it says exactly how many minutes are left over instead of failing silently.
   7. A step with `latest_end` (countdown plans) is never booked after that moment.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from enum import StrEnum
@@ -50,6 +53,7 @@ class SchedulingRules:
     min_session_minutes: int = 30
     max_sessions_per_day: int = 2
     break_minutes: int = 10
+    daily_minutes: Mapping[int, int] | None = None  # weekday -> the most minutes that day (rule 6)
 
 
 @dataclass(frozen=True)
@@ -98,6 +102,7 @@ def schedule_steps(
         available_minutes=sum(_clip_to_deadline(slot, deadline).minutes for slot in slots),
     )
     sessions_per_day: dict[date, int] = {}
+    minutes_per_day: dict[date, int] = {}
     earliest_start = slots[0].start if slots else deadline
     blocked = False  # once a step can't be finished, later steps can't start (order rule)
 
@@ -110,7 +115,7 @@ def schedule_steps(
         step_deadline = min(deadline, step.latest_end) if step.latest_end else deadline
         while remaining > 0:
             placed = _place_one_session(
-                slots, sessions_per_day, earliest_start, step_deadline, rules, remaining
+                slots, sessions_per_day, earliest_start, step_deadline, rules, remaining, minutes_per_day
             )
             if placed is None:
                 result.unscheduled_minutes[step.step_id] = remaining
@@ -130,19 +135,30 @@ def _place_one_session(
     deadline: datetime,
     rules: SchedulingRules,
     remaining: int,
+    minutes_per_day: dict[date, int] | None = None,
 ) -> TimeBlock | None:
-    """Try the normal session length first, then the minimum length, so fragmented days still get used."""
+    """Try the normal session length first, then the minimum length, so fragmented days still get used.
+    A day's minutes cap (rule 6) may shorten the session to what is left of that day."""
+    used = minutes_per_day if minutes_per_day is not None else {}
+    shortest = min(rules.min_session_minutes, remaining)
     for wanted in _lengths_to_try(remaining, rules):
         for index, slot in enumerate(slots):
             start = max(slot.start, earliest_start)
-            end = start + timedelta(minutes=wanted)
-            if end > slot.end or end > deadline:
-                continue
             if sessions_per_day.get(start.date(), 0) >= rules.max_sessions_per_day:
+                continue
+            length = wanted
+            cap = (rules.daily_minutes or {}).get(start.weekday())
+            if cap is not None:
+                length = min(wanted, cap - used.get(start.date(), 0))
+                if length < shortest:
+                    continue
+            end = start + timedelta(minutes=length)
+            if end > slot.end or end > deadline:
                 continue
             booked = TimeBlock(start, end)
             consume_slot(slots, index, booked, rules.break_minutes)
             sessions_per_day[start.date()] = sessions_per_day.get(start.date(), 0) + 1
+            used[start.date()] = used.get(start.date(), 0) + length
             return booked
     return None
 

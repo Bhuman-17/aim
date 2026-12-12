@@ -32,7 +32,7 @@ DEFAULT_LABELS = {
     "sessions_per_week": "Sessions a week",
     "level": "Level",
     "fixed_date": "Date (from the month you said)",
-    "deadline": "Deadline (from the month you said)",
+    "deadline": "Deadline (from the month or festival you said)",
 }
 
 FIXED_ANSWER_KEYS = set(DEFAULT_LABELS)

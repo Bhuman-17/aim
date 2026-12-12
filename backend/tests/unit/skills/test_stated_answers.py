@@ -161,3 +161,21 @@ def test_a_month_and_year_already_past_is_not_a_date():
     assert month_in_words(["I passed in May 2025"], {}, TODAY) is None
     assert month_in_words([], {"joined": "2024-03"}, TODAY) is None
     assert month_in_words(["You may 2 times a week"], {}, TODAY) is None
+
+
+def test_a_festival_the_user_named_is_its_date_from_the_fixed_table():
+    from app.skills.stated_answers import festival_in_words
+
+    # G026 "before Diwali next year" (today 9 Dec 2026: this year's Diwali, 8 Nov, is past)
+    assert festival_in_words(["Renovate the kitchen before Diwali next year, budget 3 lakh"], TODAY) == date(
+        2027, 10, 29
+    )
+    assert festival_in_words(["by Deepavali 2028"], TODAY) == date(2028, 10, 17)
+    assert festival_in_words(["by diwali"], date(2026, 6, 1)) == date(2026, 11, 8)
+    assert festival_in_words(["Diwali 2030 party"], TODAY) is None  # not in the table: asked, never guessed
+    assert festival_in_words(["Plan my week"], TODAY) is None
+
+
+def test_prefill_uses_the_festival_as_an_assumed_deadline():
+    out = prefill(Shape.COUNTDOWN, {}, TODAY, texts=["Kitchen renovation before Diwali next year"])
+    assert "2027-10-29" in out.assumed.values()

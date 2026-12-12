@@ -235,6 +235,30 @@ def _month_with_year(texts: list[str], extracted: dict[str, str], today: date) -
     return False
 
 
+# Festival dates, fixed and checked (Drik Panchang / BankBazaar, Lakshmi Puja day), never from the model.
+# Only festivals whose date the sources agree on; a year not listed is asked, not guessed.
+FESTIVALS: dict[str, dict[int, date]] = {
+    "diwali": {2026: date(2026, 11, 8), 2027: date(2027, 10, 29), 2028: date(2028, 10, 17)},
+}
+_FESTIVAL_NAMES = {"diwali": "diwali", "deepavali": "diwali", "divali": "diwali"}
+_FESTIVAL = re.compile(r"\b(?P<name>diwali|deepavali|divali)\b(?:\s+(?P<year>20\d\d))?", re.I)
+
+
+def festival_in_words(texts: list[str], today: date) -> date | None:
+    """'before Diwali next year', 'by Deepavali 2028': the festival's date from FESTIVALS (a named
+    year, else the next one after today). None when that year isn't in the table."""
+    for text in texts:
+        match = _FESTIVAL.search(text)
+        if not match:
+            continue
+        dates = FESTIVALS[_FESTIVAL_NAMES[match["name"].lower()]]
+        if match["year"]:
+            day = dates.get(int(match["year"]))
+            return day if day and day > today else None
+        return next((d for _, d in sorted(dates.items()) if d > today), None)
+    return None
+
+
 def month_in_words(texts: list[str], extracted: dict[str, str], today: date) -> date | None:
     """'in May' -> 1 May, 'mid-Feb' -> 15 Feb, 'end of March' -> 24 Mar: the next such day after today
     (this month: a week from today). From the user's words, or a fact that is only a month name.
@@ -305,7 +329,8 @@ def prefill(
     if start is None and tonight:
         start = today
     if start is None:  # "in May", "mid-Feb": the month the user named, not a question (G005, G006)
-        start = month_in_words(texts or [], extracted or {}, today)
+        # "before Diwali next year": the festival's date from the fixed table (G026)
+        start = month_in_words(texts or [], extracted or {}, today) or festival_in_words(texts or [], today)
         if start is not None:
             out.assumed[date_id] = start.isoformat()  # shown as an "I assumed" chip, editable
     end = _date(stated.get("end_date"))  # type: ignore[arg-type]

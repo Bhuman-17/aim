@@ -124,3 +124,23 @@ def test_an_overall_duration_or_a_weekday_budget_is_not_a_session_length():
     assert session_minutes({}, ["I can study 3 hours on weekdays and 6 on weekends."]) is None
     assert session_minutes({}, ["Run 5 km in 8 weeks"]) is None
     assert session_minutes({}, ["My exam is in 120 minutes of travel"]) is None  # over 90 min in words
+
+
+def test_daily_minutes_from_the_users_words_and_facts():
+    from app.skills.time_preference import daily_minutes
+
+    weekdays, weekend = range(5), (5, 6)
+    caps = daily_minutes(
+        {}, ["Clear GATE CSE on 1 Feb 2027. I can study 3 hours on weekdays and 6 on weekends."]
+    )
+    assert caps == {**{d: 180 for d in weekdays}, **{d: 360 for d in weekend}}
+    caps = daily_minutes({}, ["UPSC prelims May 2027, I work 9 to 6 so only 2 hours a day plus Sundays."])
+    assert caps == {d: 120 for d in range(6)}  # Sunday is the extra day: no cap
+    assert daily_minutes({"hours_per_weekday": "2", "hours_per_weekend_day": "5"}, []) == {
+        **{d: 120 for d in weekdays},
+        **{d: 300 for d in weekend},
+    }
+    assert daily_minutes({}, ["Run 5 km in 8 weeks"]) is None
+    assert daily_minutes({"duration": "30 days"}, ["20 minutes of yoga every day"]) == {
+        d: 20 for d in range(7)
+    }

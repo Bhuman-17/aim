@@ -20,6 +20,7 @@ preview), then writes the goal, its answers, steps and work sessions in the user
 from __future__ import annotations
 
 import logging
+import math
 import uuid
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
@@ -138,6 +139,11 @@ def compute_schedule(
         rules = replace(
             rules, session_minutes=length, min_session_minutes=min(30, length), max_sessions_per_day=1
         )
+    if draft.get("daily_minutes"):  # "only 2 hours a day", "3 h on weekdays, 6 on weekends"
+        caps = {int(day): int(minutes) for day, minutes in draft["daily_minutes"].items()}
+        # enough sessions to use a long day's budget ("6 hours on weekends"), at most 6
+        most = min(6, max(rules.max_sessions_per_day, math.ceil(max(caps.values()) / rules.session_minutes)))
+        rules = replace(rules, daily_minutes=caps, max_sessions_per_day=most)
     available = sum(slot.minutes for slot in free_slots)
 
     if inputs.shape == Shape.ROUTINE:

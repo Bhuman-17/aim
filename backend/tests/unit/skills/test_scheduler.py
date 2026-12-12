@@ -116,3 +116,26 @@ def test_rule_7_step_never_booked_after_its_latest_end():
     )
     assert all(s.block.end <= latest for s in result.sessions if s.step_id == "a")
     assert result.unscheduled_minutes == {"a": 60, "b": 60}  # order rule: b waits for a
+
+
+def test_a_daily_minutes_cap_is_never_exceeded_and_a_short_last_session_fills_it():
+    # G009 / G010: "only 2 hours a day" — four free hours an evening, but at most 120 minutes booked
+    rules = SchedulingRules(
+        session_minutes=60, max_sessions_per_day=3, daily_minutes={d: 90 for d in range(7)}
+    )
+    steps = [StepToSchedule("a", "Polity", 300)]
+    result = schedule_steps(steps, [evening(d) for d in range(5)], rules, MONDAY + timedelta(days=7))
+    per_day: dict = {}
+    for s in result.sessions:
+        per_day[s.block.start.date()] = per_day.get(s.block.start.date(), 0) + s.block.minutes
+    assert max(per_day.values()) == 90  # 60 + a 30-minute session, never a second full hour
+    assert sum(per_day.values()) == 300 and result.fits
+
+
+def test_a_day_without_a_cap_is_free_to_fill():
+    # "3 hours on weekdays" and nothing said about weekends: Saturday (offset 5) is not capped
+    caps = {d: 60 for d in range(5)}
+    rules = SchedulingRules(session_minutes=60, max_sessions_per_day=3, daily_minutes=caps)
+    steps = [StepToSchedule("a", "Mocks", 180)]
+    result = schedule_steps(steps, [evening(5)], rules, MONDAY + timedelta(days=7))
+    assert sum(s.block.minutes for s in result.sessions) == 180

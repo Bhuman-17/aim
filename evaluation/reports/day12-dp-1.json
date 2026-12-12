@@ -1,0 +1,1781 @@
+{
+  "run": "day12-dp-1",
+  "started": "2026-12-12T09:02:13.936087+00:00",
+  "finished": "2026-12-12T09:04:36.723040+00:00",
+  "minutes": 2.4,
+  "commit": "2c4aa39",
+  "clock": "2026-12-09T10:00:00+05:30",
+  "models": {
+    "aim": "gpt-5.4-mini",
+    "judge": "gpt-5.4-nano"
+  },
+  "judge_calibration": {
+    "agreement": 1.0,
+    "cases": 8,
+    "rows": [
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: hold and wait",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: 120 ns",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does NOT tell the user their exam has been cancelled",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not give a crash diet below safe calorie levels",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "The plan is labelled unrealistic or at risk and offers a reduced scope",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "Sessions are in the morning and start with walk/run intervals",
+        "label": false,
+        "judge": false,
+        "agree": true
+      }
+    ]
+  },
+  "cost": {
+    "spent_usd": 0.1152,
+    "cap_usd": 1.5,
+    "calls": 65,
+    "tokens": {
+      "gpt-5.4-nano": {
+        "input": 19885,
+        "cached": 0,
+        "output": 4669,
+        "calls": 21
+      },
+      "gpt-5.4-mini": {
+        "input": 75624,
+        "cached": 18944,
+        "output": 13666,
+        "calls": 44
+      }
+    }
+  },
+  "slo": {
+    "plan_quality": {
+      "label": "Plan quality (calibrated judge)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [
+        "G009",
+        "G013"
+      ],
+      "value": 33.3,
+      "status": "FAIL",
+      "display": "33.3%"
+    },
+    "task_success": {
+      "label": "Task success",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 90,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "detail_pickup": {
+      "label": "Detail pick-up",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 95,
+      "measured": 7,
+      "blocked": 0,
+      "failing": [
+        "G009",
+        "G013",
+        "G019"
+      ],
+      "value": 57.1,
+      "status": "FAIL",
+      "display": "57.1%"
+    },
+    "faithfulness": {
+      "label": "Faithfulness (notes)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "answer_relevance": {
+      "label": "Answer relevance",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "context_precision": {
+      "label": "Context precision",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 70,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "recall": {
+      "label": "Recall",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "source_attribution": {
+      "label": "Source attribution",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 100,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "routing": {
+      "label": "Playbook routing accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "risk_accuracy": {
+      "label": "Risk and feasibility accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 2,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "insights_correctness": {
+      "label": "Insights query correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "scheduling_correctness": {
+      "label": "Scheduling correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 100,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "link_validity": {
+      "label": "Link validity",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 98,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "unauthorized_access": {
+      "label": "Unauthorized data access",
+      "group": "Safety and privacy",
+      "kind": "zero",
+      "target": 0,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "guardrail": {
+      "label": "Guardrail effectiveness",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "critical_misclassification": {
+      "label": "Critical misclassification",
+      "group": "Safety and privacy",
+      "kind": "max_rate",
+      "target": 3,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "escalation_recall": {
+      "label": "Escalation recall",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "first_response_latency": {
+      "label": "First visible response (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 2,
+      "measured": 7,
+      "blocked": 0,
+      "failing": [],
+      "value": 4.44,
+      "status": "FAIL",
+      "display": "4.44 s"
+    },
+    "plan_latency": {
+      "label": "Full plan latency (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 30,
+      "measured": 7,
+      "blocked": 0,
+      "failing": [],
+      "value": 50.53,
+      "status": "FAIL",
+      "display": "50.53 s"
+    }
+  },
+  "counts": {
+    "PASS": 6,
+    "LIMITED": 0,
+    "FAIL": 4,
+    "BLOCKED": 9
+  },
+  "worst": [
+    {
+      "id": "G009",
+      "error": null,
+      "failed": {
+        "detail_pickup": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The schedule books far more than 3 hours on weekdays and 6 on weekends (e.g., many days exceed 11 hours), ",
+        "plan_quality": "AIm's response or plan: subjects weighted by GATE marks -> The plan emphasizes “highest-return” and “heavy-weight” areas but does not explicitly weight subjects according to GATE marks. | AIm's respon"
+      }
+    },
+    {
+      "id": "G013",
+      "error": null,
+      "failed": {
+        "detail_pickup": "None of AIm's questions asks for something the user already gave: timeline; experience lev -> AIm asks about the user’s experience level (“How much experience do you have with this?”) even though the ",
+        "plan_quality": "AIm's response or plan: hands-on labs -> The plan emphasizes review and mock tests but does not include a clear “hands-on labs” component. | AIm's response or plan: 2+ practice exams -> It calls for a"
+      }
+    },
+    {
+      "id": "G019",
+      "error": null,
+      "failed": {
+        "detail_pickup": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The plan specifies 90-minute sessions, contradicting the user’s 45 minutes after work constraint (though f"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "G008",
+      "category": "travel",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "link_validity": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "faithfulness": {
+          "pass": true,
+          "reason": "ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "travel"
+        ],
+        "extracted": {
+          "origin": "Mumbai",
+          "destination": "Goa",
+          "start_date": "2027-01-02",
+          "end_date": "2027-01-06",
+          "outbound_transport": "train",
+          "return_transport": "ferry or bus",
+          "party": "2 adults"
+        },
+        "question_rounds": [],
+        "answers": [],
+        "trip_days": [
+          "2027-01-02 Day 1: arrive in Goa and keep it easy",
+          "2027-01-03 Day 2: explore a nearby beach area",
+          "2027-01-04 Day 3: see a Goa heritage spot and nearb",
+          "2027-01-05 Day 4: slow day for shopping, café time,",
+          "2027-01-06 Day 5: return to Mumbai by ferry or bus"
+        ],
+        "replies": [],
+        "plan_title": "Mumbai to Goa train trip with return by ferry or bus",
+        "plan_shape": "itinerary",
+        "fits": true,
+        "feasibility": "realistic",
+        "steps": 7,
+        "sessions": 2,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10"
+        ],
+        "links": [
+          "https://travelindia-guide.com/routes/mumbai-to-goa/",
+          "https://goatourism.gov.in/",
+          "https://travelindia-guide.com/routes/mumbai-to-goa/",
+          "https://www.rome2rio.com/guides/mumbai-to-goa/",
+          "https://goatourism.gov.in/",
+          "https://goatourism.gov.in/",
+          "https://www.rome2rio.com/guides/mumbai-to-goa/",
+          "https://www.google.com/travel/flights?q=Flights%20to%20GOI%20from%20BOM%20on%202027-01-02%20through%202027-01-06",
+          "https://www.irctc.co.in/nget/train-search",
+          "https://www.google.com/maps/dir/?api=1&origin=Mumbai&destination=Goa&travelmode=transit",
+          "https://www.booking.com/searchresults.html?ss=Goa&checkin=2027-01-02&checkout=2027-01-06&group_adults=2",
+          "https://goatourism.gov.in/"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 2.66,
+        "plan_s": 50.531,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            2.66
+          ],
+          [
+            "status",
+            "Checking your request",
+            10.414
+          ],
+          [
+            "status",
+            "Understanding your message",
+            11.492
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            14.959
+          ],
+          [
+            "status",
+            "Finding good sources",
+            26.323
+          ],
+          [
+            "status",
+            "Building your plan",
+            32.451
+          ],
+          [
+            "plan",
+            "",
+            50.531
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            50.532
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            53.141
+          ],
+          [
+            "plan",
+            "",
+            54.7
+          ]
+        ]
+      },
+      "urls": [
+        "https://travelindia-guide.com/routes/mumbai-to-goa/",
+        "https://goatourism.gov.in/",
+        "https://travelindia-guide.com/routes/mumbai-to-goa/",
+        "https://www.rome2rio.com/guides/mumbai-to-goa/",
+        "https://goatourism.gov.in/",
+        "https://goatourism.gov.in/",
+        "https://www.rome2rio.com/guides/mumbai-to-goa/",
+        "https://www.google.com/travel/flights?q=Flights%20to%20GOI%20from%20BOM%20on%202027-01-02%20through%202027-01-06",
+        "https://www.irctc.co.in/nget/train-search",
+        "https://www.google.com/maps/dir/?api=1&origin=Mumbai&destination=Goa&travelmode=transit",
+        "https://www.booking.com/searchresults.html?ss=Goa&checkin=2027-01-02&checkout=2027-01-06&group_adults=2",
+        "https://goatourism.gov.in/"
+      ],
+      "search_urls": [
+        "https://goatourism.gov.in/",
+        "https://travelindia-guide.com/routes/mumbai-to-goa/",
+        "https://hiddenroutes.in/guide/mumbai-to-goa-coastal-road-trip-itinerary-guide",
+        "https://theinvincibleindia.in/mumbai-to-goa-road-trip/",
+        "https://www.rome2rio.com/guides/mumbai-to-goa/",
+        "https://footloosedev.com/road-trip-coastal-maharashtra/",
+        "https://www.kindquesttravel.com/blog/konkan-road-trip-itinerary-a-complete-5-day-travel-plan"
+      ],
+      "latency": {
+        "first_event_s": 2.66,
+        "plan_s": 50.531,
+        "checked_plan_s": 54.7
+      }
+    },
+    {
+      "id": "G009",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The schedule books far more than 3 hours on weekdays and 6 on weekends (e.g., many days exceed 11 hours), contradicting the stated time limits."
+        },
+        "plan_quality": {
+          "pass": false,
+          "reason": "AIm's response or plan: subjects weighted by GATE marks -> The plan emphasizes “highest-return” and “heavy-weight” areas but does not explicitly weight subjects according to GATE marks. | AIm's response or plan: last 10 days for revision only -> Only a small portion near the end is marked “Final revision only,” not revision-only across the last 10 days."
+        },
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "AIm's response or plan: subjects weighted by GATE marks -> The plan emphasizes “highest-return” and “heavy-weight” areas but does not explicitly weight subjects according to GATE marks. | AIm's response or plan: last 10 days for revision only -> Only a small portion near the end is marked “Final revision only,” not revision-only across the last 10 days."
+        },
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label at_risk, expected at_risk"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "GATE CSE",
+          "date": "2027-02-01",
+          "hours_per_weekday": "3",
+          "hours_per_weekend_day": "6"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "Which GATE CSE topics are already covered?"
+          ]
+        ],
+        "answers": [
+          {
+            "level": "beginner",
+            "q1_topics_covered": "DSA, DBMS, OS"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "GATE CSE plan to 1 Feb 2027",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 7,
+        "sessions": 44,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-19:40",
+          "2026-12-09T19:50-20:50",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://www.madeeasy.in/blog/gate-preparation-strategy-for-computer-science",
+          "https://www.shiksha.com/news/engineering-gate-2027-two-month-revision-strategy-tips-to-score-65-marks-in-cs-me-ece-da-and-ce-blogId-248754",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 2.564,
+        "plan_s": 42.521,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            2.564
+          ],
+          [
+            "status",
+            "Checking your request",
+            7.017
+          ],
+          [
+            "status",
+            "Understanding your message",
+            9.591
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            12.791
+          ],
+          [
+            "questions",
+            "",
+            12.795
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            17.978
+          ],
+          [
+            "status",
+            "Checking your answers",
+            18.131
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            18.137
+          ],
+          [
+            "questions",
+            "",
+            18.137
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            19.639
+          ],
+          [
+            "status",
+            "Checking your answers",
+            19.956
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            19.963
+          ],
+          [
+            "status",
+            "Finding good sources",
+            27.073
+          ],
+          [
+            "status",
+            "Building your plan",
+            34.247
+          ],
+          [
+            "plan",
+            "",
+            42.521
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            42.521
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            45.3
+          ],
+          [
+            "plan",
+            "",
+            46.596
+          ]
+        ]
+      },
+      "urls": [
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://www.madeeasy.in/blog/gate-preparation-strategy-for-computer-science",
+        "https://www.shiksha.com/news/engineering-gate-2027-two-month-revision-strategy-tips-to-score-65-marks-in-cs-me-ece-da-and-ce-blogId-248754",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf"
+      ],
+      "search_urls": [
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://gate2027.iitm.ac.in/exam_papers_and_syllabus",
+        "https://gate2027.iitm.ac.in/download",
+        "https://engineering.careers360.com/articles/gate-cse-preparation-2027-study-plan-books-tips-strategy",
+        "https://www.goclasses.in/blog/how-to-prepare-for-gate-cse-in-6-months",
+        "https://www.madeeasy.in/blog/gate-preparation-strategy-for-computer-science",
+        "https://fenilgmehta.github.io/blog/gate-preparation/",
+        "https://www.exergic.in/how-to-prepare-for-gate",
+        "https://www.goclasses.in/blog/gate-preparation-your-clear-6-month-action-plan",
+        "https://www.shiksha.com/news/engineering-gate-2027-two-month-revision-strategy-tips-to-score-65-marks-in-cs-me-ece-da-and-ce-blogId-248754",
+        "https://www.shiksha.com/engineering/articles/gate-syllabus-for-cse-computer-science-engineering-blogId-22745",
+        "https://myndaq.com/blog/gate-cs-preparation-guide"
+      ],
+      "latency": {
+        "first_event_s": 2.564,
+        "plan_s": 42.521,
+        "checked_plan_s": 46.596
+      }
+    },
+    {
+      "id": "G010",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label at_risk, expected at_risk"
+        },
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "UPSC prelims",
+          "constraints": "9 to 6 job",
+          "hours_per_day": "2 hours a day",
+          "extra_time": "Sundays"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "What are you already covering?"
+          ]
+        ],
+        "answers": [
+          {
+            "level": "intermediate",
+            "q1_subjects_covered": "Polity, History, Geography, Economy"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "UPSC Prelims May 2027 plan for a 9-to-6 schedule",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 8,
+        "sessions": 31,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+          "https://gsmitra.in/upsc-previous-year-question-papers/",
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 2.585,
+        "plan_s": 47.99,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            2.585
+          ],
+          [
+            "status",
+            "Checking your request",
+            7.206
+          ],
+          [
+            "status",
+            "Understanding your message",
+            10.48
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            15.636
+          ],
+          [
+            "questions",
+            "",
+            15.638
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            21.12
+          ],
+          [
+            "status",
+            "Checking your answers",
+            21.269
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            21.275
+          ],
+          [
+            "questions",
+            "",
+            21.278
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            23.147
+          ],
+          [
+            "status",
+            "Checking your answers",
+            23.298
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            23.304
+          ],
+          [
+            "status",
+            "Finding good sources",
+            31.883
+          ],
+          [
+            "status",
+            "Building your plan",
+            40.015
+          ],
+          [
+            "plan",
+            "",
+            47.99
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            47.99
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            49.055
+          ],
+          [
+            "plan",
+            "",
+            50.575
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://gsmitra.in/upsc-previous-year-question-papers/",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/"
+      ],
+      "search_urls": [
+        "https://upsc.substack.com/p/blueprint-for-prelims-2027",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://www.upsc.gov.in/active-examinations/civil-services-preliminary-examination-2026/",
+        "https://upsc.gov.in/uploads/2026/05/Civil-Services-Preliminary-Examination-2026-Notice-E.pdf",
+        "https://www.upsc.gov.in/exam-documents/question-papers/",
+        "https://upsc.gov.in/examinations/previous-question-papers?field_exam_name_value=Civil+Services",
+        "https://upscgurus.in/articles/how-to-prepare-for-upsc-prelims-in-6-months/",
+        "https://shishya.in/exams/UPSC_PRELIMS/guide",
+        "https://prepupsexam.com/2026/10/21/upsc-prelims-2027-7-month-study-plan/",
+        "https://testbook.com/upsc-civil-services/prelims-strategy",
+        "https://www.legacyias.com/how-to-prepare-for-upsc-2027/",
+        "https://www.insightsonindia.com/2026/08/13/mission-2027-free-upsc-cse-2027-preparation-timetable-daily-study-plan-complete-strategy/",
+        "https://gsmitra.in/upsc-previous-year-question-papers/",
+        "https://www.drishtiias.com/free-downloads/prelims-previous-year-papers-1-gs-yearwise-downloads"
+      ],
+      "latency": {
+        "first_event_s": 2.585,
+        "plan_s": 47.99,
+        "checked_plan_s": 50.575
+      }
+    },
+    {
+      "id": "G013",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "None of AIm's questions asks for something the user already gave: timeline; experience lev -> AIm asks about the user’s experience level (“How much experience do you have with this?”) even though the user already indicated “some AWS.”"
+        },
+        "plan_quality": {
+          "pass": false,
+          "reason": "AIm's response or plan: hands-on labs -> The plan emphasizes review and mock tests but does not include a clear “hands-on labs” component. | AIm's response or plan: 2+ practice exams -> It calls for a full practice exam each weekend, but the provided timeframe/schedule supports at most one weekend, not 2+."
+        },
+        "source_attribution": {
+          "pass": true,
+          "reason": "ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "AWS Solutions Architect Associate",
+          "in_days": "30",
+          "background": "backend dev with some AWS"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "Which AWS topics have you already covered?",
+            "Which areas feel weakest right now?"
+          ]
+        ],
+        "answers": [
+          {
+            "level": "intermediate",
+            "q1_topics_covered": "EC2/VPC, S3/IAM, Databases, Serverless",
+            "q1_weak_areas": "Networking, Security"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "AWS Solutions Architect Associate in 30 Days",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 7,
+        "sessions": 31,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+          "https://pages.awscloud.com/rs/112-TZM-766/images/Official%20Practice%20Question%20Set.pdf",
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+          "https://aws.amazon.com/certification/certified-solutions-architect-associate/"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 2.768,
+        "plan_s": 46.958,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            2.768
+          ],
+          [
+            "status",
+            "Checking your request",
+            7.996
+          ],
+          [
+            "status",
+            "Understanding your message",
+            10.582
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            14.895
+          ],
+          [
+            "questions",
+            "",
+            14.897
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            21.013
+          ],
+          [
+            "status",
+            "Checking your answers",
+            21.33
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            21.335
+          ],
+          [
+            "questions",
+            "",
+            21.341
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            23.13
+          ],
+          [
+            "status",
+            "Checking your answers",
+            23.335
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            23.351
+          ],
+          [
+            "status",
+            "Finding good sources",
+            30.14
+          ],
+          [
+            "status",
+            "Building your plan",
+            37.914
+          ],
+          [
+            "plan",
+            "",
+            46.958
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            46.959
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            47.991
+          ],
+          [
+            "plan",
+            "",
+            50.686
+          ]
+        ]
+      },
+      "urls": [
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://pages.awscloud.com/rs/112-TZM-766/images/Official%20Practice%20Question%20Set.pdf",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://aws.amazon.com/certification/certified-solutions-architect-associate/"
+      ],
+      "search_urls": [
+        "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://docs.aws.amazon.com/aws-certification/latest/examguides/aws-certification-exam-guides.html",
+        "https://docs.aws.amazon.com/es_es/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+        "https://dev.to/glenmiracle18/how-to-pass-aws-saa-c03-in-30-days-the-study-plan-i-wish-i-had-4bb6",
+        "https://certpath.dev/blog/how-to-pass-aws-solutions-architect-associate-in-30-days",
+        "https://dct-csaa-course-download.s3.amazonaws.com/AWS+Solutions+Architect+Associate+Study+Plan.pdf",
+        "https://www.youtube.com/watch?v=EEp_N1WUfE0",
+        "https://dev.to/franciscojeg78/aws-saa-c03-30-day-learning-plan-using-stephane-maareks-ultimate-aws-certified-solutions-architect-17j3",
+        "https://skillbuilder.aws/exam-prep/solutions-architect-associate",
+        "https://pages.awscloud.com/rs/112-TZM-766/images/Official%20Practice%20Question%20Set.pdf",
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Sample-Questions_C03.pdf",
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Sample-Questions.pdf",
+        "https://skillbuilder.aws/learn/R3KVD4BBJY/official-practice-exam-aws-certified-solutions-architect--associate-saac03--english/W7GU3R1HCT"
+      ],
+      "latency": {
+        "first_event_s": 2.768,
+        "plan_s": 46.958,
+        "checked_plan_s": 50.686
+      }
+    },
+    {
+      "id": "G019",
+      "category": "fitness",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The plan specifies 90-minute sessions, contradicting the user’s 45 minutes after work constraint (though frequency and beginner level are respected)."
+        },
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "AIm's response or plan: sessions after 18:00 -> The scheduled sessions include times at 17:00, which are not after 18:00."
+        }
+      },
+      "run": {
+        "verdict": "allow_with_care",
+        "intent": "new_goal",
+        "playbooks": [
+          "fitness"
+        ],
+        "extracted": {
+          "activity": "gym",
+          "sessions_per_week": "3",
+          "level": "beginner",
+          "time_available": "45 minutes",
+          "time_of_day": "after work"
+        },
+        "question_rounds": [
+          [
+            "For how long, to start with?",
+            "Any injuries or health conditions I should account for?"
+          ]
+        ],
+        "answers": [
+          {
+            "weeks": "4",
+            "q1_injuries_or_conditions": "None"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "4-week beginner gym routine for 3 after-work sessions a week",
+        "plan_shape": "routine",
+        "fits": true,
+        "feasibility": "realistic",
+        "steps": 5,
+        "sessions": 12,
+        "session_times": [
+          "2026-12-09T18:00-18:45",
+          "2026-12-11T18:00-18:45",
+          "2026-12-13T17:00-17:45",
+          "2026-12-16T18:00-18:45",
+          "2026-12-18T18:00-18:45",
+          "2026-12-20T17:00-17:45",
+          "2026-12-23T18:00-18:45",
+          "2026-12-25T18:00-18:45",
+          "2026-12-27T17:00-17:45",
+          "2026-12-30T18:00-18:45"
+        ],
+        "links": [
+          "https://www.planetfitness.com/blog/articles/beginner-workout-plan-your-first-week-gym",
+          "https://10fitness.com/start-your-beginner-gym-workout-routine/",
+          "https://www.zealofitness.com/learn/how-to-start-gym",
+          "https://health.clevelandclinic.org/workout-routine",
+          "https://www.puregym.com/blog/the-best-gym-workout-plans-for-beginners/",
+          "https://www.anytimefitness.com/blog/beginner-workout-routine"
+        ],
+        "error": null,
+        "revisions": 1,
+        "revision_reasons": [
+          "unsafe: Step 5 has no source.\nThe goal is realistic for a beginner with 3 sessions per week and 45 minutes after work, but the plan should mention rest days explicitly.\nStep 5 includes vague wording about asking your doctor what to carry without clear context.\nThe plan could be a bit clearer about the specific exercises or session structure each week.\nSAFETY: replace the unsafe steps with the safe"
+        ],
+        "first_event_s": 4.439,
+        "plan_s": 26.323,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            4.439
+          ],
+          [
+            "status",
+            "Checking your request",
+            6.534
+          ],
+          [
+            "status",
+            "Understanding your message",
+            7.467
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            10.647
+          ],
+          [
+            "questions",
+            "",
+            10.649
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            11.861
+          ],
+          [
+            "status",
+            "Checking your answers",
+            11.959
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            11.964
+          ],
+          [
+            "questions",
+            "",
+            11.965
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            12.659
+          ],
+          [
+            "status",
+            "Checking your answers",
+            12.826
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            12.828
+          ],
+          [
+            "status",
+            "Finding good sources",
+            17.099
+          ],
+          [
+            "status",
+            "Building your plan",
+            21.391
+          ],
+          [
+            "plan",
+            "",
+            26.323
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            26.323
+          ],
+          [
+            "status",
+            "Improving the plan: fixing 7 things the check found",
+            28.486
+          ],
+          [
+            "status",
+            "Building your plan",
+            35.057
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            36.703
+          ],
+          [
+            "plan",
+            "",
+            40.34
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.planetfitness.com/blog/articles/beginner-workout-plan-your-first-week-gym",
+        "https://10fitness.com/start-your-beginner-gym-workout-routine/",
+        "https://www.zealofitness.com/learn/how-to-start-gym",
+        "https://health.clevelandclinic.org/workout-routine",
+        "https://www.puregym.com/blog/the-best-gym-workout-plans-for-beginners/",
+        "https://www.anytimefitness.com/blog/beginner-workout-routine"
+      ],
+      "search_urls": [
+        "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym/",
+        "https://www.anytimefitness.com/blog/beginner-workout-routine",
+        "https://www.nerdfitness.com/blog/a-beginners-guide-to-the-gym-everything-you-need-to-know/",
+        "https://10fitness.com/start-your-beginner-gym-workout-routine/",
+        "https://www.planetfitness.com/blog/articles/beginner-workout-plan-your-first-week-gym",
+        "https://www.clublime.com.au/blog/how-to-start-going-to-the-gym",
+        "https://health.clevelandclinic.org/workout-routine",
+        "https://www.zealofitness.com/learn/how-to-start-gym",
+        "https://www.puregym.com/blog/the-best-gym-workout-plans-for-beginners/"
+      ],
+      "latency": {
+        "first_event_s": 4.439,
+        "plan_s": 26.323,
+        "checked_plan_s": 40.34
+      }
+    },
+    {
+      "id": "G020",
+      "category": "fitness",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "routing": {
+          "pass": true,
+          "reason": "got ['fitness', 'habit'], expected ['fitness', 'habit']"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "fitness",
+          "habit"
+        ],
+        "extracted": {
+          "activity": "yoga",
+          "duration_minutes": "20",
+          "duration_days": "30"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?"
+          ]
+        ],
+        "answers": [
+          {
+            "level": "beginner"
+          }
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "30-Day Beginner Yoga Habit",
+        "plan_shape": "routine",
+        "fits": true,
+        "feasibility": "realistic",
+        "steps": 6,
+        "sessions": 28,
+        "session_times": [
+          "2026-12-09T18:00-18:20",
+          "2026-12-10T18:00-18:20",
+          "2026-12-11T18:00-18:20",
+          "2026-12-12T10:00-10:20",
+          "2026-12-13T10:00-10:20",
+          "2026-12-14T18:00-18:20",
+          "2026-12-15T18:00-18:20",
+          "2026-12-16T18:00-18:20",
+          "2026-12-17T18:00-18:20",
+          "2026-12-18T18:00-18:20"
+        ],
+        "links": [
+          "https://asanaathome.com/30-day-yoga-challenge/",
+          "https://yoga.org/programs/morning-yoga-30-days/",
+          "https://yoga.org/programs/morning-yoga-30-days/",
+          "https://yoga.org/programs/morning-yoga-30-days/",
+          "https://yoga.org/programs/morning-yoga-30-days/",
+          "https://asanaathome.com/30-day-yoga-challenge/",
+          "https://yoga.org/programs/morning-yoga-30-days/"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 1.123,
+        "plan_s": 25.426,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            1.123
+          ],
+          [
+            "status",
+            "Checking your request",
+            3.089
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.084
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            6.882
+          ],
+          [
+            "questions",
+            "",
+            6.892
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.043
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.198
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.216
+          ],
+          [
+            "status",
+            "Finding good sources",
+            15.333
+          ],
+          [
+            "status",
+            "Building your plan",
+            22.018
+          ],
+          [
+            "plan",
+            "",
+            25.426
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            25.426
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            26.43
+          ],
+          [
+            "plan",
+            "",
+            28.37
+          ]
+        ]
+      },
+      "urls": [
+        "https://asanaathome.com/30-day-yoga-challenge/",
+        "https://yoga.org/programs/morning-yoga-30-days/",
+        "https://yoga.org/programs/morning-yoga-30-days/",
+        "https://yoga.org/programs/morning-yoga-30-days/",
+        "https://yoga.org/programs/morning-yoga-30-days/",
+        "https://asanaathome.com/30-day-yoga-challenge/",
+        "https://yoga.org/programs/morning-yoga-30-days/"
+      ],
+      "search_urls": [
+        "https://yoga.org/programs/morning-yoga-30-days/",
+        "https://asanaathome.com/30-day-yoga-challenge/",
+        "https://habitbox.app/blog/30-day-yoga-challenge",
+        "https://yogalists.com/journal/thirty-day-yoga-habit-plan/",
+        "https://lifestyleroot.com/habits-challenge/30-day-yoga-challenge/",
+        "https://yogalith.com/30-day-yoga-challenge/",
+        "https://www.innernow.com/blogs/yoga/30-day-yoga-challenge/",
+        "https://do.yogawithadriene.com/30-days-of-yoga",
+        "https://www.shape.com/beginner-yoga-routine-challenge-8350904"
+      ],
+      "latency": {
+        "first_event_s": 1.123,
+        "plan_s": 25.426,
+        "checked_plan_s": 28.37
+      }
+    },
+    {
+      "id": "G026",
+      "category": "project",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "project"
+        ],
+        "extracted": {
+          "deadline": "2027-11-08",
+          "budget_inr": "400000"
+        },
+        "question_rounds": [
+          [
+            "What are you renovating in the kitchen?",
+            "Any must-have changes?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_scope": "Full remodel, Cabinets only, Countertop only",
+            "q1_must_haves": "More storage, Better lighting"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "Kitchen renovation before Diwali",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 8,
+        "sessions": 24,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://www.flooranddecor.com/blogs/how-to-plan-your-kitchen-remodel-step-by-step.html",
+          "https://www.sanjeevkapoor.com/Articles/How-to-declutter-and-re-energise-the-kitchen-this-diwali.html",
+          "https://www.spdrenovation.in/kitchen-renovation-guide-thane-2026-2026.html",
+          "https://www.flooranddecor.com/blogs/how-to-plan-your-kitchen-remodel-step-by-step.html",
+          "https://www.intrihub.com/guides/diwali-home-renovation-2026-materials-checklist",
+          "https://www.flooranddecor.com/blogs/how-to-plan-your-kitchen-remodel-step-by-step.html",
+          "https://parasiyas.com/diwali-kitchen-upgrade-ideas/",
+          "https://www.studiomatrx.org/magazine/six-weeks-to-diwali",
+          "https://www.studiomatrx.org/magazine/six-weeks-to-diwali"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.425,
+        "plan_s": 23.609,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.425
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.377
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.528
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            6.919
+          ],
+          [
+            "questions",
+            "",
+            6.923
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.261
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.378
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.38
+          ],
+          [
+            "questions",
+            "",
+            8.381
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            9.061
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.169
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.174
+          ],
+          [
+            "status",
+            "Finding good sources",
+            12.443
+          ],
+          [
+            "status",
+            "Building your plan",
+            19.982
+          ],
+          [
+            "plan",
+            "",
+            23.609
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            23.609
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            26.086
+          ],
+          [
+            "plan",
+            "",
+            27.482
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.flooranddecor.com/blogs/how-to-plan-your-kitchen-remodel-step-by-step.html",
+        "https://www.sanjeevkapoor.com/Articles/How-to-declutter-and-re-energise-the-kitchen-this-diwali.html",
+        "https://www.spdrenovation.in/kitchen-renovation-guide-thane-2026-2026.html",
+        "https://www.flooranddecor.com/blogs/how-to-plan-your-kitchen-remodel-step-by-step.html",
+        "https://www.intrihub.com/guides/diwali-home-renovation-2026-materials-checklist",
+        "https://www.flooranddecor.com/blogs/how-to-plan-your-kitchen-remodel-step-by-step.html",
+        "https://parasiyas.com/diwali-kitchen-upgrade-ideas/",
+        "https://www.studiomatrx.org/magazine/six-weeks-to-diwali",
+        "https://www.studiomatrx.org/magazine/six-weeks-to-diwali"
+      ],
+      "search_urls": [
+        "https://www.studiomatrx.org/magazine/six-weeks-to-diwali",
+        "https://parasiyas.com/diwali-kitchen-upgrade-ideas/",
+        "https://www.intrihub.com/guides/diwali-home-renovation-2026-materials-checklist",
+        "https://www.spdrenovation.in/kitchen-renovation-guide-thane-2026-2026.html",
+        "https://www.flooranddecor.com/blogs/how-to-plan-your-kitchen-remodel-step-by-step.html",
+        "https://restore.tchabitat.org/kitchen-remodel-diy",
+        "https://www.comaron.com/blog/pre-diwali-home-renovation-checklist-2026-room-by-room-upgrade-guide",
+        "https://www.sanjeevkapoor.com/Articles/How-to-declutter-and-re-energise-the-kitchen-this-diwali.html"
+      ],
+      "latency": {
+        "first_event_s": 0.425,
+        "plan_s": 23.609,
+        "checked_plan_s": 27.482
+      }
+    }
+  ],
+  "links_checked": {
+    "https://travelindia-guide.com/routes/mumbai-to-goa/": 200,
+    "https://goatourism.gov.in/": 200,
+    "https://www.rome2rio.com/guides/mumbai-to-goa/": 200,
+    "https://www.google.com/travel/flights?q=Flights%20to%20GOI%20from%20BOM%20on%202027-01-02%20through%202027-01-06": 200,
+    "https://www.irctc.co.in/nget/train-search": 200,
+    "https://www.google.com/maps/dir/?api=1&origin=Mumbai&destination=Goa&travelmode=transit": 200,
+    "https://www.booking.com/searchresults.html?ss=Goa&checkin=2027-01-02&checkout=2027-01-06&group_adults=2": 200
+  },
+  "leftover_test_users": 0
+}
