@@ -102,6 +102,19 @@ def test_a_sight_is_searched_only_in_the_trips_country() -> None:
     assert calls[0].url.params["countrycodes"] == "ae"
 
 
+def test_a_kind_of_sight_is_a_place_to_visit_never_a_shop_or_a_namesake() -> None:
+    """Nominatim's real order for "desert safari, Dubai" starts with a travel agency."""
+    rows = [
+        _row("Abex Tours Desert Safari", "ae", 0.0) | {"category": "shop"},
+        _row("Arabian Desert Safari", "ae", 0.0) | {"category": "tourism"},
+    ]
+    places, _ = finder(lambda r: httpx.Response(200, json=rows))
+    assert places.find_sight("desert safari", "Dubai", within="ae")["name"] == "Arabian Desert Safari"
+    museum = [_row("Goa Chitra Museum", "in", 0.1) | {"category": "tourism"}]
+    places, _ = finder(lambda r: httpx.Response(200, json=museum))
+    assert places.find_sight("beach", "Goa", within="in") is None
+
+
 def test_geocode_waits_one_second_between_requests() -> None:
     clock = Clock()
     places, calls = finder(lambda r: httpx.Response(200, json=DUBAI), clock)

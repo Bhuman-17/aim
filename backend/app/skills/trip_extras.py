@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 MAX_PINS = 6  # one geocode a second (Nominatim's rule): a week's trip costs at most 7 requests, once
@@ -249,6 +249,31 @@ def day_place(title: str, destination: str | None = None) -> str | None:
             continue
         return place
     return None
+
+
+_SIGHT_KIND = re.compile(
+    r"\b(desert safari|jungle safari|safari|desert|beach|waterfall|fort|palace|museum|aquarium|zoo|"
+    r"botanical garden|spice plantation|plantation|tea garden|vineyard|lighthouse|backwaters|souk)(?:e?s)?\b",
+    re.I,
+)
+
+
+def day_sight(title: str) -> str | None:
+    """The KIND of sight of a day card that names no place ("Day 3: Private desert safari" -> "desert
+    safari"), so the map can look for one near the destination; None when the day has none ("Day 6: Rest")."""
+    match = _DAY.match(title)
+    found = _SIGHT_KIND.search(title[match.end() :]) if match else None
+    return found.group(1).lower() if found else None
+
+
+def days_from_known(numbers: Mapping[str, int], known: Mapping[str, date]) -> dict[str, date]:
+    """{id: date} for every "Day N" id: a known date stays, the others count on from the earliest known
+    day, so a trip's days are always consecutive. Empty when no date is known."""
+    anchors = sorted((numbers[i], d) for i, d in known.items() if i in numbers)
+    if not anchors:
+        return {}
+    number, day = anchors[0]
+    return {i: known.get(i) or day + timedelta(days=n - number) for i, n in numbers.items()}
 
 
 def day_number(title: str) -> int | None:

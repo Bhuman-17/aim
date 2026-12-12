@@ -3,7 +3,7 @@ trip_service.py — A travel plan's extras for its page: numbered map pins for t
 the forecast per day (Open-Meteo) and the budget in local money with the rate's date (Frankfurter).
 
 Called by: api/routes/goal_routes.py (GET /goals/{goal_id}/trip)
-Calls:     repositories (goal, step, work_session, lookup_cache), skills/trip_extras.py,
+Calls:     repositories (goal, event, step, work_session, lookup_cache), skills/trip_extras.py,
            integrations/places.py
 Tested in: tests/unit/services/test_trip_service.py, tests/integration/test_trip_cache.py
 
@@ -26,12 +26,14 @@ from app.core.user_context import UserContext
 from app.integrations.places import LookupStore, PlaceFinder, get_place_finder
 from app.models.goal import PlanShape
 from app.repositories import (
+    event_repository,
     goal_repository,
     lookup_cache_repository,
     step_repository,
     work_session_repository,
 )
 from app.schemas.trip_schemas import TripDayOut, TripMoneyOut, TripOut, TripPinOut, TripWeatherOut
+from app.services.plan_service import TRIP_DAY
 from app.skills import trip_extras
 
 logger = logging.getLogger(__name__)
@@ -87,10 +89,15 @@ def trip_for(ctx: UserContext, goal_id: uuid.UUID, finder: PlaceFinder | None = 
                 break
             spot = trip_extras.day_place(step.title, place)
             number = trip_extras.day_number(step.title)
-            if not spot or number is None:
+            if number is None:
                 continue
-            hit = finder.geocode(f"{spot}, {place}", store, within=centre.get("country_code"))
-            if hit is not None and _near(hit, centre):
+            country = centre.get("country_code")
+            hit = finder.geocode(f"{spot}, {place}", store, within=country) if spot else None
+            if hit is None or not _near(hit, centre):  # "Day 3: desert safari" names only a kind of sight
+                kind = trip_extras.day_sight(step.title)
+                hit = finder.find_sight(kind, place or "", store, within=country) if kind else None
+                spot = hit["name"] if hit else None
+            if hit is not None and spot and _near(hit, centre):
                 pins.append(
                     TripPinOut(n=number, title=step.title, place=spot, lat=hit["lat"], lon=hit["lon"])
                 )
@@ -132,13 +139,26 @@ def trip_for(ctx: UserContext, goal_id: uuid.UUID, finder: PlaceFinder | None = 
 def _trip_dates(ctx: UserContext, goal: Any, day_steps: list[Any], starts: dict[Any, Any]) -> dict[Any, date]:
     """The calendar date of each "Day N" card.
 
-    An itinerary books its sessions ON the trip days, so a session's date is the day's date. Any other
-    trip plan (a countdown to departure, seen in the user test) books preparation sessions BEFORE the
-    trip; there Day N is the departure date (the plan's deadline) + N - 1.
+    An approved trip puts each day on the calendar as an all-day entry with the card's title, so that is
+    the day's date (also after the user moves it); a missing one counts on from the others. Plans without
+    such entries: an itinerary's sessions are ON the trip days; any other trip plan books preparation
+    BEFORE the trip, and there Day N is the departure date (the plan's deadline) + N - 1.
     """
-    if goal.plan_shape == PlanShape.ITINERARY:
+    numbers = {str(s.id): trip_extras.day_number(s.title) or 1 for s in day_steps}
+    titles = [s.title for s in day_steps]
+    entries = (
+        event_repository.first_starts_by_title(ctx.db, ctx.user_id, titles, goal.deadline) if titles else {}
+    )
+    known = {str(s.id): entries[s.title].astimezone(ctx.tz).date() for s in day_steps if s.title in entries}
+    if known:
+        dates = trip_extras.days_from_known(numbers, known)
+        return {s.id: dates[str(s.id)] for s in day_steps}
+    if goal.plan_shape == PlanShape.ITINERARY and starts:
         return {s.id: starts[s.id].astimezone(ctx.tz).date() for s in day_steps if s.id in starts}
-    first = goal.deadline.astimezone(ctx.tz).date()
+    due = goal.deadline.astimezone(ctx.tz)
+    first = due.date()
+    if day_steps and due.time() == TRIP_DAY[1]:  # due at the end of the trip's last day, not at departure
+        first -= timedelta(days=max(numbers.values()) - 1)
     return {s.id: first + timedelta(days=(trip_extras.day_number(s.title) or 1) - 1) for s in day_steps}
 
 

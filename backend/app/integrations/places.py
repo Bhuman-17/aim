@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import time
 from collections import OrderedDict
 from collections.abc import Callable
@@ -84,6 +85,15 @@ def _best_row(rows: list[dict[str, Any]], home: str | None) -> dict[str, Any]:
     return top
 
 
+SIGHT_CATEGORIES = {"tourism", "leisure", "natural", "historic", "amenity", "boundary", "place"}
+
+
+def _is_sight(row: dict[str, Any], kind: str) -> bool:
+    """A place to visit whose name holds every word of the kind (not a travel agency or a street)."""
+    name = set(re.findall(r"\w+", str(row.get("name") or "").lower()))
+    return row.get("category") in SIGHT_CATEGORIES and set(kind.lower().split()) <= name
+
+
 class PlaceFinder:
     def __init__(
         self,
@@ -125,6 +135,19 @@ class PlaceFinder:
             PLACE_TTL,
             store,
             lambda: self._geocode(query, home, within),
+        )
+
+    def find_sight(
+        self, kind: str, place: str, store: LookupStore | None = None, within: str | None = None
+    ) -> dict[str, Any] | None:
+        """A sight of this kind near the place ("desert safari", "Dubai") whose own name says so, or None.
+        Shops, streets and offices that merely share the words are skipped."""
+        return self._cached(
+            lookup_key("place", kind, place, "sight", f"within:{within}"),
+            "place",
+            PLACE_TTL,
+            store,
+            lambda: self._geocode(f"{kind}, {place}", None, within, sight=kind),
         )
 
     def forecast(
@@ -185,12 +208,12 @@ class PlaceFinder:
         return response.json()
 
     def _geocode(
-        self, query: str, home: str | None = None, within: str | None = None
+        self, query: str, home: str | None = None, within: str | None = None, sight: str | None = None
     ) -> tuple[dict[str, Any] | None, bool]:
         params: dict[str, Any] = {
             "q": query,
             "format": "jsonv2",
-            "limit": PLACE_CANDIDATES if home else 1,
+            "limit": PLACE_CANDIDATES if home or sight else 1,
             "addressdetails": 1,
             "accept-language": "en",
         }
@@ -207,6 +230,8 @@ class PlaceFinder:
                 return None, False
             finally:
                 self._last_nominatim = self._clock()
+        if sight:
+            rows = [r for r in rows or [] if _is_sight(r, sight)]
         if not rows:
             return None, True
         row = _best_row(rows, home)

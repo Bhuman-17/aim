@@ -66,7 +66,7 @@ from app.skills.routine_planner import place_routine, progression
 from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps, usable_minutes
 from app.skills.time_block import TimeBlock
 from app.skills.time_preference import TimeWindow, apply_window
-from app.skills.trip_extras import trip_day_dates
+from app.skills.trip_extras import MAX_TRIP_DAYS, trip_day_dates
 
 logger = logging.getLogger(__name__)
 PHOTO_CACHE_AGE = timedelta(days=30)
@@ -83,6 +83,7 @@ class ScheduleOutcome:
     latest_by: dict[int, datetime] = field(default_factory=dict)
     ends_on: datetime | None = None
     trip_days: dict[int, date] = field(default_factory=dict)  # "Day N" steps -> their real date
+    due: datetime | None = None  # the goal's due date when it isn't ends_on: a trip's last day
 
     @property
     def fits(self) -> bool:
@@ -115,7 +116,9 @@ def compute_schedule(
     steps = draft["steps"]
     ends_on = plan_window(inputs, now, tz)
     trip: dict[int, date] = {}
-    if draft.get("plan_shape") == "itinerary" and inputs.fixed_date:
+    if _is_trip(draft) and inputs.fixed_date:
+        if trip_end and trip_end < inputs.fixed_date:
+            trip_end = None  # an end before the start is no end
         # the trip's days go on their real dates (skills/trip_extras.py); only prep work is scheduled
         trip = trip_day_dates([(s["position"], s["title"]) for s in steps], inputs.fixed_date, trip_end)
         steps = [s for s in steps if s["position"] not in trip]
@@ -190,6 +193,7 @@ def compute_schedule(
                 latest_by=latest,
                 ends_on=ends_on,
                 trip_days=trip,
+                due=datetime.combine(_last_day(trip, inputs.fixed_date, trip_end), TRIP_DAY[1], tz),
             )
     else:
         schedule = schedule_steps(
@@ -207,6 +211,21 @@ def compute_schedule(
         latest_by=latest,
         ends_on=ends_on,
     )
+
+
+def _is_trip(draft: dict[str, Any]) -> bool:
+    """A day-by-day trip, also when the model called it a countdown to departure."""
+    return draft.get("plan_shape") == "itinerary" or (
+        draft.get("plan_shape") == "countdown" and draft.get("area") == "travel"
+    )
+
+
+def _last_day(trip: dict[int, date], first: date | None, stated_end: date | None) -> date:
+    """The trip's last day: the end date the user gave, or the last day card when that is later."""
+    last = max(trip.values())
+    if stated_end and first and first <= stated_end < first + timedelta(days=MAX_TRIP_DAYS):
+        return max(last, stated_end)
+    return last
 
 
 def routine_phases(weeks_of_sessions: list[int], phases: int, weeks: int) -> list[int]:
@@ -345,7 +364,7 @@ def build_preview(
         available_minutes=outcome.available_minutes,
         leftover_minutes=outcome.leftover_minutes,
         options=options_when_short(draft, outcome),
-        ends_on=outcome.ends_on,
+        ends_on=outcome.due or outcome.ends_on,
         care_area=care_area,
         care_note=CARE_NOTES.get(care_area or ""),
         notes=list(draft.get("notes") or []),
@@ -496,7 +515,7 @@ def approve_plan(
             domain=draft["domain"][:80],
             plan_shape=scheduling_shape(Shape(draft["plan_shape"])).value,
             title=draft["title"][:300],
-            deadline=outcome.ends_on,
+            deadline=outcome.due or outcome.ends_on,
             priority=Priority.MEDIUM,
             importance=Importance.NORMAL,
             priority_score=calculate_priority_score(

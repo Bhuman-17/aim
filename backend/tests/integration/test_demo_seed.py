@@ -55,11 +55,11 @@ def test_seed_twice_gives_the_same_demo_and_leaves_others_alone(db: Session) -> 
     first = demo_service.reset(me)
     second = demo_service.reset(me)
     assert first == second
-    assert (first.goals, first.steps, first.events, first.facts) == (3, 18, 3, 4)
+    assert (first.goals, first.steps, first.events, first.facts) == (3, 18, 6, 4)  # 3 events + 3 trip days
     titles = [g.title for g in goal_repository.list_goals(db)]
     assert sorted(titles) == sorted(["Crack GATE CSE 2027", "Run my first 5K", "Dubai trip with family"])
     assert len(rows.my_sessions(db, me.user_id)) == first.sessions
-    assert len(rows.my_events(db, me.user_id)) == 3
+    assert len(rows.my_events(db, me.user_id)) == 6
 
     set_current_user(db, other.user_id)
     assert [g["title"] for g in rows.my_goals(db, other.user_id)] == ["Replan test"]

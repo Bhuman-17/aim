@@ -36,7 +36,7 @@ def test_minutes_come_from_the_estimator() -> None:
 
 def test_sessions_past_done_future_planned_and_one_missed() -> None:
     plan = demo_data.sessions(TODAY, TZ)
-    assert len(plan) == sum(len(g.steps) for g in demo_data.GOALS)
+    assert len(plan) == sum(len(g.steps) for g in demo_data.GOALS) - len(demo_data.trip_days(TODAY))
     for p in plan:
         past = p.starts_at.date() < TODAY
         assert (p.status in {"done", "missed"}) == past
@@ -50,3 +50,16 @@ def test_deadlines_are_after_every_session() -> None:
     plan = demo_data.sessions(TODAY, TZ)
     for g, goal in enumerate(demo_data.GOALS):
         assert all(p.ends_at < demo_data.deadline(goal, TODAY, TZ) for p in plan if p.goal_index == g)
+
+
+def test_the_three_day_trip_is_three_days_in_a_row_and_due_on_its_last_day() -> None:
+    """Production, 12 Dec 2026: the showcase trip had its three days on Dec 16, 19 and 22, due in January."""
+    days = [day for _, _, day in demo_data.trip_days(TODAY)]
+    assert len(days) == 3 and [(d - days[0]).days for d in days] == [0, 1, 2]
+    assert demo_data.deadline(demo_data.DUBAI, TODAY, TZ).date() == days[-1]
+    prep = [p for p in demo_data.sessions(TODAY, TZ) if demo_data.GOALS[p.goal_index] is demo_data.DUBAI]
+    assert len(prep) == 3 and all(p.ends_at.date() < days[0] for p in prep)
+
+
+def test_every_goal_has_its_own_area() -> None:
+    assert [g.area for g in demo_data.GOALS] == ["learning", "fitness", "travel"]

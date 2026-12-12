@@ -128,3 +128,25 @@ def test_trip_days_go_on_their_real_dates_and_prep_steps_do_not():
     # a day number past the trip's last date is not placed; days repeat-free
     many = [(1, "Day 1: arrive"), (2, "Day 9: extra"), (3, "Day 1: again")]
     assert t.trip_day_dates(many, date(2027, 1, 2), date(2027, 1, 6)) == {1: date(2027, 1, 2)}
+
+
+@pytest.mark.parametrize(
+    ("title", "kind"),
+    [
+        ("Day 3: Private desert safari and dinner", "desert safari"),
+        ("Day 2: Beaches and cafes", "beach"),
+        ("Day 6: Rest", None),
+        ("Day 7: Fly home", None),
+        ("Book a desert safari", None),  # prep work, not a day
+    ],
+)
+def test_day_sight_is_the_kind_of_sight_when_no_place_is_named(title: str, kind: str | None) -> None:
+    assert t.day_sight(title) == kind
+
+
+def test_days_count_on_from_a_known_day() -> None:
+    first = date(2026, 12, 22)
+    numbers = {"a": 1, "b": 2, "c": 3}
+    whole = {"a": first, "b": first + timedelta(days=1), "c": first + timedelta(days=2)}
+    assert t.days_from_known(numbers, {"b": whole["b"]}) == whole
+    assert t.days_from_known(numbers, {}) == {}

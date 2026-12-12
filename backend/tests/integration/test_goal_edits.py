@@ -19,10 +19,17 @@ from sqlalchemy.orm import Session
 from app.core.errors import NotFoundError, ValidationFailedError
 from app.core.user_context import UserContext
 from app.db.session import add_connect_retry, get_or_create_user_id, set_current_user
+from app.integrations.places import PlaceFinder
 from app.models.work_session import WorkSessionStatus
-from app.repositories import goal_repository, goal_revision_repository, step_repository, user_repository
+from app.repositories import (
+    goal_repository,
+    goal_revision_repository,
+    step_repository,
+    user_repository,
+    work_session_repository,
+)
 from app.schemas.goal_schemas import GoalEditIn, GoalStepEditIn
-from app.services import goal_edit_service, plan_service
+from app.services import goal_edit_service, plan_service, trip_service
 from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
 pytestmark = pytest.mark.skipif(not OWNER_URL, reason=SKIP_REASON)
@@ -213,3 +220,33 @@ def test_another_user_sees_nothing(db):
         goal_edit_service.list_revisions(other, goal_id)
     with pytest.raises(NotFoundError):
         goal_edit_service.approve(other, preview.id)
+
+
+def test_an_approved_trip_is_due_on_its_last_day_and_an_edit_books_no_work_for_its_days(db):
+    """Approve a 3-day trip: the day cards are three days in a row, the goal is due on the last one, and
+    renaming the goal later keeps it so without turning "Day 2" into a work session."""
+    ctx = _user(db, "Trip")
+    first = (ctx.now() + timedelta(days=14)).date()
+    titles = ["Book hotel", "Day 1: Fort walk", "Day 2: Lake", "Day 3: Museum"]
+    draft = {
+        "title": "Udaipur trip",
+        "domain": "travel",
+        "plan_shape": "itinerary",
+        "summary": "s",
+        "steps": [_step(n, title, 60) | {"lead_time": "early"} for n, title in enumerate(titles, 1)],
+    }
+    answers = {"fixed_date": first.isoformat(), "level": "beginner"}
+    goal_id = plan_service.approve_plan(ctx, draft, answers, [])
+
+    finder = PlaceFinder(enabled=False)
+    expected = [first + timedelta(days=n) for n in range(3)]
+    for _ in range(2):
+        goal = goal_repository.get_goal(db, goal_id)
+        assert goal is not None and goal.deadline.astimezone(ctx.tz).date() == expected[-1]
+        trip = trip_service.trip_for(ctx, goal_id, finder)
+        assert trip is not None and [d.date for d in trip.days] == expected
+        booked = work_session_repository.first_starts_by_step(db, goal_id)
+        by_id = {s.id: s.title for s in step_repository.list_steps(db, goal_id)}
+        assert {by_id[i] for i in booked} == {"Book hotel"}
+        revision = goal_edit_service.propose(ctx, goal_id, GoalEditIn(title="Udaipur with family"))
+        goal_edit_service.approve(ctx, revision.id)
