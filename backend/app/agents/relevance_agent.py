@@ -24,4 +24,5 @@ SAMPLE_CHARS = 2500
 def judge(llm: LlmGateway, goal: str, title: str, text: str) -> UploadRelevance:
     system = load_prompt("relevance").format(goal=goal[:200], title=title[:200])
     sample = " ".join(text.split())[:SAMPLE_CHARS] or "(no readable text)"
-    return llm.structured(Tier.FAST, UploadRelevance, system, [HumanMessage(sample)], trace=False)
+    fenced = f"<file>\n{sample.replace('</file>', '')}\n</file>"  # the file can't close the fence itself
+    return llm.structured(Tier.FAST, UploadRelevance, system, [HumanMessage(fenced)], trace=False)
