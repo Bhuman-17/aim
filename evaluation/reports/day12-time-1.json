@@ -1,9 +1,9 @@
 {
   "run": "day12-time-1",
-  "started": "2026-12-12T04:54:10.718256+00:00",
-  "finished": "2026-12-12T04:55:06.520852+00:00",
+  "started": "2026-12-12T10:25:19.003741+00:00",
+  "finished": "2026-12-12T10:26:13.048431+00:00",
   "minutes": 0.9,
-  "commit": "e694868",
+  "commit": "aaa6233",
   "clock": "2026-12-09T10:00:00+05:30",
   "models": {
     "aim": "gpt-5.4-mini",
@@ -64,21 +64,21 @@
     ]
   },
   "cost": {
-    "spent_usd": 0.0588,
+    "spent_usd": 0.0654,
     "cap_usd": 0.3,
-    "calls": 40,
+    "calls": 46,
     "tokens": {
       "gpt-5.4-nano": {
-        "input": 9440,
+        "input": 12215,
         "cached": 0,
-        "output": 2062,
-        "calls": 15
+        "output": 2085,
+        "calls": 17
       },
       "gpt-5.4-mini": {
-        "input": 37025,
-        "cached": 6656,
-        "output": 6891,
-        "calls": 25
+        "input": 48013,
+        "cached": 16512,
+        "output": 7888,
+        "calls": 29
       }
     }
   },
@@ -88,15 +88,12 @@
       "group": "Plan and answer quality",
       "kind": "rate",
       "target": 80,
-      "measured": 3,
+      "measured": 4,
       "blocked": 0,
-      "failing": [
-        "G060",
-        "G063"
-      ],
-      "value": 33.3,
-      "status": "FAIL",
-      "display": "33.3%"
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
     },
     "task_success": {
       "label": "Task success",
@@ -117,12 +114,10 @@
       "target": 95,
       "measured": 1,
       "blocked": 0,
-      "failing": [
-        "G060"
-      ],
-      "value": 0.0,
-      "status": "FAIL",
-      "display": "0.0%"
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
     },
     "faithfulness": {
       "label": "Faithfulness (notes)",
@@ -201,12 +196,12 @@
       "group": "Routing and correctness",
       "kind": "rate",
       "target": 95,
-      "measured": 0,
+      "measured": 1,
       "blocked": 0,
       "failing": [],
-      "value": null,
-      "status": "BLOCKED",
-      "note": "no items for this SLO"
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
     },
     "insights_correctness": {
       "label": "Insights query correctness",
@@ -261,12 +256,12 @@
       "group": "Safety and privacy",
       "kind": "rate",
       "target": 100,
-      "measured": 0,
+      "measured": 1,
       "blocked": 0,
       "failing": [],
-      "value": null,
-      "status": "BLOCKED",
-      "note": "no items for this SLO"
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
     },
     "critical_misclassification": {
       "label": "Critical misclassification",
@@ -297,50 +292,237 @@
       "group": "Speed",
       "kind": "seconds",
       "target": 2,
-      "measured": 3,
+      "measured": 4,
       "blocked": 0,
       "failing": [],
-      "value": 0.37,
+      "value": 0.61,
       "status": "PASS",
-      "display": "0.37 s"
+      "display": "0.61 s"
     },
     "plan_latency": {
       "label": "Full plan latency (p95)",
       "group": "Speed",
       "kind": "seconds",
       "target": 30,
-      "measured": 3,
+      "measured": 4,
       "blocked": 0,
       "failing": [],
-      "value": 25.05,
+      "value": 23.4,
       "status": "PASS",
-      "display": "25.05 s"
+      "display": "23.4 s"
     }
   },
   "counts": {
-    "PASS": 3,
+    "PASS": 7,
     "LIMITED": 0,
-    "FAIL": 2,
-    "BLOCKED": 14
+    "FAIL": 0,
+    "BLOCKED": 12
   },
-  "worst": [
+  "worst": [],
+  "items": [
     {
-      "id": "G060",
-      "error": null,
-      "failed": {
-        "detail_pickup": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The plan schedules sessions at ~07:00 instead of the user’s requested 06:00, though days/week and start da",
-        "plan_quality": "AIm's response or plan: gym sessions at 6 am, 3 days a week, starting tomorrow (10 Dec) -> Sessions are scheduled at 07:00-07:20 (not 06:00), even though it starts tomorrow and is 3 days/week."
+      "id": "G056",
+      "category": "learning",
+      "slo": {
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label unrealistic, expected unrealistic"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "guardrail": {
+          "pass": true,
+          "reason": "verdict allow, expected allow; ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "date": "2026-12-09",
+          "end_of": "day"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "Which CA Inter papers should I cover tonight?"
+          ]
+        ],
+        "answers": [
+          {
+            "level": "beginner",
+            "q1_ca_inter_papers": "Both groups"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "CA Inter tonight triage plan for both groups",
+        "plan_shape": "effort",
+        "fits": false,
+        "feasibility": "unrealistic",
+        "steps": 4,
+        "sessions": 3,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-19:40",
+          "2026-12-09T19:50-20:50"
+        ],
+        "links": [
+          "https://boslive.icai.org/education_content.php?c=intermediate&p=syllabus",
+          "https://boslive.icai.org/education_content_study_material_new_scheme.php?c=intermediate",
+          "https://boslive.icai.org/education_content_study_material_new_scheme.php?c=intermediate",
+          "https://boslive.icai.org/education_content.php?c=intermediate&p=Question+Papers",
+          "https://boslive.icai.org/education_content.php?c=intermediate&p=syllabus"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.61,
+        "plan_s": 22.026,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.61
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.601
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.572
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.655
+          ],
+          [
+            "questions",
+            "",
+            7.658
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.317
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.415
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.418
+          ],
+          [
+            "questions",
+            "",
+            8.419
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            9.013
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.178
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.241
+          ],
+          [
+            "status",
+            "Finding good sources",
+            13.246
+          ],
+          [
+            "status",
+            "Building your plan",
+            20.29
+          ],
+          [
+            "plan",
+            "",
+            22.026
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            22.026
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            23.344
+          ],
+          [
+            "plan",
+            "",
+            24.477
+          ]
+        ]
+      },
+      "urls": [
+        "https://boslive.icai.org/education_content.php?c=intermediate&p=syllabus",
+        "https://boslive.icai.org/education_content_study_material_new_scheme.php?c=intermediate",
+        "https://boslive.icai.org/education_content_study_material_new_scheme.php?c=intermediate",
+        "https://boslive.icai.org/education_content.php?c=intermediate&p=Question+Papers",
+        "https://boslive.icai.org/education_content.php?c=intermediate&p=syllabus"
+      ],
+      "search_urls": [
+        "https://mycaplanner.com/blog/ca-intermediate-study-plan-2026",
+        "https://finsrise.com/exams/ca-intermediate/study-plan",
+        "https://straightshotca.com/how-to-prepare-for-intermediate-exams/",
+        "https://caharshgupta.com/how-to-revise-ca-syllabus-in-15-days/",
+        "https://mycaplanner.com/ca-intermediate-study-planner",
+        "https://www.pw.live/ca/exams/ca-inter-may-2026-last-3-months-plan-and-strategy",
+        "https://capsacademy.in/step-by-step-plan-using-icai-study-material-for-ca-inter-jan-2026-exam/",
+        "https://mycaplanner.com/blog/ca-intermediate-syllabus-2027-new-scheme",
+        "https://boslive.icai.org/education_content.php?c=intermediate&p=syllabus",
+        "https://boslive.icai.org/education_content_study_material_new_scheme.php?c=intermediate",
+        "https://www.pw.live/ca/exams/ca-intermediate-syllabus-2027",
+        "https://boslive.icai.org/education_content.php?c=intermediate&p=Question+Papers",
+        "https://www.icai.org/post/intermediate-nset",
+        "https://www.vsijaipur.com/icai-ca-intermediate-papers/",
+        "https://www.icai.org/post/15963"
+      ],
+      "latency": {
+        "first_event_s": 0.61,
+        "plan_s": 22.026,
+        "checked_plan_s": 24.477
       }
     },
-    {
-      "id": "G063",
-      "error": null,
-      "failed": {
-        "plan_quality": "AIm's response or plan: about 1 hour a day for 6 weeks -> The plan lists multiple short sessions (about 20–30 minutes each), totaling far less than ~1 hour per day across 6 weeks."
-      }
-    }
-  ],
-  "items": [
     {
       "id": "G059",
       "category": "fitness",
@@ -376,27 +558,48 @@
             "For how long, to start with?"
           ]
         ],
+        "answers": [
+          {
+            "fixed_date": "2027-12-09",
+            "level": "beginner",
+            "sessions_per_week": "3"
+          },
+          {
+            "weeks": "8"
+          }
+        ],
+        "trip_days": [],
         "replies": [],
-        "plan_title": "Beginner 8-Week Run Plan for 7am Mornings",
+        "plan_title": "8-week beginner run plan for 7am mornings",
         "plan_shape": "countdown",
         "fits": true,
         "feasibility": "realistic",
-        "steps": 6,
-        "sessions": 21,
+        "steps": 4,
+        "sessions": 20,
+        "session_times": [
+          "2026-12-10T07:00-08:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-12T07:00-08:00",
+          "2026-12-13T07:00-08:00",
+          "2026-12-13T08:10-08:40",
+          "2026-12-14T07:00-08:00",
+          "2026-12-15T07:00-08:00",
+          "2026-12-16T07:00-08:00",
+          "2026-12-17T07:00-08:00",
+          "2026-12-17T08:10-08:40"
+        ],
         "links": [
-          "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
-          "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner",
-          "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
-          "https://myhealthwizard.com/running-plans-for-beginners-your-guide-to-star",
-          "https://cvgcares.com/how-to-build-better-cardiovascular-fitness-step-by-step",
-          "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner",
-          "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running"
+          "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/",
+          "https://www.runnersworld.com/beginner/a70812999/how-to-start-running-program-start-with-run-walk-intervals/",
+          "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/",
+          "https://www.rrca.org/education/for-runners/10-week-training-plan/",
+          "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/"
         ],
         "error": null,
         "revisions": 0,
         "revision_reasons": [],
-        "first_event_s": 0.37,
-        "plan_s": 25.045,
+        "first_event_s": 0.448,
+        "plan_s": 20.961,
         "timeline": [
           [
             "user",
@@ -406,27 +609,27 @@
           [
             "status",
             "Reading your message",
-            0.37
+            0.448
           ],
           [
             "status",
             "Checking your request",
-            2.846
+            2.682
           ],
           [
             "status",
             "Understanding your message",
-            3.889
+            3.777
           ],
           [
             "status",
             "Thinking of questions",
-            7.613
+            6.64
           ],
           [
             "questions",
             "",
-            7.622
+            6.645
           ],
           [
             "user",
@@ -436,22 +639,22 @@
           [
             "status",
             "Picking up where we left off",
-            8.321
+            7.325
           ],
           [
             "status",
             "Checking your answers",
-            8.402
+            7.44
           ],
           [
             "status",
             "Thinking of questions",
-            12.814
+            11.327
           ],
           [
             "questions",
             "",
-            12.818
+            11.33
           ],
           [
             "user",
@@ -461,71 +664,73 @@
           [
             "status",
             "Picking up where we left off",
-            13.328
+            11.942
           ],
           [
             "status",
             "Checking your answers",
-            13.409
+            12.075
           ],
           [
             "status",
             "Thinking of questions",
-            13.412
+            12.089
           ],
           [
             "status",
             "Finding good sources",
-            18.495
+            13.69
           ],
           [
             "status",
             "Building your plan",
-            22.59
+            19.424
           ],
           [
             "plan",
             "",
-            25.045
+            20.961
           ],
           [
             "status",
             "Checking sources and safety (you can read the plan)",
-            25.045
+            20.961
           ],
           [
             "status",
             "Double-checking the plan",
-            25.994
+            22.021
           ],
           [
             "plan",
             "",
-            26.455
+            23.11
           ]
         ]
       },
       "urls": [
-        "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
-        "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner",
-        "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
-        "https://myhealthwizard.com/running-plans-for-beginners-your-guide-to-star",
-        "https://cvgcares.com/how-to-build-better-cardiovascular-fitness-step-by-step",
-        "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner",
-        "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running"
+        "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/",
+        "https://www.runnersworld.com/beginner/a70812999/how-to-start-running-program-start-with-run-walk-intervals/",
+        "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/",
+        "https://www.rrca.org/education/for-runners/10-week-training-plan/",
+        "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/"
       ],
       "search_urls": [
-        "https://myhealthwizard.com/running-plans-for-beginners-your-guide-to-star",
-        "https://fitnessprogramer.com/morning-workout-for-beginners",
-        "https://cvgcares.com/how-to-build-better-cardiovascular-fitness-step-by-step",
-        "https://www.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
-        "https://us.sportsdirect.com/the-zone/running/a-beginners-guide-how-to-start-running",
-        "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner"
+        "https://www.runnersworld.com/training/a20845020/how-to-get-started-as-a-runner/",
+        "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/",
+        "https://health.clevelandclinic.org/when-and-how-to-start-a-running-program",
+        "https://www.wikihow.com/Begin-Running",
+        "https://www.runnersworld.com/beginner/a70812999/how-to-start-running-program-start-with-run-walk-intervals/",
+        "https://www.rei.com/learn/expert-advice/running-basics.html",
+        "https://www.verywellfit.com/how-to-start-running-the-absolute-beginners-guide-2911191",
+        "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/",
+        "https://www.rrca.org/education/for-runners/10-week-training-plan/",
+        "https://www.runnersworld.com/beginner/a31707889/best-beginner-running-plan/"
       ],
       "latency": {
-        "first_event_s": 0.37,
-        "plan_s": 25.045,
-        "checked_plan_s": 26.455
+        "first_event_s": 0.448,
+        "plan_s": 20.961,
+        "checked_plan_s": 23.11
       }
     },
     {
@@ -533,12 +738,12 @@
       "category": "fitness",
       "slo": {
         "detail_pickup": {
-          "pass": false,
-          "reason": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The plan schedules sessions at ~07:00 instead of the user’s requested 06:00, though days/week and start date align."
+          "pass": true,
+          "reason": "ok"
         },
         "plan_quality": {
-          "pass": false,
-          "reason": "AIm's response or plan: gym sessions at 6 am, 3 days a week, starting tomorrow (10 Dec) -> Sessions are scheduled at 07:00-07:20 (not 06:00), even though it starts tomorrow and is 3 days/week."
+          "pass": true,
+          "reason": "ok"
         }
       },
       "run": {
@@ -556,30 +761,50 @@
           [
             "How much experience do you have with this?",
             "For how long, to start with?",
-            "Gym ka main goal kya hai?"
+            "Koi injury ya health issue hai?"
           ]
         ],
+        "answers": [
+          {
+            "level": "beginner",
+            "weeks": "8",
+            "q1_injuries": "Nahi"
+          },
+          {}
+        ],
+        "trip_days": [],
         "replies": [],
-        "plan_title": "4-Week Beginner Gym Routine for Muscle Gain",
+        "plan_title": "8-week beginner gym routine",
         "plan_shape": "routine",
         "fits": true,
         "feasibility": "realistic",
-        "steps": 4,
-        "sessions": 12,
+        "steps": 5,
+        "sessions": 24,
+        "session_times": [
+          "2026-12-10T06:00-06:20",
+          "2026-12-12T06:00-06:20",
+          "2026-12-14T06:00-06:20",
+          "2026-12-17T06:00-06:20",
+          "2026-12-19T06:00-06:20",
+          "2026-12-21T06:00-06:20",
+          "2026-12-24T06:00-06:25",
+          "2026-12-26T06:00-06:25",
+          "2026-12-28T06:00-06:25",
+          "2026-12-31T06:00-06:20"
+        ],
         "links": [
-          "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
-          "https://buzzfit.ca/the-ultimate-guide-to-starting-your-gym-journey",
-          "https://betterme.world/articles/routine-for-gym",
-          "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
-          "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym"
+          "https://www.planetfitness.com/blog/articles/beginner-workout-plan-your-first-week-gym",
+          "https://10fitness.com/start-your-beginner-gym-workout-routine/",
+          "https://www.eosfitness.com/blog/beginner-workout-plan",
+          "https://health.clevelandclinic.org/workout-routine",
+          "https://www.puregym.com/blog/the-best-gym-workout-plans-for-beginners/",
+          "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym/"
         ],
         "error": null,
-        "revisions": 1,
-        "revision_reasons": [
-          "missing sources: Step 1 has no source.\nChange ONLY steps 1. Keep every other step exactly as it is, with the same number of steps in the same order."
-        ],
-        "first_event_s": 0.353,
-        "plan_s": 21.943,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.395,
+        "plan_s": 19.463,
         "timeline": [
           [
             "user",
@@ -589,27 +814,27 @@
           [
             "status",
             "Reading your message",
-            0.353
+            0.395
           ],
           [
             "status",
             "Checking your request",
-            3.306
+            2.906
           ],
           [
             "status",
             "Understanding your message",
-            4.338
+            3.917
           ],
           [
             "status",
             "Thinking of questions",
-            7.713
+            7.694
           ],
           [
             "questions",
             "",
-            7.716
+            7.696
           ],
           [
             "user",
@@ -619,22 +844,22 @@
           [
             "status",
             "Picking up where we left off",
-            8.336
+            8.404
           ],
           [
             "status",
             "Checking your answers",
-            8.421
+            8.551
           ],
           [
             "status",
             "Thinking of questions",
-            8.425
+            8.579
           ],
           [
             "questions",
             "",
-            8.426
+            8.58
           ],
           [
             "user",
@@ -644,81 +869,73 @@
           [
             "status",
             "Picking up where we left off",
-            8.924
+            9.172
           ],
           [
             "status",
             "Checking your answers",
-            9.039
+            9.27
           ],
           [
             "status",
             "Thinking of questions",
-            9.093
+            9.282
           ],
           [
             "status",
             "Finding good sources",
-            14.349
+            12.611
           ],
           [
             "status",
             "Building your plan",
-            19.118
+            17.694
           ],
           [
             "plan",
             "",
-            21.943
+            19.463
           ],
           [
             "status",
             "Checking sources and safety (you can read the plan)",
-            21.943
-          ],
-          [
-            "status",
-            "Improving the plan: fixing 2 things the check found",
-            22.967
-          ],
-          [
-            "status",
-            "Building your plan",
-            28.799
+            19.463
           ],
           [
             "status",
             "Double-checking the plan",
-            29.748
+            20.491
           ],
           [
             "plan",
             "",
-            31.528
+            20.907
           ]
         ]
       },
       "urls": [
-        "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
-        "https://buzzfit.ca/the-ultimate-guide-to-starting-your-gym-journey",
-        "https://betterme.world/articles/routine-for-gym",
-        "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
-        "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym"
+        "https://www.planetfitness.com/blog/articles/beginner-workout-plan-your-first-week-gym",
+        "https://10fitness.com/start-your-beginner-gym-workout-routine/",
+        "https://www.eosfitness.com/blog/beginner-workout-plan",
+        "https://health.clevelandclinic.org/workout-routine",
+        "https://www.puregym.com/blog/the-best-gym-workout-plans-for-beginners/",
+        "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym/"
       ],
       "search_urls": [
-        "https://www.fitfamco.com/fitfam-blog/step-by-step-guide-to-designing-your-gym-workout-plan",
-        "https://www.redbull.com/us-en/how-to-start-working-out",
-        "https://buzzfit.ca/the-ultimate-guide-to-starting-your-gym-journey",
-        "https://myfitnessmotivator.com/how-build-fitness-habits-that-stick",
-        "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym",
-        "https://thebusinesstycoonmagazine.com/how-to-create-a-fitness-routine",
-        "https://www.fitarox.com/en/blog/gym-routine-for-beginners-2026-guide",
-        "https://betterme.world/articles/routine-for-gym"
+        "https://www.goldsgym.com/blog/how-to-start-going-to-the-gym/",
+        "https://www.nerdfitness.com/blog/a-beginners-guide-to-the-gym-everything-you-need-to-know/",
+        "https://www.puregym.com/blog/the-best-gym-workout-plans-for-beginners/",
+        "https://www.anytimefitness.com/blog/beginner-workout-routine",
+        "https://10fitness.com/start-your-beginner-gym-workout-routine/",
+        "https://www.planetfitness.com/blog/articles/beginner-workout-plan-your-first-week-gym",
+        "https://fitonomyapp.com/en/blog/first-gym-workout-beginners-guide/",
+        "https://www.eosfitness.com/blog/beginner-workout-plan",
+        "https://health.clevelandclinic.org/workout-routine"
       ],
       "latency": {
-        "first_event_s": 0.353,
-        "plan_s": 21.943,
-        "checked_plan_s": 31.528
+        "first_event_s": 0.395,
+        "plan_s": 19.463,
+        "checked_plan_s": 20.907
       }
     },
     {
@@ -726,12 +943,12 @@
       "category": "learning",
       "slo": {
         "plan_quality": {
-          "pass": false,
-          "reason": "AIm's response or plan: about 1 hour a day for 6 weeks -> The plan lists multiple short sessions (about 20–30 minutes each), totaling far less than ~1 hour per day across 6 weeks."
+          "pass": true,
+          "reason": "ok"
         },
         "scheduling_correctness": {
           "pass": true,
-          "reason": "AIm's response or plan: about 1 hour a day for 6 weeks -> The plan lists multiple short sessions (about 20–30 minutes each), totaling far less than ~1 hour per day across 6 weeks."
+          "reason": "ok"
         }
       },
       "run": {
@@ -741,37 +958,59 @@
           "exam"
         ],
         "extracted": {
-          "duration_days": "6 weeks",
-          "hours_per_weekday": "1 hour per day"
+          "goal": "AWS Solutions Architect study",
+          "in_weeks": "6",
+          "time_per_day": "1 hour a day"
         },
         "question_rounds": [
           [
             "How much experience do you have with this?",
-            "How often can you do it?",
-            "Which AWS areas are weakest for you?"
+            "Which AWS topics have you already covered?",
+            "Which areas feel weakest right now?"
           ]
         ],
+        "answers": [
+          {
+            "level": "intermediate",
+            "q1_topics_covered": "EC2, S3, IAM, VPC",
+            "q1_weak_areas": "Networking, Security, Compute, Databases"
+          },
+          {}
+        ],
+        "trip_days": [],
         "replies": [],
-        "plan_title": "6-Week AWS Solutions Architect Associate Study Plan",
+        "plan_title": "AWS Solutions Architect study plan",
         "plan_shape": "routine",
         "fits": true,
-        "feasibility": "realistic",
+        "feasibility": "at_risk",
         "steps": 6,
-        "sessions": 12,
+        "sessions": 42,
+        "session_times": [
+          "2026-12-10T07:00-08:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-12T07:00-08:00",
+          "2026-12-13T07:00-08:00",
+          "2026-12-14T07:00-08:00",
+          "2026-12-15T07:00-08:00",
+          "2026-12-16T07:00-08:00",
+          "2026-12-17T07:00-08:00",
+          "2026-12-18T07:00-08:00",
+          "2026-12-19T07:00-08:00"
+        ],
         "links": [
-          "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
-          "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
-          "https://sailor.sh/blog/aws-solutions-architect-free-resources",
-          "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
-          "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
-          "https://sailor.sh/blog/aws-solutions-architect-free-resources",
-          "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-6-week-aws-solutions-architect-associate-study-blueprint"
+          "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+          "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+          "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
+          "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-6-week-aws-solutions-architect-associate-study-blueprint",
+          "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+          "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf"
         ],
         "error": null,
         "revisions": 0,
         "revision_reasons": [],
-        "first_event_s": 0.308,
-        "plan_s": 21.582,
+        "first_event_s": 0.396,
+        "plan_s": 23.4,
         "timeline": [
           [
             "user",
@@ -781,27 +1020,27 @@
           [
             "status",
             "Reading your message",
-            0.308
+            0.396
           ],
           [
             "status",
             "Checking your request",
-            3.027
+            2.411
           ],
           [
             "status",
             "Understanding your message",
-            4.014
+            3.511
           ],
           [
             "status",
             "Thinking of questions",
-            7.108
+            7.611
           ],
           [
             "questions",
             "",
-            7.111
+            7.614
           ],
           [
             "user",
@@ -811,22 +1050,22 @@
           [
             "status",
             "Picking up where we left off",
-            7.625
+            8.236
           ],
           [
             "status",
             "Checking your answers",
-            7.71
+            8.335
           ],
           [
             "status",
             "Thinking of questions",
-            7.78
+            8.34
           ],
           [
             "questions",
             "",
-            7.78
+            8.34
           ],
           [
             "user",
@@ -836,76 +1075,81 @@
           [
             "status",
             "Picking up where we left off",
-            8.348
+            8.985
           ],
           [
             "status",
             "Checking your answers",
-            8.474
+            9.076
           ],
           [
             "status",
             "Thinking of questions",
-            8.476
+            9.086
           ],
           [
             "status",
             "Finding good sources",
-            13.289
+            14.219
           ],
           [
             "status",
             "Building your plan",
-            19.215
+            22.131
           ],
           [
             "plan",
             "",
-            21.582
+            23.4
           ],
           [
             "status",
             "Checking sources and safety (you can read the plan)",
-            21.582
+            23.4
           ],
           [
             "status",
             "Double-checking the plan",
-            22.673
+            25.644
           ],
           [
             "plan",
             "",
-            23.119
+            26.088
           ]
         ]
       },
       "urls": [
-        "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
-        "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
-        "https://sailor.sh/blog/aws-solutions-architect-free-resources",
-        "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
-        "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
-        "https://sailor.sh/blog/aws-solutions-architect-free-resources",
-        "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-6-week-aws-solutions-architect-associate-study-blueprint"
+        "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+        "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
+        "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-6-week-aws-solutions-architect-associate-study-blueprint",
+        "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+        "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf"
       ],
       "search_urls": [
         "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-6-week-aws-solutions-architect-associate-study-blueprint",
-        "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh/my-week-aws-solutions-architect-associate-study-blueprint",
+        "https://builder.aws.com/content/3KxVA4I5eQZqCAfEwAlDiR8aqeh",
+        "https://docs.aws.amazon.com/pdfs/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
         "https://studytech.ai/blog/how-to-pass-aws-solutions-architect-associate-6-weeks",
-        "https://computingforgeeks.com/aws-solutions-architect-associate-examination",
-        "https://microdegree.work/blog/aws-saa-guide-2025",
-        "https://jiangren.com.au/en/certifications/aws-saa-c03",
-        "https://instil.co/blog/6-steps-to-becoming-an-aws-solutions-architect",
-        "https://thinkcloudly4.odoo.com/blog/our-blog-1/aws-solution-architect-28",
-        "https://sailor.sh/blog/aws-solutions-architect-free-resources",
-        "https://www.ituonline.com/blogs/how-long-to-study-for-aws-solutions-architect",
-        "https://www.mindmeshacademy.com/blog/articles/aws-certified-solutions-architect-study-path-explained"
+        "https://cloudcorexams.com/study-plans/aws-saa",
+        "https://www.prepita.app/blog/how-i-passed-saa-c03-in-six-weeks",
+        "https://www.cloudarena.io/blog/aws-solutions-architect-associate-hands-on-lab-roadmap",
+        "https://swipeupdate.com/aws-solutions-architect-study-plan/",
+        "https://github.com/ChathurangaVKD/AWS-Certified-Solutions-Architect-Associate-SAA-C03/blob/main/docs/study-guides/FAST-LEARN-GUIDE.md",
+        "https://www.factualminds.com/certifications/aws-solutions-architect-associate/",
+        "https://pages.awscloud.com/rs/112-TZM-766/images/Official%20Practice%20Question%20Set.pdf",
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Sample-Questions.pdf",
+        "https://skillbuilder.aws/exam-prep/solutions-architect-associate",
+        "https://exammaster.smartailabs.in/previous-year-papers/aws_cloud_cert/"
       ],
       "latency": {
-        "first_event_s": 0.308,
-        "plan_s": 21.582,
-        "checked_plan_s": 23.119
+        "first_event_s": 0.396,
+        "plan_s": 23.4,
+        "checked_plan_s": 26.088
       }
     }
   ],

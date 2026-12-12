@@ -355,7 +355,7 @@ def time_extras(state: PilotState, shape: Shape, today: date, memory: dict[str, 
         k: str(v) for k, v in {**(state.get("answers") or {}), **(state.get("extracted") or {})}.items() if v
     }
     extras: dict[str, Any] = {}
-    window = window_from(facts, memory)
+    window = window_from(facts, memory, _user_texts(state))
     if window:
         extras["time_window"] = window.as_dict()
     if shape in (Shape.ROUTINE, Shape.EFFORT) and (length := session_minutes(facts, _user_texts(state))):

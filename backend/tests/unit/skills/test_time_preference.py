@@ -144,3 +144,14 @@ def test_daily_minutes_from_the_users_words_and_facts():
     assert daily_minutes({"duration": "30 days"}, ["20 minutes of yoga every day"]) == {
         d: 20 for d in range(7)
     }
+
+
+def test_a_time_the_extractor_dropped_is_read_from_the_users_own_words():
+    """User test conversation 12 (G060, run 2): 'subah 6 baje' was not extracted, sessions went to 07:00."""
+    said = ["kal se gym start karna hai, subah 6 baje, hafte me 3 din"]
+    assert window_from({"sessions_per_week": "3"}, {}, said).start == time(6)
+    assert window_from({"time_of_day": "evenings"}, {}, said).start == time(17)  # an extracted fact wins
+    assert window_from({}, {"preferred_time": "evenings"}, said).start == time(6)  # said now beats memory
+    # a deadline's or an event's time is never the session time
+    assert window_from({}, {}, ["GATE exam on 7 Feb at 9:30 am, help me plan"]) is None
+    assert window_from({}, {}, ["my flight is at 6 am on the 20th"]) is None

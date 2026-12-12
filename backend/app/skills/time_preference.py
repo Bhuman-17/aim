@@ -32,6 +32,13 @@ EXACT_SPAN_HOURS = 2  # "6 am": sessions start at 6, within a 2-hour window
 FACT_KEYS = ("time_of_day", "preferred_time", "time", "session_time", "timing", "schedule", "routine")
 MEMORY_HINTS = ("time", "prefer", "morning", "evening", "routine", "schedule")
 TOMORROW = re.compile(r"\b(from tomorrow|starting tomorrow|tomorrow onwards|kal se)\b", re.I)
+_CLAUSE = re.compile(r"[,;!?\n]|\.(?!\d)|\b(?:and|aur|but|par)\b", re.I)
+# a clause about a fixed event or deadline: its time is that event's, not when to do the sessions
+_EVENT_WORDS = re.compile(
+    r"\b(exam|test|paper|deadline|due|flight|train|bus|interview|meeting|wedding|shaadi|appointment|"
+    r"class|lecture|office|work|shift|party|function|event)s?\b",
+    re.I,
+)
 _CLOCK = re.compile(r"\b(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?P<ampm>a\.?m\.?|p\.?m\.?|baje)?\b", re.I)
 
 
@@ -97,11 +104,20 @@ def _clock_time(low: str) -> time | None:
     return None
 
 
-def window_from(facts: dict[str, str], memory: dict[str, str] | None = None) -> TimeWindow | None:
-    """The user's words in this chat win; a saved preference ("prefers mornings") is the fallback."""
+def window_from(
+    facts: dict[str, str], memory: dict[str, str] | None = None, texts: list[str] | None = None
+) -> TimeWindow | None:
+    """The user's words in this chat win; a saved preference ("prefers mornings") is the fallback.
+    `texts` (the user's own messages) cover a time the extractor dropped ("subah 6 baje", G060), read
+    only from a clause that names no fixed event: "exam at 9:30 am" is not a session time."""
     for key in FACT_KEYS:
         if facts.get(key):
             found = parse_window(str(facts[key]))
+            if found:
+                return found
+    for clause in (c for t in texts or [] for c in _CLAUSE.split(t)):
+        if not _EVENT_WORDS.search(clause):
+            found = parse_window(clause)
             if found:
                 return found
     for key, value in (memory or {}).items():
