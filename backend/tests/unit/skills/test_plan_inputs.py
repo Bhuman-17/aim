@@ -93,3 +93,23 @@ def test_today_is_a_valid_deadline_and_yesterday_is_not():
     )
     with pytest.raises(InvalidAnswerError):
         parse_plan_inputs(Shape.EFFORT, {"deadline": "2026-12-02", "level": "beginner"}, TODAY)
+
+
+@pytest.mark.parametrize(
+    ("typed", "level"),
+    [
+        ("Some experience", "intermediate"),  # the option's label typed or sent instead of its value
+        ("New to this", "beginner"),
+        ("confident", "advanced"),
+        ("complete beginner", "beginner"),
+        ("I've done it before", "intermediate"),
+    ],
+)
+def test_a_level_typed_in_words_is_understood(typed, level):
+    inputs = parse_plan_inputs(Shape.EFFORT, {"deadline": "2027-01-15", "level": typed}, TODAY)
+    assert inputs.level == level
+
+
+def test_a_level_that_means_nothing_is_still_asked_again():
+    with pytest.raises(InvalidAnswerError):
+        parse_plan_inputs(Shape.EFFORT, {"deadline": "2027-01-15", "level": "purple"}, TODAY)

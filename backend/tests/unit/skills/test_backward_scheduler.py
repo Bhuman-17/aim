@@ -90,3 +90,16 @@ def test_rule_5_late_and_final_work_waits_for_its_part_of_the_countdown():
     assert first["venue"] < START + timedelta(days=2)  # early work still starts at once
     assert first["fitting"] >= result.latest_by["invites"]  # not before the middle tasks are due
     assert first["confirm"] >= result.latest_by["fitting"]
+
+
+def test_rule_5_never_makes_a_short_countdown_impossible():
+    # G034: a kid's party in 4 days; final tasks are due the day before, so they can't wait 3.6 days
+    party = START + timedelta(days=4)
+    evenings = [
+        TimeBlock(START + timedelta(days=d, hours=17), START + timedelta(days=d, hours=22)) for d in range(4)
+    ]
+    tasks = [task("cake", LeadTime.EARLY), task("games", LeadTime.LATE), task("balloons", LeadTime.FINAL)]
+    result = plan_countdown(tasks, evenings, SchedulingRules(session_minutes=60), START, party)
+    assert result.schedule.fits
+    for s in result.schedule.sessions:
+        assert s.block.end <= result.latest_by[s.step_id]

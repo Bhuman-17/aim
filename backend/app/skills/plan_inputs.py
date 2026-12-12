@@ -20,6 +20,7 @@ Shape rules (also tested):
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import StrEnum
@@ -175,11 +176,30 @@ def parse_plan_inputs(shape: Shape, answers: dict[str, str], today: date) -> Pla
     return PlanInputs(shape=shape, **values)  # type: ignore[arg-type]
 
 
+# A level typed in words, or an option's label sent instead of its value (checked in this order).
+LEVEL_WORDS: tuple[tuple[SkillLevel, re.Pattern[str]], ...] = (
+    (
+        SkillLevel.BEGINNER,
+        re.compile(r"\b(new|beginner|never|scratch|first time|no experience|none)\b", re.I),
+    ),
+    (SkillLevel.ADVANCED, re.compile(r"\b(confident|advanced|expert|experienced|years)\b", re.I)),
+    (
+        SkillLevel.INTERMEDIATE,
+        re.compile(r"\b(some|intermediate|a bit|basics?|done it|before|okay|ok)\b", re.I),
+    ),
+)
+
+
 def _parse_level(raw: str) -> SkillLevel:
+    text = raw.strip().lower()
     try:
-        return SkillLevel(raw.strip().lower())
-    except ValueError as error:
-        raise InvalidAnswerError("level", "Please choose one of the experience options.") from error
+        return SkillLevel(text)
+    except ValueError:
+        pass
+    for level, words in LEVEL_WORDS:
+        if words.search(text):
+            return level
+    raise InvalidAnswerError("level", "Please choose one of the experience options.")
 
 
 def _parse_future_date(question_id: str, raw: str, today: date) -> date:

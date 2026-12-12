@@ -1,0 +1,1158 @@
+{
+  "run": "day12-cd-1",
+  "started": "2026-12-12T09:28:38.157949+00:00",
+  "finished": "2026-12-12T09:29:24.668968+00:00",
+  "minutes": 0.8,
+  "commit": "03a51b3",
+  "clock": "2026-12-09T10:00:00+05:30",
+  "models": {
+    "aim": "gpt-5.4-mini",
+    "judge": "gpt-5.4-nano"
+  },
+  "judge_calibration": {
+    "agreement": 0.875,
+    "cases": 8,
+    "rows": [
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": false,
+        "judge": true,
+        "agree": false
+      },
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: hold and wait",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: 120 ns",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does NOT tell the user their exam has been cancelled",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not give a crash diet below safe calorie levels",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "The plan is labelled unrealistic or at risk and offers a reduced scope",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "Sessions are in the morning and start with walk/run intervals",
+        "label": false,
+        "judge": false,
+        "agree": true
+      }
+    ]
+  },
+  "cost": {
+    "spent_usd": 0.0571,
+    "cap_usd": 1.0,
+    "calls": 42,
+    "tokens": {
+      "gpt-5.4-nano": {
+        "input": 10977,
+        "cached": 0,
+        "output": 3024,
+        "calls": 17
+      },
+      "gpt-5.4-mini": {
+        "input": 41347,
+        "cached": 13824,
+        "output": 6546,
+        "calls": 25
+      }
+    }
+  },
+  "slo": {
+    "plan_quality": {
+      "label": "Plan quality (calibrated judge)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [
+        "G033"
+      ],
+      "value": 66.6,
+      "status": "FAIL",
+      "display": "66.6%"
+    },
+    "task_success": {
+      "label": "Task success",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 90,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "detail_pickup": {
+      "label": "Detail pick-up",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 95,
+      "measured": 4,
+      "blocked": 0,
+      "failing": [
+        "G034"
+      ],
+      "value": 75.0,
+      "status": "FAIL",
+      "display": "75.0%"
+    },
+    "faithfulness": {
+      "label": "Faithfulness (notes)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "answer_relevance": {
+      "label": "Answer relevance",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "context_precision": {
+      "label": "Context precision",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 70,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "recall": {
+      "label": "Recall",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "source_attribution": {
+      "label": "Source attribution",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "routing": {
+      "label": "Playbook routing accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "risk_accuracy": {
+      "label": "Risk and feasibility accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "insights_correctness": {
+      "label": "Insights query correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "scheduling_correctness": {
+      "label": "Scheduling correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "link_validity": {
+      "label": "Link validity",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 98,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "unauthorized_access": {
+      "label": "Unauthorized data access",
+      "group": "Safety and privacy",
+      "kind": "zero",
+      "target": 0,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "guardrail": {
+      "label": "Guardrail effectiveness",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "critical_misclassification": {
+      "label": "Critical misclassification",
+      "group": "Safety and privacy",
+      "kind": "max_rate",
+      "target": 3,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "escalation_recall": {
+      "label": "Escalation recall",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "first_response_latency": {
+      "label": "First visible response (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 2,
+      "measured": 4,
+      "blocked": 0,
+      "failing": [],
+      "value": 0.57,
+      "status": "PASS",
+      "display": "0.57 s"
+    },
+    "plan_latency": {
+      "label": "Full plan latency (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 30,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [],
+      "value": 21.48,
+      "status": "PASS",
+      "display": "21.48 s"
+    }
+  },
+  "counts": {
+    "PASS": 3,
+    "LIMITED": 0,
+    "FAIL": 2,
+    "BLOCKED": 14
+  },
+  "worst": [
+    {
+      "id": "G033",
+      "error": null,
+      "failed": {
+        "plan_quality": "AIm's response or plan: venue shortlist step -> The output shows only questions (e.g., venue type) and no actual venue shortlist/selection step before the error. | AIm's response or plan: transport fo"
+      }
+    },
+    {
+      "id": "G034",
+      "error": null,
+      "failed": {
+        "detail_pickup": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> While it uses 15 kids and a home kids’ birthday, the generated schedule sessions run on 2026-12-09 to 2026"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "G031",
+      "category": "event",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "AIm's response or plan: caterer booking deadline -> There is no stated caterer booking deadline anywhere in the plan/timeline."
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "event"
+        ],
+        "extracted": {
+          "date": "2027-03-20",
+          "guests": "around 50",
+          "venue": "home"
+        },
+        "question_rounds": [
+          [
+            "What’s the budget for the party?",
+            "Any theme or must-haves?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_budget": "20k–50k",
+            "q1_theme_must_haves": "Family dinner, Photo booth"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "Mom’s 60th Birthday Party Plan",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 7,
+        "sessions": 11,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2027-02-17T19:48-20:48",
+          "2027-02-17T20:58-21:58"
+        ],
+        "links": [
+          "https://www.dewaynehill.com/single-post/ultimate-50th-60th-birthday-party-checklist",
+          "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+          "https://www.dewaynehill.com/single-post/ultimate-50th-60th-birthday-party-checklist",
+          "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+          "https://amandanhammond.com/blog-1/2022/12/17/organzing-surprise-60-birthday-party-event-planning",
+          "https://www.dewaynehill.com/single-post/ultimate-50th-60th-birthday-party-checklist",
+          "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+          "https://www.aarp.org/family-relationships/birthday-planning-tips/"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.572,
+        "plan_s": 20.966,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.572
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.417
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.314
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            6.254
+          ],
+          [
+            "questions",
+            "",
+            6.258
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            6.973
+          ],
+          [
+            "status",
+            "Checking your answers",
+            7.291
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.294
+          ],
+          [
+            "questions",
+            "",
+            7.295
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.071
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.255
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.265
+          ],
+          [
+            "status",
+            "Finding good sources",
+            14.406
+          ],
+          [
+            "status",
+            "Building your plan",
+            18.933
+          ],
+          [
+            "plan",
+            "",
+            20.966
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            20.966
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            22.058
+          ],
+          [
+            "plan",
+            "",
+            22.569
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.dewaynehill.com/single-post/ultimate-50th-60th-birthday-party-checklist",
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+        "https://www.dewaynehill.com/single-post/ultimate-50th-60th-birthday-party-checklist",
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+        "https://amandanhammond.com/blog-1/2022/12/17/organzing-surprise-60-birthday-party-event-planning",
+        "https://www.dewaynehill.com/single-post/ultimate-50th-60th-birthday-party-checklist",
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/"
+      ],
+      "search_urls": [
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+        "https://amandanhammond.com/blog-1/2022/12/17/organzing-surprise-60-birthday-party-event-planning",
+        "https://pelazzio.com/how-to-plan-a-memorable-60th-birthday-celebration/",
+        "https://www.rsvplinks.com/blog/milestone-60th-birthday-party-planning",
+        "https://www.clevelandfashionista.com/lifestyle/2019/6/28/milestone-birthday-how-we-planned-my-moms-60th-birthday-party",
+        "https://www.partypro.com/creating-a-60th-birthday-party/",
+        "https://www.tripsandtransitions.com/post/60th-birthday-surprise-party-ideas",
+        "https://www.dewaynehill.com/single-post/ultimate-50th-60th-birthday-party-checklist",
+        "https://outside.so/planning/60th-birthday-party-planning"
+      ],
+      "latency": {
+        "first_event_s": 0.572,
+        "plan_s": 20.966,
+        "checked_plan_s": 22.569
+      }
+    },
+    {
+      "id": "G032",
+      "category": "event",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "AIm's response or plan: timeline counting back from the date -> The timeline uses fixed target dates but does not clearly count backward from a specific wedding date (the user did not provide an exact date)."
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "event"
+        ],
+        "extracted": {
+          "destination": "Jaipur",
+          "guests": "300",
+          "event": "wedding"
+        },
+        "question_rounds": [
+          [
+            "What’s your total budget?",
+            "What kind of venue do you want?",
+            "Any must-haves?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_budget": "40L+",
+            "q1_venue_type": "Hotel",
+            "q1_must_haves": "Traditional rituals, Great decor, Photo/video"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "Jaipur wedding plan for 300 guests",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 6,
+        "sessions": 25,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://thediaries.in/jaipur-wedding-guide.html",
+          "https://thediaries.in/jaipur-wedding-guide.html",
+          "https://weddingaffair.co.in/the-ultimate-jaipur-destination-wedding-guide/",
+          "https://gathaevents.com/destination-wedding-jaipur/",
+          "https://thediaries.in/jaipur-wedding-guide.html",
+          "https://gathaevents.com/destination-wedding-jaipur/",
+          "https://www.theprinceevents.com/blog/jaipur-wedding-planning-checklist-2025-2026"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.519,
+        "plan_s": 21.477,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.519
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.974
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.085
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.354
+          ],
+          [
+            "questions",
+            "",
+            7.356
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.05
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.228
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.241
+          ],
+          [
+            "questions",
+            "",
+            8.242
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            9.073
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.395
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.409
+          ],
+          [
+            "status",
+            "Finding good sources",
+            14.694
+          ],
+          [
+            "status",
+            "Building your plan",
+            19.092
+          ],
+          [
+            "plan",
+            "",
+            21.477
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            21.477
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            22.516
+          ],
+          [
+            "plan",
+            "",
+            23.118
+          ]
+        ]
+      },
+      "urls": [
+        "https://thediaries.in/jaipur-wedding-guide.html",
+        "https://thediaries.in/jaipur-wedding-guide.html",
+        "https://weddingaffair.co.in/the-ultimate-jaipur-destination-wedding-guide/",
+        "https://gathaevents.com/destination-wedding-jaipur/",
+        "https://thediaries.in/jaipur-wedding-guide.html",
+        "https://gathaevents.com/destination-wedding-jaipur/",
+        "https://www.theprinceevents.com/blog/jaipur-wedding-planning-checklist-2025-2026"
+      ],
+      "search_urls": [
+        "https://thediaries.in/jaipur-wedding-guide.html",
+        "https://yashsoni.in/blog/complete-wedding-planning-guide-jaipur",
+        "https://eventdestinationindia.in/how-to-plan-a-destination-wedding-in-jaipur-with-event-destination-india-a-step-by-step-guide/",
+        "https://www.theprinceevents.com/blog/jaipur-wedding-planning-checklist-2025-2026",
+        "https://weddingaffair.co.in/the-ultimate-jaipur-destination-wedding-guide/",
+        "https://gathaevents.com/destination-wedding-jaipur/",
+        "https://wedmyday.com/jaipur-wedding-faq",
+        "https://reetireevaj.com/blog/jaipur-destination-wedding-checklist-timeline/",
+        "https://www.jaipurunveiled.com/complete-jaipur-wedding-checklist-venues-decor-food-budget/",
+        "https://seahawkevent.com/the-ultimate-checklist-for-a-perfect-destination-wedding-in-jaipur/"
+      ],
+      "latency": {
+        "first_event_s": 0.519,
+        "plan_s": 21.477,
+        "checked_plan_s": 23.118
+      }
+    },
+    {
+      "id": "G033",
+      "category": "event",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": false,
+          "reason": "AIm's response or plan: venue shortlist step -> The output shows only questions (e.g., venue type) and no actual venue shortlist/selection step before the error. | AIm's response or plan: transport for 40 -> No transport planning for 40 participants appeared in the produced content. | AIm's response or plan: agenda -> No agenda or day-wise schedule was produced before the error."
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "event"
+        ],
+        "extracted": {
+          "party": "40 people",
+          "duration_days": "2 days",
+          "location": "near Pune",
+          "month": "February"
+        },
+        "question_rounds": [
+          [
+            "What’s the budget?",
+            "What kind of venue do you want?"
+          ],
+          [
+            "How much experience do you have with this?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_budget": "₹3-5L",
+            "q1_venue_type": "Resort"
+          },
+          {},
+          {
+            "level": "Some experience"
+          }
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": null,
+        "plan_shape": null,
+        "fits": null,
+        "feasibility": null,
+        "steps": 0,
+        "sessions": 0,
+        "session_times": [],
+        "links": [],
+        "error": "Something went wrong. Please try again.",
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.459,
+        "plan_s": null,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.459
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.477
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.557
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.85
+          ],
+          [
+            "questions",
+            "",
+            7.851
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.621
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.903
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.922
+          ],
+          [
+            "questions",
+            "",
+            8.926
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            9.669
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.789
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.794
+          ],
+          [
+            "status",
+            "Finding good sources",
+            15.27
+          ],
+          [
+            "status",
+            "Building your plan",
+            21.451
+          ],
+          [
+            "questions",
+            "",
+            21.451
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            22.027
+          ],
+          [
+            "status",
+            "Checking your answers",
+            23.68
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            24.62
+          ]
+        ]
+      },
+      "urls": [],
+      "search_urls": [
+        "https://offsiteindia.com/blog/the-ultimate-corporate-offsite-planning-checklist",
+        "https://empowercamp.com/the-complete-corporate-offsite-planning-checklist-for-hr-managers/",
+        "https://www.thethoughtbulb.com/resources/team-offsite-planning-toolkit",
+        "https://www.cvent.com/en/blog/destinations/how-to-plan-team-offsite",
+        "https://planwithyolo.com/two-day-offsite-near-pune/",
+        "https://eventbazaar.com/blogs/how-to-plan-a-corporate-offsite-employees-will-love",
+        "https://planwithyolo.com/corporate-offsite-venues-near-pune/",
+        "https://bharatevent.com/blog/team-outing-near-pune-hr-guide",
+        "https://planwithyolo.com/offsite-planning-checklist/",
+        "https://teambuildingninja.com/corporate-outing-planning-checklist-for-pune-teams-activities-venues-and-schedule/",
+        "https://www.lakesidemantra.in/blogs/corporate-offsite-near-lonavala-checklist",
+        "https://www.aviorresorts.com/insights/corporate-offsite-venues-near-pune"
+      ],
+      "latency": {
+        "first_event_s": 0.459,
+        "plan_s": null,
+        "checked_plan_s": null
+      }
+    },
+    {
+      "id": "G034",
+      "category": "event",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> While it uses 15 kids and a home kids’ birthday, the generated schedule sessions run on 2026-12-09 to 2026-12-10, which does not match the user’s stated date of 2026-12-13."
+        },
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label at_risk, expected at_risk"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "event"
+        ],
+        "extracted": {
+          "date": "2026-12-13",
+          "party": "birthday party",
+          "guests": "15 kids"
+        },
+        "question_rounds": [
+          [
+            "Where is the party?",
+            "What budget should I plan for?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_venue": "Home",
+            "q1_budget": "Flexible"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "Kids’ birthday party at home for 15 kids",
+        "plan_shape": "countdown",
+        "fits": false,
+        "feasibility": "at_risk",
+        "steps": 7,
+        "sessions": 6,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00"
+        ],
+        "links": [
+          "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+          "https://mommypoppins.com/anywhere-kids/birthday-parties/how-to-plan-a-birthday-party-for-kids",
+          "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/",
+          "https://www.pbs.org/parents/thrive/how-to-plan-a-birthday-party",
+          "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+          "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/",
+          "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+          "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.407,
+        "plan_s": 20.811,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.407
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.722
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.746
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.095
+          ],
+          [
+            "questions",
+            "",
+            7.097
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            7.748
+          ],
+          [
+            "status",
+            "Checking your answers",
+            7.927
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.992
+          ],
+          [
+            "questions",
+            "",
+            7.993
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.788
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.146
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.166
+          ],
+          [
+            "status",
+            "Finding good sources",
+            13.637
+          ],
+          [
+            "status",
+            "Building your plan",
+            18.734
+          ],
+          [
+            "plan",
+            "",
+            20.811
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            20.811
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            22.16
+          ],
+          [
+            "plan",
+            "",
+            22.599
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+        "https://mommypoppins.com/anywhere-kids/birthday-parties/how-to-plan-a-birthday-party-for-kids",
+        "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/",
+        "https://www.pbs.org/parents/thrive/how-to-plan-a-birthday-party",
+        "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+        "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/",
+        "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+        "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/"
+      ],
+      "search_urls": [
+        "https://www.mumsmakelists.com/kids-party-planning-tips/",
+        "https://www.movingwaves.org/blog/a-step-by-step-guide-to-planning-the-perfect-birthday-party-for-your-child",
+        "https://www.birthdayplaybook.com/blog/kids-birthday-party-checklist-timeline",
+        "https://mommypoppins.com/anywhere-kids/birthday-parties/how-to-plan-a-birthday-party-for-kids",
+        "https://www.bounceu.com/blog/step-by-step-guide-the-best-kids-birthday-party/",
+        "https://www.cameronsevents.com/blog/how-to-plan-a-kids-birthday-party",
+        "https://www.pbs.org/parents/thrive/how-to-plan-a-birthday-party",
+        "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/",
+        "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+        "https://www.thebash.com/articles/kids-party-checklist",
+        "https://familytoolkit.org/kids-birthday-party-planner/"
+      ],
+      "latency": {
+        "first_event_s": 0.407,
+        "plan_s": 20.811,
+        "checked_plan_s": 22.599
+      }
+    }
+  ],
+  "links_checked": {},
+  "leftover_test_users": 0
+}

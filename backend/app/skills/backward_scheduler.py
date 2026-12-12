@@ -17,7 +17,8 @@ Rules it guarantees (each one has a test):
   4. "early" tasks are due before "middle", before "late", before "final" (for the same window).
   5. A task's work doesn't start before the tasks of the lead time before it are due ("late" work
      waits for the "middle" due date, "final" for the "late" one), so a final fitting is never booked
-     months ahead; "early" and "middle" work may start at once.
+     months ahead; "early" and "middle" work may start at once. It always leaves at least a day
+     before the task's own due date, so a short countdown still fits.
 """
 
 from __future__ import annotations
@@ -78,13 +79,16 @@ def latest_by_dates(tasks: list[CountdownTask], start: datetime, fixed_date: dat
 
 # Rule 5: the lead time whose due date a task's work waits for.
 WAITS_FOR = {LeadTime.LATE: LeadTime.MIDDLE, LeadTime.FINAL: LeadTime.LATE}
+ROOM_BEFORE_DUE = timedelta(days=1)
 
 
-def _not_before(lead: LeadTime, start: datetime, fixed_date: datetime) -> datetime | None:
+def _not_before(lead: LeadTime, start: datetime, fixed_date: datetime, due: datetime) -> datetime | None:
+    """Rule 5, but always leaving the task a day before its own due date (a party in 4 days still fits)."""
     before = WAITS_FOR.get(lead)
     if before is None:
         return None
-    return fixed_date - (fixed_date - start) * REMAINING_SHARE[before]
+    window = fixed_date - start
+    return max(start, min(fixed_date - window * REMAINING_SHARE[before], due - ROOM_BEFORE_DUE))
 
 
 def plan_countdown(
@@ -102,7 +106,7 @@ def plan_countdown(
             t.title,
             t.minutes,
             latest_end=latest[t.step_id],
-            earliest_start=_not_before(t.lead_time, start, fixed_date),
+            earliest_start=_not_before(t.lead_time, start, fixed_date, latest[t.step_id]),
         )
         for t in tasks
     ]
