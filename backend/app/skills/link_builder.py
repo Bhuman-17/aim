@@ -482,11 +482,9 @@ def search_links(
     taken: dict[str, int] = {}
     seen: set[str] = set()
     # a government page beats an official visa-application partner (VFS, BLS); the topic's own site
-    # beats a blog; order kept otherwise
-    ranked = sorted(
-        results,
-        key=lambda r: (_partner(r.get("url") or ""), not official_for(r.get("url") or "", topic)),
-    )
+    # beats a blog; order kept otherwise. Ticket links keep the search order: any government page
+    # is not a better ticket ("Raj Bhavan tour booking" for a beach trip: reviewer R01)
+    ranked = sorted(results, key=lambda r: _rank(r, topic))
     for result in ranked:
         query, url = result.get("query") or "", result.get("url") or ""
         if not query or not url or url in seen or is_low_quality(url):
@@ -508,6 +506,13 @@ def search_links(
         if fallback is not None:
             links.append(fallback)
     return links
+
+
+def _rank(result: Mapping[str, str], topic: str) -> tuple[bool, bool]:
+    url = result.get("url") or ""
+    if query_kind(result.get("query") or "") == "tickets":
+        return (False, False)
+    return (_partner(url), not official_for(url, topic))
 
 
 def official_site_search(query: str, destination: str | None) -> Link | None:

@@ -249,3 +249,21 @@ def test_a_destination_in_india_by_its_country_needs_no_visa_search():
 
     assert is_domestic("Pondicherry", "India") and is_domestic("Hampi", "india")
     assert not is_domestic("Pondicherry") and not is_domestic("Kathmandu", "Nepal")
+
+
+def test_a_ticket_link_keeps_the_search_order_instead_of_any_government_page() -> None:
+    """Reviewer R01: a beach trip's ticket link was a state 'Raj Bhavan tour booking' page, picked
+    only because it was on a government domain."""
+    from app.skills.link_builder import search_links
+
+    q = "Kerala top attractions official tickets"
+    results = [
+        {
+            "query": q,
+            "title": "Kerala attractions: timings and tickets",
+            "url": "https://travel.example.com/kerala",
+        },
+        {"query": q, "title": "Governor's house tour booking", "url": "https://rajbhavan.kerala.gov.in/tour"},
+    ]
+    (link,) = search_links(results, topic="Kerala trip")
+    assert link.url == "https://travel.example.com/kerala"
