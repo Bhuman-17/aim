@@ -45,6 +45,7 @@ class StepToSchedule:
     title: str
     minutes: int
     latest_end: datetime | None = None  # countdown plans: this step must be finished by then
+    earliest_start: datetime | None = None  # countdown plans: a "final" task doesn't start months early
 
 
 @dataclass(frozen=True)
@@ -114,8 +115,9 @@ def schedule_steps(
         remaining = step.minutes
         step_deadline = min(deadline, step.latest_end) if step.latest_end else deadline
         while remaining > 0:
+            step_start = max(earliest_start, step.earliest_start) if step.earliest_start else earliest_start
             placed = _place_one_session(
-                slots, sessions_per_day, earliest_start, step_deadline, rules, remaining, minutes_per_day
+                slots, sessions_per_day, step_start, step_deadline, rules, remaining, minutes_per_day
             )
             if placed is None:
                 result.unscheduled_minutes[step.step_id] = remaining

@@ -70,3 +70,23 @@ def test_rule_3_random_calendars_never_book_after_latest_by():
             placed[session.step_id] += session.block.minutes
         for t in tasks:
             assert placed[t.step_id] + result.schedule.unscheduled_minutes.get(t.step_id, 0) >= t.minutes
+
+
+def test_rule_5_late_and_final_work_waits_for_its_part_of_the_countdown():
+    # R10: a wedding 14 Feb: "final measurements" was booked six times in the first week of December
+    evenings = [
+        TimeBlock(START + timedelta(days=d, hours=19), START + timedelta(days=d, hours=22))
+        for d in range(100)
+    ]
+    tasks = [
+        task("venue", LeadTime.EARLY, 120),
+        task("invites", LeadTime.MIDDLE, 60),
+        task("fitting", LeadTime.LATE, 60),
+        task("confirm", LeadTime.FINAL, 30),
+    ]
+    result = plan_countdown(tasks, evenings, SchedulingRules(session_minutes=60), START, WEDDING)
+    assert result.schedule.fits
+    first = {s.step_id: s.block.start for s in reversed(result.schedule.sessions)}
+    assert first["venue"] < START + timedelta(days=2)  # early work still starts at once
+    assert first["fitting"] >= result.latest_by["invites"]  # not before the middle tasks are due
+    assert first["confirm"] >= result.latest_by["fitting"]

@@ -15,6 +15,9 @@ Rules it guarantees (each one has a test):
   2. Latest-by dates never go backwards in task order (task 2 can't be due before task 1).
   3. No task's work is booked after its latest-by date (via scheduler rule 7).
   4. "early" tasks are due before "middle", before "late", before "final" (for the same window).
+  5. A task's work doesn't start before the tasks of the lead time before it are due ("late" work
+     waits for the "middle" due date, "final" for the "late" one), so a final fitting is never booked
+     months ahead; "early" and "middle" work may start at once.
 """
 
 from __future__ import annotations
@@ -73,6 +76,17 @@ def latest_by_dates(tasks: list[CountdownTask], start: datetime, fixed_date: dat
     return result
 
 
+# Rule 5: the lead time whose due date a task's work waits for.
+WAITS_FOR = {LeadTime.LATE: LeadTime.MIDDLE, LeadTime.FINAL: LeadTime.LATE}
+
+
+def _not_before(lead: LeadTime, start: datetime, fixed_date: datetime) -> datetime | None:
+    before = WAITS_FOR.get(lead)
+    if before is None:
+        return None
+    return fixed_date - (fixed_date - start) * REMAINING_SHARE[before]
+
+
 def plan_countdown(
     tasks: list[CountdownTask],
     free_slots: list[TimeBlock],
@@ -82,5 +96,14 @@ def plan_countdown(
 ) -> CountdownResult:
     """Book each task's work before its latest-by date, in order (rule 3)."""
     latest = latest_by_dates(tasks, start, fixed_date)
-    steps = [StepToSchedule(t.step_id, t.title, t.minutes, latest_end=latest[t.step_id]) for t in tasks]
+    steps = [
+        StepToSchedule(
+            t.step_id,
+            t.title,
+            t.minutes,
+            latest_end=latest[t.step_id],
+            earliest_start=_not_before(t.lead_time, start, fixed_date),
+        )
+        for t in tasks
+    ]
     return CountdownResult(schedule=schedule_steps(steps, free_slots, rules, fixed_date), latest_by=latest)
