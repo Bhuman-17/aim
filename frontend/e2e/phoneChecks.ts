@@ -44,7 +44,13 @@ export async function checkPhonePage(page: Page, label: string): Promise<void> {
   const small = boxes.filter((b) => b.height < 43.5 || b.width < 43.5).map((b) => `${b.what} ${Math.round(b.width)}x${Math.round(b.height)}`);
   expect(small, `${label}: tap targets under 44 x 44 px`).toEqual([]);
 
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  // Legacy mode: one axe.run in the page itself. The default mode opens an extra blank page to merge
+  // frame results, and WebKit closed the browser or hung on it (random e2e failures, 11-12 Dec). AIm's
+  // pages have no cross-origin frames, so the check itself is the same.
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .setLegacyMode(true)
+    .analyze();
   const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   const minor = results.violations.filter((v) => !serious.includes(v));
   if (minor.length) console.log(`${label}: minor axe findings: ${minor.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`);

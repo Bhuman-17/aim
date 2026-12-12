@@ -4,28 +4,35 @@
 import { expect, test, type Page } from "./test";
 import { installFakeApi } from "./fakeApi";
 
-async function frames(page: Page) {
+async function runnerOn(page: Page) {
   const runner = page.locator('[data-animation="runner"]').first();
   await expect(runner.locator("svg")).toBeVisible({ timeout: 30_000 });
-  const first = await runner.innerHTML();
-  await page.waitForTimeout(700);
-  return { runner, first, later: await runner.innerHTML() };
+  return { runner, first: await runner.innerHTML() };
 }
 
 test("the runner animation moves", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await installFakeApi(page);
   await page.goto("/");
-  const { runner, first, later } = await frames(page);
+  const { runner, first } = await runnerOn(page);
   await expect(runner).not.toHaveAttribute("data-still", /.*/);
-  expect(later).not.toBe(first);
+  // a busy machine can hold frames back, so wait for the next frame instead of a fixed time
+  await expect.poll(() => runner.innerHTML(), { timeout: 10_000 }).not.toBe(first);
 });
 
 test("with reduce motion it stands still", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await installFakeApi(page);
   await page.goto("/");
-  const { runner, first, later } = await frames(page);
+  const { runner, first } = await runnerOn(page);
   await expect(runner).toHaveAttribute("data-still", "true");
-  expect(later).toBe(first);
+  // still the same picture after several animation frames have passed
+  await page.evaluate(
+    () => new Promise<void>((done) => {
+      let left = 30;
+      const tick = () => (--left > 0 ? requestAnimationFrame(tick) : done());
+      requestAnimationFrame(tick);
+    }),
+  );
+  expect(await runner.innerHTML()).toBe(first);
 });

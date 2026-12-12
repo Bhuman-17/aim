@@ -49,7 +49,7 @@ test.describe("at 375 px", () => {
   test("the offline page is self-contained and phone-ready", async ({ page }) => {
     const external: string[] = [];
     page.on("request", (r) => {
-      if (!r.url().startsWith(new URL(page.url() || "http://localhost").origin) && !r.url().startsWith("http://localhost")) {
+      if (!["127.0.0.1", "localhost"].includes(new URL(r.url()).hostname)) {
         external.push(r.url());
       }
     });

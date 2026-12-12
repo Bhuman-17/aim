@@ -6,6 +6,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 5180;
+// 127.0.0.1, not "localhost": on this machine "localhost" can resolve to IPv6 or IPv4 while the server
+// listens on one of them, and a page.goto then waited its full timeout with no request sent (12 Dec).
+const HOST = "127.0.0.1";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -18,7 +21,7 @@ export default defineConfig({
   retries: 1,
   reporter: [["list"]],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: `http://${HOST}:${PORT}`,
     trace: "retain-on-failure",
     reducedMotion: "reduce",
     // the built app registers sw.js; blocked so e2e/fakeApi.ts answers every request
@@ -29,8 +32,8 @@ export default defineConfig({
     { name: "iphone-webkit", use: { ...devices["iPhone 13"] } },
   ],
   webServer: {
-    command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
+    command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --host ${HOST} --port ${PORT} --strictPort`,
+    url: `http://${HOST}:${PORT}`,
     reuseExistingServer: false,
     timeout: 240_000,
     env: { VITE_AUTH_MODE: "local", VITE_API_URL: "http://api.e2e.test/api/v1" },
