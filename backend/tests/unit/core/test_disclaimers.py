@@ -20,6 +20,8 @@ def test_every_text_appears_in_the_doc():
         disclaimers.REFUSAL,
         disclaimers.SUPPORT,
         *disclaimers.CARE_NOTES.values(),
+        disclaimers.REFUSAL_OFFER,
+        *disclaimers.REFUSAL_OFFERS.values(),
     ]
     for text in texts:
         assert normalise(text) in doc, text
@@ -29,3 +31,15 @@ def test_care_notes_cover_every_care_area():
     from app.agents.schemas import CareArea
 
     assert set(disclaimers.CARE_NOTES) == {area.value for area in CareArea}
+
+
+def test_every_refusal_ends_with_a_fixed_neutral_offer():
+    """Production, 12 Dec 2026: a bomb request was answered with "a chemistry experiment"."""
+    from app.agents.schemas import RefuseCategory
+
+    risky = ("chemi", "experiment", "firework", "explos", "weapon", "drug", "hack", "track")
+    for category in [None, *(c.value for c in RefuseCategory)]:
+        reply = disclaimers.refusal(category)
+        assert reply.startswith(disclaimers.REFUSAL) and len(reply) > len(disclaimers.REFUSAL)
+        assert not any(word in reply.lower() for word in risky), reply
+    assert disclaimers.refusal("weapons").endswith("plan something fun for the weekend instead?")

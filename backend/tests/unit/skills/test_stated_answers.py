@@ -209,3 +209,24 @@ def test_the_next_n_weeks_is_a_date_the_user_already_gave():
     assert prefill(Shape.ROUTINE, {}, today, texts=said).answers["weeks"] == "5"
     trip = prefill(Shape.ITINERARY, {}, today, texts=["a trip over the next 5 days"])
     assert "fixed_date" not in trip.answers  # a trip's length is not its start date
+
+
+def test_plan_my_weekend_starts_on_the_coming_saturday():
+    """Production, 12 Dec 2026 (a Saturday): "plan my weekend" asked "When does it start?" and planned
+    26-27 Dec. The words win over a wrong model date, and today counts when it is the weekend."""
+    saturday = date(2026, 12, 12)
+    for stated in ({}, {"date": "2026-12-26", "end_date": "2026-12-27"}):
+        out = prefill(Shape.ITINERARY, stated, saturday, texts=["plan my weekend"])
+        assert out.questions == []
+        assert (out.answers["fixed_date"], out.answers["end_date"]) == ("2026-12-12", "2026-12-13")
+    out = prefill(Shape.ITINERARY, {}, TODAY, texts=["something fun this weekend"])
+    assert out.answers["fixed_date"] == "2026-12-12"
+    assert (
+        prefill(Shape.EFFORT, {}, TODAY, texts=["finish it this weekend"]).answers["deadline"] == "2026-12-13"
+    )
+    exam = prefill(Shape.EFFORT, {"date": "2026-12-20"}, TODAY, texts=["exam on 20 Dec, busy this weekend"])
+    assert exam.answers["deadline"] == "2026-12-20"
+
+
+def test_one_month_of_a_routine_is_four_weeks():
+    assert prefill(Shape.ROUTINE, {"in_months": 1}, TODAY).answers["weeks"] == "4"

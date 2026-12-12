@@ -1,12 +1,12 @@
 // NotesPicker.tsx — Attach your notes (PDFs) to the chat: pick uploaded ones or upload a new PDF.
-// Called by: pages/ChatPage.tsx (above the message box).  Calls: hooks/useDocuments.ts.
+// Called by: pages/ChatPage.tsx (above the message box).  Calls: hooks/useDocuments.ts, components/notes/UploadPdf.tsx.
 // Tested in: components/chat/NotesPicker.test.tsx.
 // Attached notes show as chips; AIm searches only those when planning or explaining
 // ("Explain osmosis from my notes") and cites their pages. At most 5 at once (the API's limit).
-import { useRef, useState } from "react";
-import { isLimitReached } from "../../api/apiClient";
+import { useState } from "react";
 import { MAX_UPLOAD_MB } from "../../api/documentsApi";
-import { useDocuments, useUploadDocument } from "../../hooks/useDocuments";
+import { useDocuments } from "../../hooks/useDocuments";
+import { UploadPdf } from "../notes/UploadPdf";
 
 export const MAX_ATTACHED = 5;
 
@@ -18,35 +18,13 @@ interface Props {
 
 export function NotesPicker({ attached, onChange, disabled }: Props) {
   const documents = useDocuments();
-  const upload = useUploadDocument();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null); // a used-up daily AI limit: calm, not red
-  const fileRef = useRef<HTMLInputElement>(null);
   const all = documents.data ?? [];
   const byId = new Map(all.map((d) => [d.id, d]));
   const full = attached.length >= MAX_ATTACHED;
 
   const toggle = (id: string) =>
     onChange(attached.includes(id) ? attached.filter((a) => a !== id) : full ? attached : [...attached, id]);
-
-  const onFile = (file: File | undefined) => {
-    setError(null);
-    setNotice(null);
-    if (!file) return;
-    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-      setError(`That file is over ${MAX_UPLOAD_MB} MB.`);
-      return;
-    }
-    upload.mutate(file, {
-      onSuccess: (doc) => {
-        if (!full) onChange([...attached, doc.id]);
-        if (doc.note) setNotice(doc.note); // saved, but the PDF itself couldn't be kept
-      },
-      onError: (e) =>
-        isLimitReached(e) ? setNotice(e.message) : setError(e instanceof Error ? e.message : "That file couldn't be uploaded."),
-    });
-  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -107,36 +85,7 @@ export function NotesPicker({ attached, onChange, disabled }: Props) {
             </ul>
           )}
           {full && <p className="text-xs text-muted">Up to {MAX_ATTACHED} notes at once.</p>}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/pdf,.pdf"
-            className="sr-only"
-            aria-label="Upload a PDF"
-            tabIndex={-1}
-            onChange={(e) => {
-              onFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          <button
-            type="button"
-            disabled={upload.isPending}
-            onClick={() => fileRef.current?.click()}
-            className="min-h-11 self-start rounded-xl border border-accent px-4 text-sm font-medium text-accent disabled:opacity-50"
-          >
-            {upload.isPending ? "Reading your PDF…" : "Upload a PDF"}
-          </button>
-          {error && (
-            <p role="alert" className="rounded-lg bg-care px-3 py-2 text-sm text-care-ink">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p role="status" className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink">
-              {notice}
-            </p>
-          )}
+          <UploadPdf onUploaded={(doc) => !full && onChange([...attached, doc.id])} />
         </div>
       )}
     </div>

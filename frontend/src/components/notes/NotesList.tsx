@@ -18,12 +18,12 @@ export function NotesList() {
     <section aria-labelledby="notes-heading" className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
       <div>
         <h2 id="notes-heading" className="font-semibold">Your notes</h2>
-        <p className="text-sm text-muted">PDFs you attached in the chat. Only you can see them.</p>
+        <p className="text-sm text-muted">Your PDFs. Only you can see them.</p>
       </div>
       {documents.isLoading && <ListSkeleton rows={3} />}
       {documents.isSuccess && all.length === 0 && (
         <EmptyState title="No notes yet" action={{ to: "/plans/new", label: "Open the Chat" }}>
-          Attach a PDF in the chat with the Notes button. AIm then cites its pages in your plan.
+          Upload a PDF here, or attach one in the chat with the Notes button. AIm then cites its pages in your plan.
         </EmptyState>
       )}
       <ul className="flex flex-col divide-y divide-border">
@@ -32,7 +32,7 @@ export function NotesList() {
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{doc.title}</p>
               <p className="text-xs text-muted">
-                {doc.page_count} pages · {new Date(doc.created_at).toLocaleDateString()}
+                {doc.page_count === 1 ? "1 page" : `${doc.page_count} pages`} · {new Date(doc.created_at).toLocaleDateString()}
               </p>
             </div>
             {doc.has_file && confirming !== doc.id && (

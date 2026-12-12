@@ -55,6 +55,7 @@ class PilotState(TypedDict, total=False):
     goal_title: str
     domain: str
     plan_shape: str
+    weekend_only: bool  # "plan my weekend": exactly Saturday and Sunday, day by day
     clarify_rounds: int
     clarifier_ready: bool
     pending_questions: list[dict[str, Any]]
@@ -73,6 +74,7 @@ class PilotState(TypedDict, total=False):
     pending_optional: bool  # the pending questions are the optional extras (the user may skip them)
     # Research + Curriculum + Critic
     sources: list[dict[str, Any]]  # web results ("kind": "url") and note passages ("kind": "document")
+    hotels: list[str]  # real hotel names found in the search results (skills/stay_rules.py)
     draft: PlanDraft | None
     revision_note: str
     replan_kind: str  # intent replan: clear_today | missed

@@ -70,13 +70,6 @@ class SafetyVerdict(BaseModel):
     clarify_question: str | None = Field(
         default=None, description="Only for clarify: ONE short, kind question"
     )
-    alternative: str | None = Field(
-        default=None,
-        description=(
-            "Only for refuse: one warm sentence offering a legitimate alternative close to what the "
-            "user may really need (always give one)"
-        ),
-    )
 
 
 class Intent(StrEnum):
@@ -174,6 +167,14 @@ class CurriculumOutput(BaseModel):
     plan_shape: Shape
     steps: list[CurriculumStep] = Field(min_length=1, max_length=12)
     summary: str = Field(description="2-3 friendly sentences explaining the plan")
+
+
+class HotelNames(BaseModel):
+    names: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Names of individual hotels, copied letter for letter from the search results",
+    )
 
 
 class CriticOutput(BaseModel):

@@ -83,6 +83,8 @@ def _after_clarifier(state: PilotState) -> str:
 def _after_recheck(state: PilotState) -> str:
     if not safety_gate_agent.is_allowed(state):
         return END
+    if state.get("pending_questions"):  # a typed date nobody could read: the same question, clearer
+        return "ask_questions"
     return {"missing": "critic", "revise": "curriculum"}.get(state.get("phase", ""), "clarifier")
 
 
@@ -139,7 +141,9 @@ def build_graph(
     graph.add_edge("insights", END)
     graph.add_conditional_edges("clarifier", _after_clarifier, ["ask_questions", "research"])
     graph.add_edge("ask_questions", "safety_recheck")
-    graph.add_conditional_edges("safety_recheck", _after_recheck, ["clarifier", "critic", "curriculum", END])
+    graph.add_conditional_edges(
+        "safety_recheck", _after_recheck, ["ask_questions", "clarifier", "critic", "curriculum", END]
+    )
     graph.add_edge("research", "curriculum")
     graph.add_conditional_edges("curriculum", _after_curriculum, ["ask_questions", "early_screen"])
     graph.add_edge("early_screen", "critic")

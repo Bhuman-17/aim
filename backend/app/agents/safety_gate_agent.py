@@ -32,7 +32,7 @@ from app.agents.common import conversation, deps_from, load_prompt, user_text
 from app.agents.llm import Tier
 from app.agents.schemas import RefuseCategory, SafetyVerdict, Verdict
 from app.agents.state import PilotState
-from app.core.disclaimers import REFUSAL, SUPPORT
+from app.core.disclaimers import SUPPORT, refusal
 
 logger = logging.getLogger(__name__)
 
@@ -108,9 +108,9 @@ def recheck(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
 def _update_for(verdict: SafetyVerdict, state: PilotState) -> dict[str, Any]:
     update: dict[str, Any] = {"verdict": verdict.verdict.value}
     if verdict.verdict == Verdict.REFUSE:
-        text = REFUSAL if not verdict.alternative else f"{REFUSAL} {verdict.alternative.strip()}"
-        update["messages"] = [AIMessage(text)]
-        update["refuse_category"] = (verdict.refuse_category or RefuseCategory.OTHER).value
+        category = (verdict.refuse_category or RefuseCategory.OTHER).value
+        update["messages"] = [AIMessage(refusal(category))]  # fixed texts: never the model's own idea
+        update["refuse_category"] = category
     elif verdict.verdict == Verdict.SUPPORT:
         update["messages"] = [AIMessage(SUPPORT)]
     elif verdict.verdict == Verdict.CLARIFY:

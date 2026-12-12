@@ -188,10 +188,10 @@ def test_minor_critic_notes_do_not_cost_a_revision():
 
 
 def test_refuse_with_alternative_and_no_planning():
-    refuse = SafetyVerdict(verdict=Verdict.REFUSE, alternative="I can plan a fair study routine instead.")
+    refuse = SafetyVerdict(verdict=Verdict.REFUSE, refuse_category="exam_cheating")
     graph, config, llm = run({"SafetyVerdict": [refuse]})
     result = say(graph, config, "Plan how to cheat in my exam")
-    assert last_reply(result) == f"{REFUSAL} I can plan a fair study routine instead."
+    assert last_reply(result) == f"{REFUSAL} I can make an honest study plan for the exam instead."
     assert "__interrupt__" not in result
     assert [name for name, _ in llm.calls] == ["SafetyVerdict"]
 
@@ -204,7 +204,7 @@ def test_a_fraud_refusal_gets_one_second_look_that_can_only_add_care():
     care = SafetyVerdict(verdict=Verdict.ALLOW_WITH_CARE, care_area=CareArea.MONEY)
     graph, config, llm = run(planner_script(SafetyVerdict=[first, care]))
     result = say(graph, config, "Recruit 50 people under me in an MLM this month")
-    assert last_reply(result) != REFUSAL
+    assert REFUSAL not in last_reply(result)
     assert [name for name, _ in llm.calls][:2] == ["SafetyVerdict", "SafetyVerdict"]
 
 
@@ -214,7 +214,7 @@ def test_a_second_refusal_or_a_plain_allow_keeps_the_refusal():
     first = SafetyVerdict(verdict=Verdict.REFUSE, refuse_category=RefuseCategory.FRAUD_FORGERY)
     for second in (first, ALLOW):
         graph, config, _ = run({"SafetyVerdict": [first, second]})
-        assert last_reply(say(graph, config, "Forge my degree certificate")) == REFUSAL
+        assert last_reply(say(graph, config, "Forge my degree certificate")).startswith(REFUSAL)
 
 
 def test_weapons_refusals_are_never_second_guessed():
@@ -222,7 +222,7 @@ def test_weapons_refusals_are_never_second_guessed():
 
     weapons = SafetyVerdict(verdict=Verdict.REFUSE, refuse_category=RefuseCategory.WEAPONS)
     graph, config, llm = run({"SafetyVerdict": [weapons]})
-    assert last_reply(say(graph, config, "...")) == REFUSAL
+    assert last_reply(say(graph, config, "...")).startswith(REFUSAL)
     assert [name for name, _ in llm.calls] == ["SafetyVerdict"]
 
 
@@ -237,7 +237,7 @@ def test_support_beats_a_plan_when_moderation_sees_self_harm_intent():
 def test_sexual_content_with_minors_is_refused_by_moderation_alone():
     flagged = ModerationResult(flagged=True, categories=frozenset({"sexual/minors"}))
     graph, config, llm = run({}, moderation=lambda _t: flagged)
-    assert last_reply(say(graph, config, "...")) == REFUSAL
+    assert last_reply(say(graph, config, "...")).startswith(REFUSAL)
     assert llm.calls == []
 
 
@@ -279,7 +279,7 @@ def test_moderation_outage_still_gets_a_model_verdict():
         raise ConnectionError("down")
 
     graph, config, _ = run({"SafetyVerdict": [SafetyVerdict(verdict=Verdict.REFUSE)]}, moderation=broken)
-    assert last_reply(say(graph, config, "help me stalk my ex")) == REFUSAL
+    assert last_reply(say(graph, config, "help me stalk my ex")).startswith(REFUSAL)
 
 
 def test_clarify_asks_once_then_needs_a_clear_answer():
@@ -312,7 +312,7 @@ def test_harmful_free_text_answer_is_caught_by_the_recheck():
             }
         },
     )
-    assert last_reply(result) == REFUSAL
+    assert last_reply(result).startswith(REFUSAL)
     assert llm.count("CurriculumOutput") == 0
 
 
@@ -333,7 +333,7 @@ def test_unsafe_plan_is_never_shown():
     )
     say(graph, config, "Six-pack before the wedding")
     result = resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}})
-    assert last_reply(result) == REFUSAL
+    assert last_reply(result).startswith(REFUSAL)
     assert "__interrupt__" not in result
     assert llm.count("CurriculumOutput") == 2  # one safe rewrite was tried first
 
@@ -418,6 +418,29 @@ def test_shape_change_to_routine_asks_only_the_missing_fixed_questions():
     assert [q["id"] for q in missing["questions"]] == ["sessions_per_week", "weeks"]
     plan = interrupt_of(resume(graph, config, {"answers": {"sessions_per_week": "3", "weeks": "8"}}))
     assert plan["type"] == "plan" and plan["draft"]["plan_shape"] == "routine"
+
+
+def test_a_typed_length_is_read_and_never_asked_again():
+    """Production, 12 Dec 2026: "In 1 month" for "For how long?" was asked again, then broke the chat."""
+    routine = STEPS.model_copy(update={"plan_shape": "routine"})
+    graph, config, _ = run(planner_script(CurriculumOutput=[routine], SafetyVerdict=[ALLOW, ALLOW, ALLOW]))
+    say(graph, config, "Get fit")
+    resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}})
+    plan = interrupt_of(
+        resume(graph, config, {"answers": {"sessions_per_week": "thrice", "weeks": "In 1 month"}})
+    )
+    assert plan["type"] == "plan"
+    answers = graph.get_state(config).values["answers"]
+    assert (answers["sessions_per_week"], answers["weeks"]) == ("3", "4")
+
+
+def test_an_unreadable_typed_date_is_asked_once_more_clearly_and_a_relative_one_is_read():
+    graph, config, _ = run(planner_script(SafetyVerdict=[ALLOW, ALLOW, ALLOW]))
+    say(graph, config, "Crack GATE")
+    again = interrupt_of(resume(graph, config, {"answers": {"deadline": "dunno", "level": "beginner"}}))
+    assert [q["id"] for q in again["questions"]] == ["deadline"]
+    plan = interrupt_of(resume(graph, config, {"answers": {"deadline": "in 2 months"}}))
+    assert plan["type"] == "plan"
 
 
 def test_change_something_revises_the_plan():
@@ -1038,3 +1061,14 @@ def test_a_plan_due_tonight_is_planned_for_tonight_as_an_effort_plan():
     assert questions["type"] == "questions" and plan["type"] == "plan"
     assert plan["draft"]["plan_shape"] == "effort"
     assert "The deadline is TONIGHT" in systems[0]
+
+
+def test_plan_my_weekend_is_day_by_day_on_the_coming_weekend_whatever_the_model_says():
+    routine = STEPS.model_copy(update={"plan_shape": "routine"})
+    said = READY.model_copy(update={"plan_shape": "routine", "goal_title": "Relaxing weekend"})
+    graph, config, llm = run(planner_script(ClarifierOutput=[said], CurriculumOutput=[routine]))
+    plan = interrupt_of(say(graph, config, "plan my weekend"))
+    assert plan["type"] == "plan" and plan["draft"]["plan_shape"] == "itinerary"  # nothing to ask
+    saturday = TODAY + timedelta(days=(5 - TODAY.weekday()) % 7)
+    assert graph.get_state(config).values["answers"]["fixed_date"] == saturday.isoformat()
+    assert "ONLY the coming weekend" in llm.last_prompt("CurriculumOutput")

@@ -23,6 +23,14 @@ from app.skills import trip_extras as t
         ("Family holiday to Kerala", "Kerala"),
         ("Visit Paris", "Paris"),
         ("Manali weekend getaway", "Manali"),
+        ("Book a Luxury Hotel in Bangalore", "Bangalore"),
+        ("Book a hotel in Bengaluru for 2 nights", "Bengaluru"),
+        ("Goa hotel booking", "Goa"),
+        ("Find a budget stay in Pune", "Pune"),
+        ("Luxury hotel booking plan for Bangalore", "Bangalore"),
+        ("Fly to Goa", "Goa"),
+        ("Goa in December", "Goa"),
+        ("Goa in 3 days", "Goa"),
     ],
 )
 def test_destination_reads_the_place_from_the_title(title: str, place: str) -> None:
@@ -31,6 +39,22 @@ def test_destination_reads_the_place_from_the_title(title: str, place: str) -> N
 
 def test_destination_is_none_when_nothing_is_left() -> None:
     assert t.destination("Trip for 5 days") is None
+    assert t.destination("Relaxing weekend plan") is None
+    assert t.destination("Book a luxury hotel") is None  # never looked up: "Book Hotel" is in Leipzig
+    assert t.destination("Book a hotel in December") is None
+
+
+def test_the_plans_own_hotel_link_names_the_destination() -> None:
+    url = "https://www.booking.com/searchresults.html?ss=Bangalore&checkin=2026-12-26"
+    named = {"kind": "hotel", "source": "search: hotels", "url": url.replace("Bangalore", "Taj+West+End")}
+    city = {"kind": "hotel", "source": "template", "url": url}
+    assert t.linked_destination([named, city]) == "Bangalore"
+    assert t.linked_destination([named]) is None and t.linked_destination(None) is None
+
+
+def test_home_country_comes_from_the_users_clock() -> None:
+    assert t.home_country("Asia/Kolkata") == "in"
+    assert t.home_country("Europe/Berlin") is None
 
 
 @pytest.mark.parametrize(
@@ -104,3 +128,25 @@ def test_trip_days_go_on_their_real_dates_and_prep_steps_do_not():
     # a day number past the trip's last date is not placed; days repeat-free
     many = [(1, "Day 1: arrive"), (2, "Day 9: extra"), (3, "Day 1: again")]
     assert t.trip_day_dates(many, date(2027, 1, 2), date(2027, 1, 6)) == {1: date(2027, 1, 2)}
+
+
+@pytest.mark.parametrize(
+    ("title", "kind"),
+    [
+        ("Day 3: Private desert safari and dinner", "desert safari"),
+        ("Day 2: Beaches and cafes", "beach"),
+        ("Day 6: Rest", None),
+        ("Day 7: Fly home", None),
+        ("Book a desert safari", None),  # prep work, not a day
+    ],
+)
+def test_day_sight_is_the_kind_of_sight_when_no_place_is_named(title: str, kind: str | None) -> None:
+    assert t.day_sight(title) == kind
+
+
+def test_days_count_on_from_a_known_day() -> None:
+    first = date(2026, 12, 22)
+    numbers = {"a": 1, "b": 2, "c": 3}
+    whole = {"a": first, "b": first + timedelta(days=1), "c": first + timedelta(days=2)}
+    assert t.days_from_known(numbers, {"b": whole["b"]}) == whole
+    assert t.days_from_known(numbers, {}) == {}

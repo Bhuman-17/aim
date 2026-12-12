@@ -42,7 +42,8 @@ test("shows weather per day, the stops, the map credit and the budget in local m
   expect(screen.getByText("No forecast yet")).toBeInTheDocument();
   expect(screen.getByText(TRIP.forecast_note!)).toBeInTheDocument();
   expect(await screen.findByText("map of Dubai with 2 pins")).toBeInTheDocument();
-  expect(screen.getByRole("list", { name: "Stops on the map" })).toHaveTextContent("Day 2: Burj Khalifa");
+  expect(screen.getByText("On the map: Burj Khalifa")).toBeInTheDocument(); // the pins as text
+  expect(screen.getAllByTestId("trip-day")[1]).toHaveTextContent(/^Day 2.*Burj Khalifa at sunset/);
   expect(screen.getByRole("link", { name: "OpenStreetMap contributors" })).toHaveAttribute(
     "href",
     "https://www.openstreetmap.org/copyright",

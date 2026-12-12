@@ -7,6 +7,8 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `periods.py`: period labels ("last_week") -> exact [start, end) in the user's time zone (the Insights agent picks labels, never dates).
 - `feasibility.py`: realistic / at_risk / unrealistic from the time numbers, the Critic's scope label and the wellbeing check (worst wins), with one concrete fix.
 - `stated_answers.py`: checks the values the Clarifier extracted (a past date becomes a question) before they count as answers; turns relative time ("in 30 days", "by the end of this month") into the date.
+- `typed_answers.py`: reads what people type into the fixed questions ("in 1 month", "2 din", "this weekend"), so a typed answer is never asked again.
+- `stay_rules.py`: hotel goals: the per-night budget question, and only hotel names that stand in the search results.
 - `question_filter.py`: drops a Clarifier question whose subject is already known (facts grouped by meaning) and sets the per-round question cap.
 - `link_builder.py`: "Book and do" links. URL templates (Google Flights with IATA codes and dates, Booking.com with check-in/out, IRCTC, Google Maps transit) filled only with facts the user gave, source `template`; links from search results (`search: <query>`), visa links only on government domains. The model never writes a URL.
 - `budget.py`: parses the user's stated budget ("₹3 lakh", "15k each") and splits it with the playbook's fixed percentages; the lines always add up to the total.

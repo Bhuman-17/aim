@@ -66,7 +66,7 @@ from app.skills.routine_planner import place_routine, progression
 from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps, usable_minutes
 from app.skills.time_block import TimeBlock
 from app.skills.time_preference import TimeWindow, apply_window
-from app.skills.trip_extras import trip_day_dates
+from app.skills.trip_extras import MAX_TRIP_DAYS, trip_day_dates
 
 logger = logging.getLogger(__name__)
 PHOTO_CACHE_AGE = timedelta(days=30)
@@ -83,6 +83,7 @@ class ScheduleOutcome:
     latest_by: dict[int, datetime] = field(default_factory=dict)
     ends_on: datetime | None = None
     trip_days: dict[int, date] = field(default_factory=dict)  # "Day N" steps -> their real date
+    due: datetime | None = None  # the goal's due date when it isn't ends_on: a trip's last day
 
     @property
     def fits(self) -> bool:
@@ -115,7 +116,9 @@ def compute_schedule(
     steps = draft["steps"]
     ends_on = plan_window(inputs, now, tz)
     trip: dict[int, date] = {}
-    if draft.get("plan_shape") == "itinerary" and inputs.fixed_date:
+    if _is_trip(draft) and inputs.fixed_date:
+        if trip_end and trip_end < inputs.fixed_date:
+            trip_end = None  # an end before the start is no end
         # the trip's days go on their real dates (skills/trip_extras.py); only prep work is scheduled
         trip = trip_day_dates([(s["position"], s["title"]) for s in steps], inputs.fixed_date, trip_end)
         steps = [s for s in steps if s["position"] not in trip]
@@ -157,10 +160,13 @@ def compute_schedule(
             free_slots,
             routine_start,
         )
-        phases = len(steps)
         placed = [
-            (steps[min(phases - 1, (p.session.week - 1) * phases // inputs.weeks)]["position"], p.block)
-            for p in routine.placed
+            (steps[phase]["position"], p.block)
+            for p, phase in zip(
+                routine.placed,
+                routine_phases([p.session.week for p in routine.placed], len(steps), inputs.weeks),
+                strict=True,
+            )
         ]
         return ScheduleOutcome(
             sessions=placed,
@@ -187,6 +193,7 @@ def compute_schedule(
                 latest_by=latest,
                 ends_on=ends_on,
                 trip_days=trip,
+                due=datetime.combine(_last_day(trip, inputs.fixed_date, trip_end), TRIP_DAY[1], tz),
             )
     else:
         schedule = schedule_steps(
@@ -204,6 +211,43 @@ def compute_schedule(
         latest_by=latest,
         ends_on=ends_on,
     )
+
+
+def _is_trip(draft: dict[str, Any]) -> bool:
+    """A day-by-day trip, also when the model called it a countdown to departure."""
+    return draft.get("plan_shape") == "itinerary" or (
+        draft.get("plan_shape") == "countdown" and draft.get("area") == "travel"
+    )
+
+
+def _last_day(trip: dict[int, date], first: date | None, stated_end: date | None) -> date:
+    """The trip's last day: the end date the user gave, or the last day card when that is later."""
+    last = max(trip.values())
+    if stated_end and first and first <= stated_end < first + timedelta(days=MAX_TRIP_DAYS):
+        return max(last, stated_end)
+    return last
+
+
+def routine_phases(weeks_of_sessions: list[int], phases: int, weeks: int) -> list[int]:
+    """Which step (0-based) each routine session belongs to: steps follow each other week by week, or
+    session by session when there are more steps than weeks (so no step is left without a session)."""
+    if phases <= weeks:
+        return [min(phases - 1, (week - 1) * phases // weeks) for week in weeks_of_sessions]
+    count = len(weeks_of_sessions)
+    return [index * phases // count for index in range(count)]
+
+
+def step_minutes(draft: dict[str, Any], outcome: ScheduleOutcome) -> dict[int, int]:
+    """{step position: minutes}. One source of truth for a plan's hours: in a routine the sessions ARE
+    the work, so a step lasts as long as its booked sessions (production, 12 Dec 2026: the plan page said
+    12 h while 5 h 45 min were booked). Other plans keep the step's own estimate."""
+    minutes = {s["position"]: s["est_minutes"] for s in draft["steps"]}
+    if draft["plan_shape"] != Shape.ROUTINE.value or draft.get("waits_for_clearance"):
+        return minutes
+    booked: dict[int, int] = {}
+    for position, block in outcome.sessions:
+        booked[position] = booked.get(position, 0) + block.minutes
+    return minutes | booked
 
 
 TRIP_DAY = (time(0, 0), time(23, 59))  # a trip day blocks the whole day, like "busy all day"
@@ -288,6 +332,7 @@ def build_preview(
     assert outcome.ends_on is not None
     feasibility = _feasibility(ctx, draft, outcome)
     day_photos = _day_photos(ctx, draft)
+    minutes = step_minutes(draft, outcome)
     return PlanPreviewOut(
         title=draft["title"],
         domain=draft["domain"],
@@ -298,7 +343,7 @@ def build_preview(
                 position=s["position"],
                 title=s["title"],
                 description=s["description"],
-                est_minutes=s["est_minutes"],
+                est_minutes=minutes[s["position"]],
                 optional=s["optional"],
                 source_ref=s["source_ref"],
                 latest_by=outcome.latest_by.get(s["position"]),
@@ -319,7 +364,7 @@ def build_preview(
         available_minutes=outcome.available_minutes,
         leftover_minutes=outcome.leftover_minutes,
         options=options_when_short(draft, outcome),
-        ends_on=outcome.ends_on,
+        ends_on=outcome.due or outcome.ends_on,
         care_area=care_area,
         care_note=CARE_NOTES.get(care_area or ""),
         notes=list(draft.get("notes") or []),
@@ -470,7 +515,7 @@ def approve_plan(
             domain=draft["domain"][:80],
             plan_shape=scheduling_shape(Shape(draft["plan_shape"])).value,
             title=draft["title"][:300],
-            deadline=outcome.ends_on,
+            deadline=outcome.due or outcome.ends_on,
             priority=Priority.MEDIUM,
             importance=Importance.NORMAL,
             priority_score=calculate_priority_score(
@@ -493,6 +538,7 @@ def approve_plan(
             if qid in labels
         ],
     )
+    minutes = step_minutes(draft, outcome)
     steps = step_repository.add_steps(
         ctx.db,
         [
@@ -502,7 +548,7 @@ def approve_plan(
                 title=s["title"][:300],
                 description=s["description"],
                 size=s["size"],
-                est_minutes=s["est_minutes"],
+                est_minutes=minutes[s["position"]],
                 prereq_step_ids=[],
                 source_ref=s["source_ref"],
             )

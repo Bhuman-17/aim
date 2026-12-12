@@ -40,6 +40,7 @@ from app.skills import goal_edit
 from app.skills.goal_edit import EditError, StepState, StepWanted
 from app.skills.priority_score import Importance, Priority, calculate_priority_score
 from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps
+from app.skills.trip_extras import day_number
 
 MIN_SLOT_MINUTES = 15
 
@@ -188,6 +189,8 @@ def _save_proposal(
     )
     to_do = []
     for s in plan.steps:
+        if goal.area == "travel" and day_number(s.title) is not None:
+            continue  # a day of the trip is on the calendar as that day, never a work session before it
         held = state.held.get(uuid.UUID(s.id), 0) if s.id not in plan.added_ids else 0
         left = max(0, goal_edit.remaining_minutes(s) - held)
         if left:

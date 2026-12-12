@@ -1,6 +1,6 @@
 // TripPanel.tsx — A travel plan's extras on its Overview (design V2PlanDetail): "Day by day" with the
 // Open-Meteo forecast per day, the map (Leaflet + OpenStreetMap, numbered day pins and a route; lazy chunk)
-// with the stops also listed as text, and the money line (1 AED = ₹25.2 · 11 Dec; your budget in local money).
+// with each stop also named in its day's row, and the money line (1 AED = ₹25.2 · 11 Dec; your budget in local money).
 // Every number comes from the server (OpenStreetMap, Open-Meteo, Frankfurter, the user's own budget);
 // a part the server couldn't find is left out with a plain note.
 // Called by: pages/GoalDetailPage.tsx (Overview tab, itinerary or travel plans).
@@ -47,10 +47,27 @@ export function TripPanel({ goalId }: { goalId: string }) {
   return <TripDetails trip={trip.data} />;
 }
 
+const DAY_LABEL = /^\s*day\s*(\d+)\s*[:\-–—.,)]?\s*/i;
+
+/** The day's number in the same badge as its map pin. */
+function DayNumber({ title }: { title: string }) {
+  const n = DAY_LABEL.exec(title)?.[1];
+  if (!n) return null;
+  return (
+    <span className="aim-trip-pin-inline mt-0.5">
+      <span className="sr-only">Day </span>
+      {n}
+    </span>
+  );
+}
+
 export function TripDetails({ trip }: { trip: Trip }) {
   const place = trip.place ?? "your trip";
+  const pinOf = (d: TripDay) => trip.pins.find((p) => p.title === d.title);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      {(trip.days.length > 0 || trip.money) && (
+      <div className="flex min-w-0 flex-col gap-4">
       {trip.days.length > 0 && (
         <section aria-labelledby="trip-days" className={card}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -62,9 +79,13 @@ export function TripDetails({ trip }: { trip: Trip }) {
           <ol className="mt-3 flex flex-col divide-y divide-border">
             {trip.days.map((d) => (
               <li key={d.position} className="flex items-start justify-between gap-3 py-2" data-testid="trip-day">
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <DayNumber title={d.title} />
+                  <div className="min-w-0">
                   {d.date && <p className="text-xs font-medium text-muted">{dayText(d.date)}</p>}
-                  <p className="text-sm text-ink">{d.title}</p>
+                  <p className="text-sm text-ink">{d.title.replace(DAY_LABEL, "")}</p>
+                  {pinOf(d) && <p className="text-xs text-muted">On the map: {pinOf(d)?.place}</p>}
+                  </div>
                 </div>
                 <p className="shrink-0 text-right text-sm tabular-nums text-ink">
                   {weatherText(d) ?? <span className="text-xs text-muted">No forecast yet</span>}
@@ -76,48 +97,8 @@ export function TripDetails({ trip }: { trip: Trip }) {
         </section>
       )}
 
-      <section aria-labelledby="trip-map" className={`${card} flex flex-col gap-3`}>
-        <h2 id="trip-map" className="font-semibold">
-          Map
-        </h2>
-        {trip.found && trip.lat !== null && trip.lon !== null ? (
-          <>
-            <ErrorBoundary fallback={<p className="text-sm text-muted">The map couldn't load.</p>}>
-              <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-routine motion-reduce:animate-none" />}>
-                <TripMap lat={trip.lat} lon={trip.lon} pins={trip.pins} place={place} />
-              </Suspense>
-            </ErrorBoundary>
-            {trip.pins.length > 0 ? (
-              <ol aria-label="Stops on the map" className="flex flex-col gap-1 text-sm">
-                {trip.pins.map((p) => (
-                  <li key={`${p.n}-${p.place}`} className="flex items-center gap-2">
-                    <span aria-hidden="true" className="aim-trip-pin-inline">
-                      {p.n}
-                    </span>
-                    <span>
-                      Day {p.n}: {p.place}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="text-sm text-muted">The day plans don't name places the map could find.</p>
-            )}
-            <p className="text-xs text-muted">
-              Map data ©{" "}
-              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">
-                OpenStreetMap contributors
-              </a>
-              . Places are found by OpenStreetMap search and may be approximate.
-            </p>
-          </>
-        ) : (
-          <p className="text-sm text-muted">Couldn't find {place} on the map.</p>
-        )}
-      </section>
-
       {trip.money && (
-        <section aria-labelledby="trip-money" className={`${card} lg:col-span-2`}>
+        <section aria-labelledby="trip-money" className={`${card} flex-1`}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="trip-money" className="font-semibold">
               Money
@@ -143,6 +124,39 @@ export function TripDetails({ trip }: { trip: Trip }) {
           </p>
         </section>
       )}
+      </div>
+      )}
+
+      <section aria-labelledby="trip-map" className={`${card} flex flex-col gap-3`}>
+        <h2 id="trip-map" className="font-semibold">
+          Map
+        </h2>
+        {trip.found && trip.lat !== null && trip.lon !== null ? (
+          <>
+            <ErrorBoundary fallback={<p className="text-sm text-muted">The map couldn't load.</p>}>
+              <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-routine motion-reduce:animate-none" />}>
+                <TripMap lat={trip.lat} lon={trip.lon} pins={trip.pins} place={place} />
+              </Suspense>
+            </ErrorBoundary>
+            {trip.pins.length === 0 && (
+              <p className="text-sm text-muted">The day plans don't name places the map could find.</p>
+            )}
+            <p className="text-xs text-muted">
+              Map data ©{" "}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">
+                OpenStreetMap contributors
+              </a>
+              , drawn by{" "}
+              <a href="https://openfreemap.org" target="_blank" rel="noreferrer" className="underline">
+                OpenFreeMap
+              </a>{" "}
+              (OpenMapTiles). Places are found by OpenStreetMap search and may be approximate.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">Couldn't find {place} on the map.</p>
+        )}
+      </section>
     </div>
   );
 }
