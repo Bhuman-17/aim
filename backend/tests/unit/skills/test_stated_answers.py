@@ -199,3 +199,13 @@ def test_a_plan_for_today_is_offered_the_next_days_never_next_year():
         "2026-12-10",
         "2026-12-11",
     ] and "passed" not in question.text
+
+
+def test_the_next_n_weeks_is_a_date_the_user_already_gave():
+    """User test conversation 15 (G063): "for the next 6 weeks" was asked again and the plan ran to June."""
+    today = date(2026, 12, 9)
+    said = ["Plan my Spanish practice for the next 5 weeks, 1 hour a day"]
+    assert prefill(Shape.EFFORT, {}, today, texts=said).answers["deadline"] == "2027-01-13"
+    assert prefill(Shape.ROUTINE, {}, today, texts=said).answers["weeks"] == "5"
+    trip = prefill(Shape.ITINERARY, {}, today, texts=["a trip over the next 5 days"])
+    assert "fixed_date" not in trip.answers  # a trip's length is not its start date

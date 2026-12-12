@@ -171,11 +171,20 @@ _IN_WORDS = re.compile(
 )
 
 
-def relative_in_words(texts: list[str], today: date) -> date | None:
+_NEXT_WORDS = re.compile(
+    r"\b(?:for|over|in|during|within)\s+the\s+next\s+(\d{1,3}|two|three|four|five|six|ten)\s+(day|week|month)s\b",
+    re.I,
+)
+
+
+def relative_in_words(texts: list[str], today: date, trip: bool = False) -> date | None:
     """'in 2 weeks', 'two weeks from now', '3 months later' -> that date. A length ("a 10-day trip") is not
-    matched: only time FROM NOW."""
+    matched: only time FROM NOW. "For the next 6 weeks" ends then (G063), except for a trip, where it
+    is the length."""
     for text in texts:
         match = _IN_WORDS.search(text)
+        if not match and not trip:
+            match = _NEXT_WORDS.search(text)
         if not match:
             continue
         raw, unit = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
@@ -324,7 +333,7 @@ def prefill(
     # a trip's length ("10-day honeymoon") is not a deadline: relative time is for the other shapes
     relative = None if shape == Shape.ITINERARY else relative_end(stated, today, extracted)
     if relative is None:  # the model left it empty: "in 2 weeks" in the user's own words (G052)
-        relative = relative_in_words(texts or [], today)
+        relative = relative_in_words(texts or [], today, trip=shape == Shape.ITINERARY)
     if start is None and relative is not None and relative > today:
         start = relative
     tonight = relative == today and shape != Shape.ITINERARY  # "by tonight": today is the deadline
