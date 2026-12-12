@@ -27,7 +27,7 @@ from __future__ import annotations
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -388,11 +388,23 @@ TONIGHT_RULE = (
 )
 
 
+TOMORROW_RULE = (
+    "The deadline is TOMORROW (an exam, interview or hand-in the next day). Its date is fixed: never "
+    "suggest moving it. Plan only the time left today and, if there is any, a short slot tomorrow "
+    "before it: the highest-value topics first (past questions, the most-asked areas), one quick "
+    "revision, and a good night's sleep (say so). 3 to 6 small steps. If the whole syllabus can't fit, "
+    "say so kindly in the summary and say what you left out."
+)
+
+
 def tonight_rule(state: PilotState, today: date) -> str:
-    """A study/work plan due today ("by tonight", skills/stated_answers.py): plan tonight only."""
+    """A study/work plan due today ("by tonight") or tomorrow: plan only the time that is left."""
     due = (state.get("answers") or {}).get("deadline")
-    shape = state.get("plan_shape", "effort")
-    return TONIGHT_RULE if due == today.isoformat() and shape not in ("routine", "itinerary") else ""
+    if state.get("plan_shape", "effort") in ("routine", "itinerary"):
+        return ""
+    if due == today.isoformat():
+        return TONIGHT_RULE
+    return TOMORROW_RULE if due == (today + timedelta(days=1)).isoformat() else ""
 
 
 def _user_texts(state: PilotState) -> list[str]:

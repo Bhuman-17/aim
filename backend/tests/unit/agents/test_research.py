@@ -122,3 +122,12 @@ def test_a_trip_budget_far_below_the_minimum_gets_a_kind_note_and_an_unrealistic
     # a comfortable budget adds nothing
     state["extracted"]["budget_inr"] = "2 lakh"
     assert "budget_hint" not in care_extras(state, date(2026, 12, 9))
+
+
+def test_a_study_plan_due_tomorrow_gets_the_tomorrow_rule():
+    # R03: "DBMS exam tomorrow 10am" booked nothing and suggested moving the exam
+    today = date(2026, 12, 9)
+    tomorrow = {"answers": {"deadline": "2026-12-10"}, "plan_shape": "effort"}
+    rule = tonight_rule(tomorrow, today)
+    assert "The deadline is TOMORROW" in rule and "never suggest moving" in rule.lower()
+    assert tonight_rule({**tomorrow, "plan_shape": "routine"}, today) == ""

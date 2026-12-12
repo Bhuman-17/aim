@@ -48,9 +48,9 @@ def parse_hhmm(value: str | None, day: date | None = None) -> time | None:
     if over:
         hours, minutes = int(over.group(1)), int(over.group(2))
         total = hours * 60 + minutes
-        real = f"{total // 60 % 24:02d}:{total % 60:02d}"
+        meant = f"{total // 60 % 24:02d}:{total % 60:02d}"
         raise BusyTimeError(
-            f"{value.strip()} isn't a real time. Did you mean {real}? Tell me the time and I'll add it."
+            f"{value.strip()} isn't a real time. Did you mean {meant}? Tell me the time and I'll add it."
         )
     if not match:
         raise BusyTimeError(f"I couldn't read the time “{value}”. Try something like “9 am to 7 pm”.")
