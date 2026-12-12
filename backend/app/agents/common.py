@@ -94,6 +94,7 @@ class AgentDeps:
     insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
     links: LinkLookup | None = None  # drops dead search links (None in tests: no network)
     replanner: ChatReplanner | None = None  # clear my day / missed days / a busy time (None in most tests)
+    first_name: str = ""  # what the user asked to be called (users.display_name), for the voice
 
 
 def deps_from(config: RunnableConfig) -> AgentDeps:
@@ -106,6 +107,16 @@ def deps_from(config: RunnableConfig) -> AgentDeps:
 @cache
 def load_prompt(name: str) -> str:
     return (PROMPTS_DIR / f"{name}_prompt.md").read_text(encoding="utf-8")
+
+
+def voice(deps: AgentDeps) -> str:
+    """AIm's voice (docs/VOICE.md), added to every prompt that writes words the user reads."""
+    hint = (
+        f"their first name is {deps.first_name}"
+        if deps.first_name
+        else "you don't know their name: never guess or invent one"
+    )
+    return load_prompt("voice").replace("{name_hint}", hint)
 
 
 def conversation(state: Mapping[str, Any]) -> list[BaseMessage]:

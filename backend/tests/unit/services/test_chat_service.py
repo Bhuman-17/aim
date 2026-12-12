@@ -68,7 +68,7 @@ def _fake_chat_tables(monkeypatch):
 
 @pytest.fixture()
 def env(monkeypatch):
-    user = SimpleNamespace(terms_accepted_at=datetime(2026, 12, 1, tzinfo=UTC))
+    user = SimpleNamespace(terms_accepted_at=datetime(2026, 12, 1, tzinfo=UTC), display_name="Asha Rao")
     booked: list[dict] = []
     monkeypatch.setattr(chat_service.user_repository, "get_user", lambda db, uid: user)
     monkeypatch.setattr(chat_service.user_repository, "get_preferences", lambda db, uid: None)

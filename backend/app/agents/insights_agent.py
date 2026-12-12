@@ -25,7 +25,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 
-from app.agents.common import InsightFacts, deps_from, load_prompt
+from app.agents.common import InsightFacts, deps_from, load_prompt, voice
 from app.agents.llm import Tier
 from app.agents.schemas import InsightAnswer, InsightChoice
 from app.agents.state import PilotState
@@ -66,7 +66,7 @@ def answer_question(question: str, config: RunnableConfig) -> str:
         return NOT_AVAILABLE
 
     listing = "\n".join(f"- {line}" for line in facts.lines) or "- nothing recorded"
-    system = load_prompt("insights_answer").format(period=facts.period_label, facts=listing)
+    system = load_prompt("insights_answer").format(period=facts.period_label, facts=listing) + voice(deps)
     worded = deps.llm.structured(Tier.FAST, InsightAnswer, system, [HumanMessage(question)]).text.strip()
     return worded if numbers_are_from_facts(worded, facts, question) else plain_facts(facts)
 

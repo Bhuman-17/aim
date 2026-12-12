@@ -29,7 +29,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 
-from app.agents.common import NotePassage, deps_from, load_prompt
+from app.agents.common import NotePassage, deps_from, load_prompt, voice
 from app.agents.llm import Tier
 from app.agents.schemas import NotesAnswer
 from app.agents.state import PilotState
@@ -68,7 +68,7 @@ def answer(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         f"[{i}] {text or '(nothing but an instruction-like line, ignored)'}"
         for i, (text, _) in enumerate(cleaned, start=1)
     )
-    system = load_prompt("notes").format(passages=listing)
+    system = load_prompt("notes").format(passages=listing) + voice(deps)
     out = deps.llm.structured(Tier.FAST, NotesAnswer, system, [HumanMessage(question)])
     warning = injection_warning(passages, [removed for _, removed in cleaned])
     if not out.found:

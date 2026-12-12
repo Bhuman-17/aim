@@ -224,6 +224,7 @@ def _run(
                 insights=insights_service.InsightsRunner(open_ctx),
                 replanner=ChatReplanner(open_ctx),
                 links=default_links(),
+                first_name=_first_name(ctx),
             )
         # The checkpointer has its own autocommit connection: each checkpoint is written at once.
         text = clean_message(message or "") if resume is None else ""  # a refused message stops here
@@ -394,6 +395,13 @@ def profile_note(ctx: UserContext, memory: dict[str, str] | None = None) -> str:
     if goals:
         parts.append("Active goals: " + "; ".join(f"{g.title} (by {g.deadline:%Y-%m-%d})" for g in goals))
     return "\n".join(p for p in parts if p)
+
+
+def _first_name(ctx: UserContext) -> str:
+    """What the user asked to be called, first word only (the voice uses it now and then)."""
+    user = user_repository.get_user(ctx.db, ctx.user_id)
+    name = (user.display_name or "").strip() if user else ""
+    return name.split()[0][:40] if name else ""
 
 
 def picked_up(extracted: dict[str, Any]) -> list[dict[str, str]]:

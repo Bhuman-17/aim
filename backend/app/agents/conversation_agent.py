@@ -13,7 +13,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 
-from app.agents.common import conversation, deps_from, load_prompt
+from app.agents.common import conversation, deps_from, load_prompt, voice
 from app.agents.llm import Tier
 from app.agents.schemas import Reply
 from app.agents.state import PilotState
@@ -36,7 +36,7 @@ def reply(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     note = INTENT_NOTES.get(state.get("intent", ""), "")
     if state.get("intent") == "new_goal" and state.get("playbooks") == ["clarify"]:
         note = VAGUE_NOTE
-    system = load_prompt("conversation").format(intent_note=note)
+    system = load_prompt("conversation").format(intent_note=note) + voice(deps)
     out = deps.llm.structured(Tier.FAST, Reply, system, conversation(state))
     text = out.text.strip()
     if asks_to_book_or_pay([_last_user_text(state)]) and BOOKING_NOTE not in text:
