@@ -30,6 +30,21 @@ Bugs found on production by hand (admin account), each fixed at its cause with t
 Also fixed on the way: "Book a hotel" was sometimes treated as small talk; a plan revision never showed the model the
 plan it was changing, so steps could repeat.
 
+Found on the production screenshots, same batch:
+
+| Bug | Cause | Fix |
+| --- | --- | --- |
+| A big empty gap beside the plan page | a 768 px column centred in a 1200 px page | pages fill a 1440 px area, equal space on both sides; `e2e/layout.spec.ts` checks every page at 1366, 1920 and iPhone |
+| A 3-day trip on Dec 16, 19 and 22, due in January | sample data had a session every three days; real trips were due on the departure day | trip days are whole days in a row and the goal is due on the trip's last day; dates are read from the calendar |
+| Arabic map labels | OpenStreetMap picture tiles only have local names | OpenFreeMap vector tiles with English or Latin names (OpenStreetMap data, credited, no key); the old tiles are the fallback |
+| No pin for "desert safari" | the day names a kind of sight, not a place | a sight of that kind is looked up near the destination, never a shop; new plans name a place per day |
+| "travel", "Personal" on every sample plan | raw text; sample goals had no area | first letter in capitals; sample goals get their own area |
+| The notification popup was cut off | drawn inside the scrolling sidebar, opening to the left | drawn above the page, always inside the screen; Esc or a click outside closes it |
+| Plan vs actual: tiny labels on a phone, "Today" over "Start" | the drawing was scaled as a picture | drawn at its real size, "Today" above the plot |
+
+Known limits: trips saved before this fix keep their old due date (departure). Changing a trip's due date by hand does
+not move its days.
+
 Re-tested on DEV with real AI calls: hotel, weekend after a refusal, gym with "In 1 month", and six Library questions
 (page numbers right, CAP theorem correctly "not in your notes", the planted instruction ignored).
 
