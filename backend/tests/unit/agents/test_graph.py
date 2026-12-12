@@ -17,6 +17,7 @@ from app.agents.notes_agent import NO_NOTES, NOT_FOUND, cite_pages
 from app.agents.safety_gate_agent import STILL_UNCLEAR
 from app.agents.schemas import (
     BusyTime,
+    BusyTimes,
     CareArea,
     ClarifierOutput,
     ClarifierQuestion,
@@ -787,10 +788,11 @@ def test_a_typed_change_after_booking_revises_this_chats_plan():
 
 
 def run_busy(busy, replanner):
+    events = busy if isinstance(busy, list) else [busy]
     script = {
         "SafetyVerdict": [ALLOW],
         "RouterDecision": [RouterDecision(intent=Intent.QUICK_EVENT)],
-        "BusyTime": [busy],
+        "BusyTimes": [BusyTimes(events=events)],
     }
     llm = FakeLlm(script)
     graph = build_graph(InMemorySaver())
@@ -813,6 +815,22 @@ def test_a_busy_time_in_chat_goes_into_the_calendar_and_clashing_sessions_are_pr
     assert "Nothing changes until you approve" in reply
     assert "Move them" in reply  # the button the card shows (user test T4), not "Approve"
     assert result["plan_change"]["id"] == "c1"
+
+
+def test_several_busy_times_are_each_checked_and_never_booked_on_top_of_each_other():
+    """Golden G057: "Tomorrow: meeting 10-11, gym 10:30-11:30, and call mom at 25:00"."""
+    tomorrow = (TODAY + timedelta(days=1)).isoformat()
+    events = [
+        BusyTime(found=True, title="Meeting", date=tomorrow, start="10:00", end="11:00"),
+        BusyTime(found=True, title="Gym", date=tomorrow, start="10:30", end="11:30"),
+        BusyTime(found=True, title="call mom", date=tomorrow, start="25:00"),
+    ]
+    replanner = FakeReplanner(None)
+    graph, config = run_busy(events, replanner)
+    reply = last_reply(say(graph, config, "Tomorrow: meeting 10-11, gym 10:30-11:30, and call mom at 25:00"))
+    assert replanner.calls == [f"busy Meeting {tomorrow} 10:00-11:00"]  # only the meeting is booked
+    assert "it overlaps “Meeting” (10:00-11:00)" in reply and "11:00-12:00" in reply
+    assert "“Call mom”: 25:00 isn't a real time. Did you mean 01:00 on" in reply
 
 
 def test_a_busy_time_without_a_clash_or_a_valid_time_says_so():

@@ -207,9 +207,17 @@ class BusyTime(BaseModel):
     found: bool = Field(description="false when the message names no day or time to block")
     title: str = Field(default="Busy", max_length=80, description="short name, e.g. 'Office offsite'")
     date: str = Field(default="", description="YYYY-MM-DD, resolved against today ('tomorrow', 'Friday')")
-    start: str = Field(default="", description="HH:MM 24-hour as the user said it, else empty")
+    start: str = Field(
+        default="", description="HH:MM 24-hour as the user said it, even an impossible one like 25:00"
+    )
     end: str = Field(default="", description="HH:MM 24-hour as the user said it, else empty")
     all_day: bool = Field(default=False, description="the user said all day / the whole day")
+
+
+class BusyTimes(BaseModel):
+    """Every busy time in the message, in the order said ("meeting 10-11, gym 10:30-11:30")."""
+
+    events: list[BusyTime] = Field(default_factory=list, max_length=8)
 
 
 class NotesAnswer(BaseModel):
