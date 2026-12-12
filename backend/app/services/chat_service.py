@@ -199,11 +199,17 @@ def _run(
 ) -> Iterator[str]:
     try:
         goal_id: str | None = None
+        booked: dict[str, Any] = {}
         turn = chat_history_service.Turn()
         if resume is not None and resume.approve:
             goal_id = _book_approved_plan(open_ctx, thread_id or "", checkpointer)  # committed first
             turn.goal_id = goal_id
             turn.add("booked", {"goal_id": goal_id})
+            try:  # the numbers for the "Done!" reply; the plan is already booked either way
+                with open_ctx() as ctx:
+                    booked = plan_service.booked_summary(ctx, uuid.UUID(goal_id))
+            except Exception as error:  # noqa: BLE001 - the plain "Done!" line instead of a broken chat
+                logger.warning("Booked-plan summary failed (%s)", type(error).__name__)
         # A short transaction for the checks; it is closed again BEFORE any model call, so no
         # database transaction (and pooled connection) is held while the model thinks.
         with open_ctx() as ctx:
@@ -248,7 +254,7 @@ def _run(
                     "document_ids": document_ids or [],
                 }
             elif goal_id is not None:
-                graph_input = Command(resume={"approved": True, "goal_id": goal_id})
+                graph_input = Command(resume={"approved": True, "goal_id": goal_id, "booked": booked})
             else:
                 graph_input = _resume_command(graph, config, resume)
             for event, data in _stream(open_ctx, graph, graph_input, config):

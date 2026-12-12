@@ -42,6 +42,7 @@ from app.repositories import (
     photo_cache_repository,
     step_repository,
     user_repository,
+    work_session_repository,
 )
 from app.schemas.chat_schemas import (
     BudgetOut,
@@ -409,6 +410,23 @@ def _feasibility(ctx: UserContext, draft: dict[str, Any], outcome: ScheduleOutco
         busy_minutes_by_day=busy,
         clashes=draft.get("clashes") or [],
     )
+
+
+def booked_summary(ctx: UserContext, goal_id: uuid.UUID) -> dict[str, Any]:
+    """What an approved plan booked, from the database, for the chat's "Done!" reply: the plan's
+    title, how many sessions and minutes, the first and last session (the user's clock)."""
+    goal = goal_repository.get_goal(ctx.db, goal_id)
+    rows = work_session_repository.list_goal_sessions(ctx.db, ctx.user_id, goal_id, ctx.now())
+    out: dict[str, Any] = {"title": goal.title if goal else "", "sessions": len(rows)}
+    if rows:
+        first, first_title = rows[0]
+        out |= {
+            "minutes": sum(int((s.ends_at - s.starts_at).total_seconds() // 60) for s, _ in rows),
+            "first_at": first.starts_at.astimezone(ctx.tz).isoformat(),
+            "first_title": first_title,
+            "last_at": rows[-1][0].starts_at.astimezone(ctx.tz).isoformat(),
+        }
+    return out
 
 
 def approve_plan(

@@ -23,6 +23,7 @@ so nothing is ever booked without the user's tap (approval_mode "ask").
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage
@@ -158,6 +159,26 @@ def _confirmed_unsafe(deps: Any, plan_prompt: str) -> bool:
     return verdict.verdict in UNSAFE_VERDICTS
 
 
+def done_message(booked: Mapping[str, Any] | None) -> str:
+    """What was booked, in numbers from the database (services/plan_service.py booked_summary), never
+    from the model: the plan, how many sessions and hours, from when to when, and what comes first."""
+    if not booked or not booked.get("sessions"):
+        return DONE_MESSAGE
+    count, minutes = int(booked["sessions"]), int(booked.get("minutes") or 0)
+    first, last = datetime.fromisoformat(booked["first_at"]), datetime.fromisoformat(booked["last_at"])
+    hours, rest = divmod(minutes, 60)
+    total = f"{hours} h {rest} min" if hours and rest else (f"{hours} h" if hours else f"{rest} min")
+    span = (
+        f"on {first:%a %d %b}" if first.date() == last.date() else f"from {first:%a %d %b} to {last:%a %d %b}"
+    )
+    return (
+        f"Done! “{booked.get('title', 'Your plan')}” is in your calendar: {count} session"
+        f"{'s' if count != 1 else ''}, {total} in all, {span}. First up: “{booked.get('first_title', '')}” "
+        f"on {first:%a %d %b} at {first:%H:%M}. You can move any session in Calendar, and I'll keep "
+        "the order."
+    )
+
+
 def fix_only(draft: Mapping[str, Any], out: CriticOutput) -> list[int]:
     """The steps a revision may change: the Critic's failing steps plus steps without a source. Empty
     means the whole plan (an essential step missing, broken order): then everything may change."""
@@ -185,7 +206,8 @@ def await_approval(state: PilotState) -> dict[str, Any]:
     )
     reply = reply if isinstance(reply, dict) else {}
     if reply.get("approved") and reply.get("goal_id"):
-        return {"goal_id": str(reply["goal_id"]), "phase": "done", "messages": [AIMessage(DONE_MESSAGE)]}
+        text = done_message(reply.get("booked"))
+        return {"goal_id": str(reply["goal_id"]), "phase": "done", "messages": [AIMessage(text)]}
     changed = reply.get("answers")
     if isinstance(changed, dict) and changed:
         answers = {**state.get("answers", {}), **{str(k): str(v) for k, v in changed.items()}}

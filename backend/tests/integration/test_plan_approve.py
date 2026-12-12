@@ -126,3 +126,15 @@ def test_an_approved_trip_puts_each_day_on_its_real_date(ctx):
     ]
     sessions = work_session_repository.list_goal_sessions(ctx.db, ctx.user_id, goal_id, ctx.now())
     assert sessions and all(s.starts_at.astimezone(ctx.tz).date() < start for s, _ in sessions)  # prep only
+
+
+def test_the_booked_summary_counts_the_sessions_the_approval_wrote(ctx):
+    """The chat's "Done!" reply quotes these numbers (critic_agent.done_message)."""
+    from app.repositories import work_session_repository
+
+    goal_id = plan_service.approve_plan(ctx, _draft(), _answers(ctx), [])
+    rows = work_session_repository.list_goal_sessions(ctx.db, ctx.user_id, goal_id, ctx.now())
+    out = plan_service.booked_summary(ctx, goal_id)
+    assert out["sessions"] == len(rows) > 0
+    assert out["minutes"] == sum(int((s.ends_at - s.starts_at).total_seconds() // 60) for s, _ in rows)
+    assert out["first_title"] == rows[0][1] and out["first_at"].endswith("+05:30")
