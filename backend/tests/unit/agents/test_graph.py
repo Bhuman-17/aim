@@ -768,6 +768,13 @@ def test_sick_on_named_days_moves_those_days_not_just_today():
     assert "Nothing is planned on Fri 04 Dec" in last_reply(say(graph, config, "I'm off Friday, clear it"))
 
 
+def test_days_it_cannot_read_are_asked_about_and_nothing_is_cleared():
+    replanner = FakeReplanner(_change())
+    graph, config, _ = run_replan("clear_today", replanner)
+    reply = last_reply(say(graph, config, "I'm unwell this week except Friday, move my sessions"))
+    assert reply.startswith("Which days should I clear?") and replanner.calls == []
+
+
 def test_missed_days_are_re_spread_and_a_deadline_at_risk_is_named():
     graph, config, _ = run_replan("missed", FakeReplanner(_change(unplaced=30)))
     reply = last_reply(say(graph, config, "I missed two days, what now?"))
@@ -957,7 +964,7 @@ def test_the_time_offered_for_an_overlap_avoids_the_calendar_too():
     replanner.calendar = {tomorrow: [("Office", "09:30", "18:00")]}
     graph, config = run_busy(events, replanner)
     reply = last_reply(say(graph, config, "Tomorrow review 4-5 and a call 4:30-5"))
-    assert "Want it right after, 18:00-18:30?" in reply and "17:00-17:30" not in reply
+    assert "The next free time is 18:00-18:30." in reply and "17:00-17:30" not in reply
 
 
 def test_a_busy_time_without_a_clash_or_a_valid_time_says_so():

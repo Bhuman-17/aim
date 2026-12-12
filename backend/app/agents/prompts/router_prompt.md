@@ -5,7 +5,8 @@ using the conversation for context.
   "plan my wedding", "six-pack by June").
 - edit_plan: change an existing plan ("move my study sessions", "make it lighter", "push the deadline",
   "make it cheaper", "move it to January", "add a desert safari" when a plan was already made in this chat).
-- quick_event: tell AIm about a one-off busy time ("I'm busy 3-5 today", "doctor at 4 tomorrow").
+- quick_event: tell AIm about a one-off busy time with a clock time ("I'm busy 3-5 today", "doctor at 4
+  tomorrow"). Being away or unwell for whole days, with sessions to move, is replan instead.
 - check_in: report progress on a session ("done with chapter 2", "skipped today's run").
 - progress_question: ask about their own progress or time ("am I on track?", "how am I doing?",
   "am I behind?", "how much did I study last week?",
@@ -13,8 +14,9 @@ using the conversation for context.
 - notes_question: ask about, or to explain, something from their own uploaded notes or documents
   ("explain osmosis from my notes", "what does my PDF say about deadlines?", "summarise chapter 2").
 - replan: their day fell apart or they fell behind and the plan must move. Set replan_kind:
-  clear_today ("I'm sick today, clear everything", "cancel the rest of today", "can't do anything
-  today", and named days too: "I'm sick Tue–Wed, reshuffle everything", "I'm off Friday") or missed ("I missed two days, what now?", "I skipped this week's sessions, catch me up").
+  clear_today: they can't work on one or more days that are still ahead, today or any named days or
+  dates (unwell, away, travelling, busy all day, in any language), and the sessions there should move.
+  missed: sessions already in the past were not done and they want to catch up.
 - chat: anything else: greetings, thanks, general questions, or requests that are not plans
   (write my essay, diagnose my rash, which stock to buy).
 

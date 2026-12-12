@@ -194,3 +194,41 @@ def test_hours_a_week_are_read_as_a_weekly_limit(facts, said, expected):
     from app.skills.time_preference import weekly_minutes
 
     assert weekly_minutes(facts, [said]) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "end", "exact"),
+    [
+        ("After 7 pm", 19, 23, False),
+        ("between 6 and 8 pm", 18, 20, False),
+        ("7 am - 9 am", 7, 9, False),
+        ("before 9 am", 5, 9, False),
+        ("dopahar 2 baje", 14, 16, True),
+        ("raat 9 baje", 21, 23, True),
+    ],
+)
+def test_after_before_ranges_and_hindi_day_parts(text, start, end, exact):
+    window = parse_window(text)
+    assert (window.start, window.end, window.exact) == (time(start), time(end), exact)
+
+
+@pytest.mark.parametrize("text", ["not mornings", "anything but evenings", "never at night", "raat 12 baje"])
+def test_a_refused_part_of_the_day_or_midnight_is_no_window(text):
+    assert parse_window(text) is None
+
+
+def test_a_tapped_answer_counts_whatever_prefix_its_question_id_has():
+    # reviewer round 2, P1-1: the clarifier's ids are "q1_time_of_day"; the tap never reached the scheduler
+    assert window_from({"q1_time_of_day": "Evening"}).start == time(17)
+    assert window_from({"q2_preferred_time": "After 7 pm"}).start == time(19)
+
+
+def test_an_events_time_the_extractor_copied_is_not_the_session_time():
+    # reviewer round 2, P1-2: an exam's 10 am became the study time
+    said = ["My licence exam is on 22 Dec at 10 am, I can only study after 8 pm"]
+    assert window_from({"time": "10:00"}, {}, said).start == time(20)
+    assert window_from({"time_of_day": "10 am"}, {}, said).start == time(20)
+    assert window_from({"schedule": "office 10 am to 7 pm"}) is None
+    assert window_from({}, {"routine": "sleeps at 11 pm"}) is None
+    assert window_from({"time_of_day": "7 pm"}, {}, ["gym after office at 7 pm"]).start == time(19)
+    assert window_from({"time_of_day": "6 am"}, {}, ["I want to work out at 6 am"]).start == time(6)

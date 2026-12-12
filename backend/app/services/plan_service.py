@@ -62,7 +62,7 @@ from app.skills.photo_query import MAX_DAY_PHOTOS, day_photo_query
 from app.skills.plan_inputs import PlanInputs, Shape, parse_plan_inputs, scheduling_shape
 from app.skills.priority_score import Importance, Priority, calculate_priority_score
 from app.skills.routine_planner import place_routine, progression
-from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps
+from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps, usable_minutes
 from app.skills.time_block import TimeBlock
 from app.skills.time_preference import TimeWindow, apply_window
 from app.skills.trip_extras import trip_day_dates
@@ -147,7 +147,7 @@ def compute_schedule(
         rules = replace(rules, daily_minutes=caps, max_sessions_per_day=most)
     if draft.get("weekly_minutes"):  # "about 15 hours a week"
         rules = replace(rules, weekly_minutes=int(draft["weekly_minutes"]))
-    available = sum(slot.minutes for slot in free_slots)
+    available = usable_minutes(free_slots, rules)
 
     if inputs.shape == Shape.ROUTINE:
         assert inputs.weeks is not None and inputs.sessions_per_week is not None

@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.skills.days_off import days_off
+from app.skills.days_off import days_off, unclear_days
 
 WED = date(2026, 12, 9)  # a Wednesday
 
@@ -76,3 +76,37 @@ def test_a_day_about_something_else_is_not_a_day_off(text, expected):
 )
 def test_spans_lists_and_weeks(text, first, last):
     assert days_off(text, WED) == (first, last)
+
+
+@pytest.mark.parametrize(
+    ("text", "first", "last"),
+    [
+        ("I was ill on Monday and still feel weak. Clear today's sessions", WED, WED),
+        ("not well, I'll be back on Monday", WED, date(2026, 12, 13)),
+        ("off 15-17 Dec, reshuffle", date(2026, 12, 15), date(2026, 12, 17)),
+        ("travelling from the 15th to the 17th", date(2026, 12, 15), date(2026, 12, 17)),
+        ("away 30 Dec to 2 Jan", date(2026, 12, 30), date(2027, 1, 2)),
+        ("can't work on 20 December", date(2026, 12, 20), date(2026, 12, 20)),
+        ("kal aur parso bimar rahunga", date(2026, 12, 10), date(2026, 12, 11)),
+        ("away this weekend", date(2026, 12, 12), date(2026, 12, 13)),
+        ("off from Friday for 3 days", date(2026, 12, 11), date(2026, 12, 13)),
+    ],
+)
+def test_dates_hindi_days_weekends_and_coming_back(text, first, last):
+    assert days_off(text, WED) == (first, last)
+
+
+@pytest.mark.parametrize(
+    "text", ["Except Friday I'm away this week", "I'm ill but Friday is fine", "I'm off Tue and Thu"]
+)
+def test_days_that_cannot_be_read_safely_are_asked_about_not_guessed(text):
+    assert days_off(text, WED) is None and unclear_days(text)
+
+
+def test_a_plain_clear_my_day_is_not_unclear():
+    for text in (
+        "I'm ill, clear everything",
+        "cancel the rest of today",
+        "I've been sick for 3 days, clear it",
+    ):
+        assert days_off(text, WED) == (WED, WED) or not unclear_days(text)

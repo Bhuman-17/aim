@@ -103,7 +103,7 @@ def schedule_steps(
     slots = sorted(slot for slot in free_slots if slot.start < deadline)
     result = ScheduleResult(
         needed_minutes=sum(step.minutes for step in steps),
-        available_minutes=sum(_clip_to_deadline(slot, deadline).minutes for slot in slots),
+        available_minutes=usable_minutes([_clip_to_deadline(slot, deadline) for slot in slots], rules),
     )
     sessions_per_day: dict[date, int] = {}
     minutes_per_day: dict[date, int] = {}
@@ -168,6 +168,22 @@ def _place_one_session(
             used[start.date()] = used.get(start.date(), 0) + length
             return booked
     return None
+
+
+def usable_minutes(free_slots: list[TimeBlock], rules: SchedulingRules) -> int:
+    """The free time the user is willing to use: each day cut to their daily limit (rule 6) and each
+    week to their weekly one (rule 8). The honest base for "does it fit?"."""
+    per_day: dict[date, int] = {}
+    for slot in free_slots:
+        per_day[slot.start.date()] = per_day.get(slot.start.date(), 0) + slot.minutes
+    per_week: dict[date, int] = {}
+    for day, minutes in per_day.items():
+        cap = (rules.daily_minutes or {}).get(day.weekday())
+        monday = day - timedelta(days=day.weekday())
+        per_week[monday] = per_week.get(monday, 0) + (minutes if cap is None else min(minutes, cap))
+    if rules.weekly_minutes is None:
+        return sum(per_week.values())
+    return sum(min(minutes, rules.weekly_minutes) for minutes in per_week.values())
 
 
 def _used_that_week(used: Mapping[date, int], day: date) -> int:

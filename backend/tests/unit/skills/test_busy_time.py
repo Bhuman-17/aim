@@ -106,3 +106,15 @@ def test_minutes_past_59_offer_the_real_time():
         parse_hhmm("19:75")
     assert "19:75 isn't a real time" in str(error.value)
     assert "20:15" in str(error.value)
+
+
+def test_two_held_back_blocks_are_never_offered_the_same_time() -> None:
+    day = date(2026, 12, 13)
+    a = Block("A", day, time(10), time(11))
+    b = Block("B", day, time(10, 30), time(11, 30))
+    c = Block("C", day, time(10, 45), time(11, 45))
+    _, moved = overlap_fixes([a, b, c])
+    assert [fix for _, _, fix in moved] == [
+        Block("B", day, time(11), time(12)),
+        Block("C", day, time(12), time(13)),
+    ]

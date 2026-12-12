@@ -154,3 +154,12 @@ def test_a_weekly_minutes_cap_is_never_exceeded_and_the_rest_goes_to_the_next_we
         week = s.block.start.isocalendar().week
         weeks[week] = weeks.get(week, 0) + s.block.minutes
     assert list(weeks.values()) == [270, 230] and result.fits  # the last session of week 1 is 30 min
+
+
+def test_usable_time_is_the_free_time_within_the_users_own_limits():
+    from app.skills.scheduler import usable_minutes
+
+    slots = [evening(d) for d in range(7)]  # 4 free hours every evening, Monday to Sunday
+    assert usable_minutes(slots, SchedulingRules()) == 7 * 240
+    assert usable_minutes(slots, SchedulingRules(daily_minutes={d: 120 for d in range(7)})) == 7 * 120
+    assert usable_minutes(slots, SchedulingRules(weekly_minutes=600)) == 600

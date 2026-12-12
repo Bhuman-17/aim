@@ -40,6 +40,24 @@ _EVENT_WORDS = re.compile(
     r"bed|close|open)s?\b",
     re.I,
 )
+# words that look like an event but only place the session ("after office", "before class", "work out")
+_NOT_AN_EVENT = re.compile(
+    r"\b(?:after|before)\s+(?:my\s+|the\s+)?(?:work|office|college|school|class|shift|waking up|bed)\b"
+    r"|\bwork(?:ing)?[\s-]?outs?\b",
+    re.I,
+)
+_OWN_CUE = re.compile(
+    r"\b(?:study|studying|padhai|practi[cs]e|train|exercise|gym|run|yoga|meditate|read|free|available|"
+    r"sessions?|only)\b",
+    re.I,
+)
+_REFUSED = re.compile(r"\b(?:not|never|no|avoid|except|anything but|don't|dont|can't|cant|nahi)\b", re.I)
+_SPAN = re.compile(
+    r"\b(?P<h1>\d{1,2})(?::(?P<m1>\d{2}))?\s*(?P<a1>am|pm|baje)?\s*(?:-|–|to|and|se)\s*"
+    r"(?P<h2>\d{1,2})(?::(?P<m2>\d{2}))?\s*(?P<a2>am|pm|baje)\b",
+    re.I,
+)
+EARLIEST, LATEST = time(5, 0), time(23, 0)
 # what may stand beside a time in a clause that is only a time ("at 6 am daily please")
 _TIME_FILLER = re.compile(
     r"\b(at|around|about|by|from|in|the|every|each|day|daily|roz|har|din|morning|evening|afternoon|night|"
@@ -86,66 +104,118 @@ class TimeWindow:
 
 
 def parse_window(text: str) -> TimeWindow | None:
-    """A clock time ("6 am", "06:30", "subah 6 baje", "7 pm") or a part of the day ("mornings")."""
+    """A clock time ("6 am", "06:30", "subah 6 baje"), a span ("between 6 and 8 pm", "after 7 pm",
+    "before 9 am") or a part of the day ("mornings"). A refusal ("not mornings") is no window."""
     low = f" {text.lower().strip()} "
+    if _REFUSED.search(low):
+        return None
+    if found := _SPAN.search(low):
+        start = _hour(found["h1"], found["m1"], found["a1"] or found["a2"], low)
+        end = _hour(found["h2"], found["m2"], found["a2"], low)
+        if start and end and start >= end and not found["a1"]:  # "11 to 1 pm" starts in the morning
+            start = _hour(found["h1"], found["m1"], "am", low)
+        if start and end and start < end:
+            return TimeWindow(start, end, label=f"{start:%H:%M}-{end:%H:%M}")
+        return None
     clock = _clock_time(low)
     if clock is not None:
-        end_hour = min(23, clock.hour + EXACT_SPAN_HOURS)
-        return TimeWindow(clock, time(end_hour, clock.minute), exact=True, label=clock.strftime("%H:%M"))
-    for words, start, end in PARTS:
+        if re.search(r"\b(?:after|post|baad)\b", low):
+            return TimeWindow(clock, LATEST, label=f"after {clock:%H:%M}") if clock < LATEST else None
+        if re.search(r"\b(?:before|by|pehle)\b", low):
+            return TimeWindow(EARLIEST, clock, label=f"before {clock:%H:%M}") if clock > EARLIEST else None
+        if not EARLIEST <= clock < LATEST:
+            return None  # midnight or the small hours: no session is booked then
+        end = min(time(min(23, clock.hour + EXACT_SPAN_HOURS), clock.minute), time(23, 59))
+        return TimeWindow(clock, end, exact=True, label=clock.strftime("%H:%M"))
+    for words, start_hour, end_hour in PARTS:
         if any(f" {w.strip()} " in low or f" {w.strip()}," in low or f" {w.strip()}." in low for w in words):
-            return TimeWindow(time(start), time(end), label=words[0])
+            return TimeWindow(time(start_hour), time(end_hour), label=words[0])
     return None
 
 
 def _clock_time(low: str) -> time | None:
     for match in _CLOCK.finditer(low):
-        hour, minute = int(match["h"]), int(match["m"] or 0)
-        ampm = (match["ampm"] or "").replace(".", "").lower()
-        if not ampm and match["m"] is None:
+        if not match["ampm"] and match["m"] is None:
             continue  # a bare number ("3 days") is not a time
-        if hour > 23 or minute > 59:
-            continue
-        if ampm == "pm" and hour < 12:
-            hour += 12
-        elif ampm == "am" and hour == 12:
-            hour = 0
-        elif ampm == "baje":
-            # "subah 6 baje" = 06:00; "shaam 6 baje" = 18:00; "raat 9 baje" = 21:00
-            if any(w in low for w in ("shaam", "sham", "raat")) and hour < 12:
-                hour += 12
-        return time(hour, minute)
+        found = _hour(match["h"], match["m"], match["ampm"], low)
+        if found is not None:
+            return found
     return None
 
 
-def _only_a_time(clause: str) -> bool:
-    """One clock time and filler words, nothing else."""
+def _hour(h: str, m: str | None, ampm: str | None, low: str) -> time | None:
+    hour, minute = int(h), int(m or 0)
+    part = (ampm or "").replace(".", "").lower()
+    if hour > 23 or minute > 59:
+        return None
+    if part == "pm" and hour < 12:
+        hour += 12
+    elif part == "am" and hour == 12:
+        hour = 0
+    elif part == "baje" and hour <= 12:
+        # "subah 6 baje" = 06:00; "dopahar 2 baje" = 14:00; "shaam 6 baje" = 18:00; "raat 12 baje" = 00:00
+        if re.search(r"\braat\b", low):
+            hour = 0 if hour == 12 else hour + 12 if hour >= 7 else hour
+        elif re.search(r"\b(?:shaam|sham|dopahar)\b", low) and hour < 12 and hour != 11:
+            hour += 12
+    return time(hour, minute)
+
+
+def _about_something_else(text: str) -> bool:
+    """The text names a fixed event or a daily habit; "after office" and "work out" don't count."""
+    return bool(_EVENT_WORDS.search(_NOT_AN_EVENT.sub(" ", text)))
+
+
+def _own_time(clause: str) -> bool:
+    """A clause whose one clock time is for the sessions: only a time ("at 6 am daily"), or a time next
+    to a word for being free or doing the work ("I can only study after 8 pm")."""
+    if _about_something_else(clause) or re.search(r"\b(?:till|until|tak)\b", clause, re.I):
+        return False
     if _clock_time(f" {clause.lower()} ") is None:
         return False
     rest = _TIME_FILLER.sub(" ", _CLOCK.sub(" ", clause, count=1))
-    return not re.search(r"\w", rest)
+    return not re.search(r"\w", rest) or bool(_OWN_CUE.search(clause))
+
+
+def _clauses(texts: list[str] | None) -> list[str]:
+    return [c for t in texts or [] for c in _CLAUSE.split(t) if c.strip()]
+
+
+def _is_an_events_time(value: str, clauses: list[str]) -> bool:
+    """The extractor copied the time of an exam, class or flight: the user said that clock time, and
+    only in clauses about such an event."""
+    clock = _clock_time(f" {value.lower()} ")
+    if clock is None:
+        return False
+    said = [c for c in clauses if _clock_time(f" {c.lower()} ") == clock]
+    return bool(said) and all(_about_something_else(c) for c in said)
 
 
 def window_from(
     facts: dict[str, str], memory: dict[str, str] | None = None, texts: list[str] | None = None
 ) -> TimeWindow | None:
     """The user's words in this chat win; a saved preference ("prefers mornings") is the fallback.
-    `texts` (the user's own messages) cover a time the extractor dropped ("subah 6 baje", G060). Only a
-    clause that is nothing but ONE clock time counts, in a message about no fixed event or habit: "I
-    sleep at 11 pm" or "college 9 am to 4 pm" never becomes the session time."""
+    Fact keys count with or without the clarifier's question prefix ("q1_time_of_day").
+    `texts` (the user's own messages) do two things: a fact whose time they only said about an exam,
+    class or flight is not the session time, and a time the extractor dropped ("subah 6 baje", G060)
+    is read from a clause that is clearly about the sessions."""
+    clauses = _clauses(texts)
+    named = {re.sub(r"^q\d+_", "", key): str(value) for key, value in facts.items() if value}
     for key in FACT_KEYS:
-        if facts.get(key):
-            found = parse_window(str(facts[key]))
+        value = named.get(key)
+        if value and not _about_something_else(value) and not _is_an_events_time(value, clauses):
+            found = parse_window(value)
             if found:
                 return found
-    for text in texts or []:
-        if _EVENT_WORDS.search(text):
-            continue
-        for clause in _CLAUSE.split(text):
-            if _only_a_time(clause):
-                return parse_window(clause)
+    habit = any(_about_something_else(t) for t in texts or [])
+    for clause in clauses:
+        # in a message that also names an event, a bare time ("college hai, subah 9 baje") is its time
+        if _own_time(clause) and (not habit or _OWN_CUE.search(clause)):
+            found = parse_window(clause)
+            if found:
+                return found
     for key, value in (memory or {}).items():
-        if any(h in f"{key} {value}".lower() for h in MEMORY_HINTS):
+        if any(h in f"{key} {value}".lower() for h in MEMORY_HINTS) and not _about_something_else(str(value)):
             found = parse_window(str(value))
             if found:
                 return found

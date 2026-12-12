@@ -134,7 +134,7 @@ def _overlap(block: Block, hit: Block, fix: Block | None) -> str:
     if fix is None:
         return f"{text} Which time should I use for it?"
     return (
-        f"{text} Want it right after, {fix.start:%H:%M}-{fix.end:%H:%M}? Say “{block.title} "
+        f"{text} The next free time is {fix.start:%H:%M}-{fix.end:%H:%M}. Say “{block.title} "
         f"{fix.day:%a} {fix.start:%H:%M} to {fix.end:%H:%M}” and I'll add it."
     )
 

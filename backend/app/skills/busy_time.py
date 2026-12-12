@@ -119,7 +119,13 @@ def overlap_fixes(
         else:
             held.append((block, hit))
     taken = [*keep, *calendar]
-    return keep, [(block, hit, _next_free(block, taken)) for block, hit in held]
+    out = []
+    for block, hit in held:
+        fix = _next_free(block, taken)
+        if fix is not None:
+            taken.append(fix)  # two held-back blocks are never offered the same time
+        out.append((block, hit, fix))
+    return keep, out
 
 
 def _next_free(block: Block, taken: list[Block]) -> Block | None:

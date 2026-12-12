@@ -26,7 +26,7 @@ from langchain_core.runnables import RunnableConfig
 
 from app.agents.common import deps_from
 from app.agents.state import PilotState
-from app.skills.days_off import days_off
+from app.skills.days_off import days_off, unclear_days
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,10 @@ NOTHING_TODAY = "Nothing else is planned for today, so there's nothing to move."
 NOTHING_MISSED = (
     "I don't see any missed sessions in the last week, so your plan stands. If you skipped one, mark it "
     "as missed in Calendar and I'll find new time for it."
+)
+WHICH_DAYS = (
+    "Which days should I clear? Tell me the first and the last one, like “Tue to Thu” or “3 to 5 Jan”, "
+    "and I'll find new times for everything on them."
 )
 REST = "Rest well."
 UNWELL_WORDS = ("sick", "ill", "unwell", "fever", "not feeling well", "migraine", "injured")
@@ -50,6 +54,8 @@ def replan(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         return _say(NO_REPLANNER)
     try:
         days = days_off(said, deps.today) if kind != "missed" else None
+        if kind != "missed" and days is None and unclear_days(said):
+            return _say(WHICH_DAYS)  # never clear a day the user didn't mean (reviewer round 2)
         if days and days != (deps.today, deps.today):
             kind = "days"
             change = deps.replanner.clear_days(days[0].isoformat(), days[1].isoformat())
