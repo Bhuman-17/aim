@@ -4,6 +4,35 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Deployed: `night/2026-12-11` → `main` (c13512d), 12 Dec 2026 09:16 IST
+
+- **Merge:** fast-forward of `main` to c13512d, pushed. Render was live with the new API at 09:16:26
+  (`/goals/{id}/trip` answers 401, where the old code gave 404). Vercel served a new web build
+  (`index-BtaNOIgI.js`). Render env was already set by the owner (critic = `gpt-5.4-mini`, the same as `.env`).
+- **Production database:** 0022 (migrated before the merge, see the entry below; backup `aim-prod-backup-0018.sql`).
+- **Smoke:** `./scripts/smoke.sh https://aim-api-qu7c.onrender.com https://aim-six-psi.vercel.app` → **21/21 PASS**.
+- **Live checks with the public demo account** (read-only, role `demo`):
+  - `/me` 200 (`teams_enabled: false`), `/goals` 200 (3 demo goals), each in ~0.2 s.
+  - **Insights** `/progress` 200, with the v2 fields (areas, balance, streak, best_streak, check-in, weeks).
+  - **Library** `/documents` 200 (the demo has no documents).
+  - **Admin/Operations** `/admin/slo-report` and `/admin/review-queue` give 403 for a non-admin, which is correct.
+  - **Plan request:** 403 "This is a read-only demo", by design. **Not checked by Claude:** a live plan
+    and the Operations page need a signed-in real or admin account.
+    → **Owner to check:** one plan in the app and Operations → SLOs (it should show `night11-gpt54`, 11 PASS).
+
+### Day run 12 Dec: to do
+1. **Stable e2e.** In each full QA run, 1 of 94 tests fails, a different one each time, and it passes alone:
+   - WebKit "browser has been closed" during the axe check;
+   - `phone-a11y /you` element not found;
+   - a `legal.spec` page-load timeout.
+
+   Target: 3 full runs in a row all green. Try retries (1, WebKit only, reported as flaky not hidden), 1 WebKit worker, and look for the slow page loads.
+2. **Plan p95 ≤ 30 s.** The local check took 42 s for one routine plan including the Critic's check. The
+   eval p95 was 22.3 s, but on `gpt-5.4-nano` for the Critic; production uses `gpt-5.4-mini` for the Critic.
+   Measure the time per step (Langfuse), then decide on the Critic model/effort and the planner effort.
+
+---
+
 ## Production prep for `night/2026-12-11`, 12 Dec 2026 morning (stopped before the merge)
 
 1. **Local models:** `.env` has `LLM_MODEL_SMART`/`FAST=gpt-5.4-mini`, `LLM_MODEL_CRITIC=gpt-5.4-mini`
@@ -373,10 +402,6 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
 
 ### Next action
 
-**First, set the model env vars**: `gpt-5-mini` is retired, so production chat fails until
-`LLM_MODEL_SMART`/`LLM_MODEL_FAST=gpt-5.4-mini`, `LLM_MODEL_CRITIC=gpt-5.4-nano` and `LLM_CRITIC_EFFORT=none`
-are set on Render (and in the root `.env`). Then:
-1. Run migrations 0019 → 0022 on production. Production is at 0018 (11 Dec evening); check `alembic current` first.
-2. Review and merge `night/2026-12-10` and then `night/2026-12-11`.
-3. Deploy, then run `./scripts/smoke.sh`.
-4. Next work: detail pick-up (72%) and the G018 crash-diet verdict (see the morning summary at the top).
+`main` = c13512d is live (Render + Vercel), and production is at 0022. **Owner:** check one live plan and
+Operations → SLOs. **Day run 12 Dec:** stable e2e (3 green full runs) and plan p95 ≤ 30 s. See
+"Day run 12 Dec: to do" at the top. After that: detail pick-up (72%) and the G018 crash-diet verdict.
