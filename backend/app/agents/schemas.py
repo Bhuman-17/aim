@@ -169,6 +169,14 @@ class CurriculumOutput(BaseModel):
     summary: str = Field(description="2-3 friendly sentences explaining the plan")
 
 
+class HotelNames(BaseModel):
+    names: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Names of individual hotels, copied letter for letter from the search results",
+    )
+
+
 class CriticOutput(BaseModel):
     approved: bool
     must_revise: bool = Field(

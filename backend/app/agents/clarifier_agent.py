@@ -50,6 +50,7 @@ from app.skills.memory_rules import DEPARTURE_QUESTION, ORIGIN_KEYS, already_kno
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.question_filter import asks_known, question_cap
 from app.skills.stated_answers import date_conflict, prefill
+from app.skills.stay_rules import BUDGET_ID, BUDGET_QUESTION, is_stay
 from app.skills.typed_answers import DATE_IDS, UNREADABLE_DATE, settle
 
 
@@ -137,6 +138,10 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             model_questions = [ORIGIN_QUESTION] + [
                 q for q in model_questions if not DEPARTURE_QUESTION.search(q["text"])
             ]
+        if needs_stay_budget(state, extracted, answers):  # "book a hotel": always how much a night
+            model_questions = [BUDGET_QUESTION] + [
+                q for q in model_questions if "budget" not in f"{q['id']} {q['text']}".lower()
+            ]
 
     first_ids = {q["id"] for q in first}
     fixed = [
@@ -161,8 +166,8 @@ def _extras_to_offer(
     """After round 1 was answered: the optional extras, once, minus anything known by now."""
     if state.get("extras_offered") or not state.get("questions_asked"):
         return []
-    known = {k.lower() for k in [*facts, *answers]}
-    return [q for q in state.get("extra_questions", []) if q["id"].split("_", 2)[-1].lower() not in known]
+    keys = ((q, q["id"].split("_", 2)[-1]) for q in state.get("extra_questions", []))
+    return [q for q, key in keys if not asks_known(key, key, facts, answers)]
 
 
 # The app adds its own "Other" box to every model question; the model's copy would show twice (E14 bug 2).
@@ -211,6 +216,13 @@ def needs_origin(playbooks: list[Any], extracted: dict[str, str], answers: dict[
     if not any(p.name == "travel" for p in playbooks) or not extracted.get("destination"):
         return False
     return not any(extracted.get(k) or answers.get(k) for k in ORIGIN_KEYS)
+
+
+def needs_stay_budget(state: PilotState, extracted: dict[str, str], answers: dict[str, str]) -> bool:
+    """A hotel goal without any budget yet (said, or answered earlier)."""
+    said = [str(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)]
+    known = any("budget" in k.lower() and v for k, v in {**extracted, **answers}.items())
+    return is_stay(said[-1:], state.get("playbooks") or []) and not known and BUDGET_ID not in answers
 
 
 def ask_questions(state: PilotState, config: RunnableConfig) -> dict[str, Any]:

@@ -32,6 +32,7 @@ FRESH_GOAL: dict[str, Any] = {
     "answers": {},
     "extracted": {},
     "sources": [],
+    "hotels": [],
     "draft": None,
     "revision_note": "",
     "revisions": 0,

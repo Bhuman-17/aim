@@ -12,7 +12,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.skills.budget import parse_inr, split, stated_budget
+from app.skills.budget import is_per_night, parse_inr, split, stated_budget, with_answered_budget
 
 
 @pytest.mark.parametrize(
@@ -73,3 +73,16 @@ def test_a_range_shares_its_unit():
     assert inr_range("₹1 to 2 lakh") == (100_000, 200_000)
     assert inr_range("5000 total") == (5_000, 5_000)
     assert inr_range("no idea") is None
+
+
+def test_a_budget_given_in_an_answer_is_used():
+    """Production, 12 Dec 2026: a budget typed into an optional answer was ignored."""
+    facts = {"destination": "Bangalore"}
+    asked = with_answered_budget(facts, {"budget_per_night_inr": "₹3-7k a night"})
+    assert asked["budget_per_night_inr"] == "₹3-7k a night" and is_per_night(asked)
+    typed = with_answered_budget(facts, {"q1_x_food": "Breakfast, and keep it under 8k a night"})
+    assert stated_budget(typed) == (8000, False) and is_per_night(typed)
+    total = with_answered_budget({"budget_inr": "5000"}, {"q1_x_stay": "rs 20000 total"})
+    assert stated_budget(total) == (20000, False) and not is_per_night(total)
+    for plain in ("2 guests", "5 km away", "Wi-Fi, Pool", "not sure", "room 12"):
+        assert with_answered_budget(facts, {"q1_other": plain}) == facts

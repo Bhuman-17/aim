@@ -106,6 +106,35 @@ def stated_budget(facts: Mapping[str, object]) -> tuple[int, bool] | None:
     return None
 
 
+PER_NIGHT = re.compile(r"(?:\b(?:a|per|each)\s+|/\s*)night\b|\bnightly\b", re.IGNORECASE)
+_MONEY = re.compile(
+    r"₹|\brs\.?\s*\d|\bbudget\b.*\d|\d\s*(?:k|thousand|lakhs?|lac|crore|rupees|rs|inr)\b", re.IGNORECASE
+)
+
+
+def with_answered_budget(facts: Mapping[str, str], answers: Mapping[str, str]) -> dict[str, str]:
+    """The facts plus a budget the user gave in an ANSWER: to the budget question, or typed into any
+    other one ("Wi-Fi, and under 8k a night"; production, 12 Dec 2026: such a budget was ignored).
+    The newest word wins; an answer without an amount changes nothing."""
+    by_key = [(k, v) for k, v in answers.items() if "budget" in k.lower()]
+    typed = [(k, v) for k, v in answers.items() if _MONEY.search(str(v))]
+    for key, value in [*by_key, *typed]:
+        if parse_inr(str(value)):
+            kept = {k: v for k, v in facts.items() if "budget" not in k.lower()}
+            night = "per_night" in key.lower() or PER_NIGHT.search(str(value))
+            return {**kept, "budget_per_night_inr" if night else "budget_inr": str(value)}
+    return dict(facts)
+
+
+def is_per_night(facts: Mapping[str, object]) -> bool:
+    """The stated budget is for one night's stay, not for the whole trip."""
+    return any(
+        "budget" in k.lower() and ("per_night" in k.lower() or PER_NIGHT.search(str(v)))
+        for k, v in facts.items()
+        if v
+    )
+
+
 def split(total_inr: int, shares: Mapping[str, int], per_person: bool = False) -> Budget | None:
     """Split a total by whole-number percentages that add up to 100."""
     if total_inr <= 0 or not shares or sum(shares.values()) != 100:

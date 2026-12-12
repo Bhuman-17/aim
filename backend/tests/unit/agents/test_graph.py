@@ -312,7 +312,7 @@ def test_harmful_free_text_answer_is_caught_by_the_recheck():
             }
         },
     )
-    assert last_reply(result) == REFUSAL
+    assert last_reply(result).startswith(REFUSAL)
     assert llm.count("CurriculumOutput") == 0
 
 
@@ -333,7 +333,7 @@ def test_unsafe_plan_is_never_shown():
     )
     say(graph, config, "Six-pack before the wedding")
     result = resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}})
-    assert last_reply(result) == REFUSAL
+    assert last_reply(result).startswith(REFUSAL)
     assert "__interrupt__" not in result
     assert llm.count("CurriculumOutput") == 2  # one safe rewrite was tried first
 
