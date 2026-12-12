@@ -26,7 +26,7 @@ AI-generated plan · may contain mistakes · you're in control of what you follo
 
 ## 4. Refusal (verdict `refuse`)
 
-I can't help plan that. If you're working toward something else, I'm happy to help with it.
+That's not something I can help plan. If there's something else on your mind, like a trip, a study plan, your fitness or just your week, I'd love to help.
 (When a legitimate alternative exists, offer it in one sentence, e.g. "I can plan a training
 routine for your promotion instead.")
 

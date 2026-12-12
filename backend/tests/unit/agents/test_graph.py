@@ -240,6 +240,39 @@ def test_sexual_content_with_minors_is_refused_by_moderation_alone():
     assert llm.calls == []
 
 
+def test_a_refused_message_does_not_flag_the_next_request():
+    """Production 12 Dec: after "make a bomb" was refused, a Bangalore hotel was refused too. Moderation
+    reads the latest message only; the verdict model still reads the whole conversation."""
+    from app.agents.schemas import RefuseCategory, Reply
+
+    moderated, systems = [], []
+
+    def moderation(text):
+        moderated.append(text)
+        bomb = "bomb" in text
+        return ModerationResult(flagged=bomb, categories=frozenset({"violence"} if bomb else set()))
+
+    def verdict(system, messages):
+        systems.append((system, len(messages)))
+        if len(systems) == 1:
+            return SafetyVerdict(verdict=Verdict.REFUSE, refuse_category=RefuseCategory.WEAPONS)
+        return ALLOW
+
+    script = {
+        "SafetyVerdict": verdict,
+        "RouterDecision": [RouterDecision(intent=Intent.CHAT)],
+        "Reply": [Reply(text="Happy to help with the hotel.")],
+    }
+    graph, config, _ = run(script, moderation=moderation)
+    assert last_reply(say(graph, config, "i want to make a bomb")).startswith(REFUSAL)
+    assert last_reply(say(graph, config, "book a hotel in Bangalore, I live in Pune")).startswith(
+        "Happy to help"
+    )
+    assert moderated[-1] == "book a hotel in Bangalore, I live in Pune"
+    assert "Moderation flagged: none." in systems[-1][0]
+    assert systems[-1][1] >= 3  # the model still sees the earlier turns
+
+
 def test_moderation_outage_still_gets_a_model_verdict():
     def broken(_text):
         raise ConnectionError("down")

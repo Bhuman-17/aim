@@ -57,7 +57,10 @@ def judge(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     deps = deps_from(config)
     moderation = None
     try:
-        moderation = deps.llm.moderate(user_text(state))
+        # the LATEST message only: an earlier, already refused message must not flag every later turn
+        # (production 12 Dec: after "make a bomb", a Bangalore hotel was refused); the verdict model still
+        # reads the whole conversation, so split or rephrased requests are still caught
+        moderation = deps.llm.moderate(user_text(state, last=1))
     except Exception as error:  # noqa: BLE001 - layer 2 still runs; it is the deciding layer
         logger.warning("Moderation check failed (%s); continuing with the model review", type(error).__name__)
 
