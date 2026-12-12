@@ -298,9 +298,11 @@ _DAILY = re.compile(
 )
 
 
-def _says_daily(extracted: dict[str, str] | None) -> bool:
-    """The user said they'll do it every day ("1 hour a day", "roz 30 min", "daily")."""
-    return any(_DAILY.search(f"{k.replace('_', ' ')} {v}") for k, v in (extracted or {}).items() if v)
+def _says_daily(extracted: dict[str, str] | None, texts: list[str] | None = None) -> bool:
+    """The user said they'll do it every day ("1 hour a day", "roz 30 min", "daily"), in a fact the
+    clarifier picked up or in their own words."""
+    facts = (f"{k.replace('_', ' ')} {v}" for k, v in (extracted or {}).items() if v)
+    return any(_DAILY.search(text) for text in [*facts, *(texts or [])])
 
 
 def prefill(
@@ -361,7 +363,11 @@ def prefill(
         value = stated.get(key)
         if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= high:
             out.answers[key] = str(value)
-    if "sessions_per_week" in required and "sessions_per_week" not in out.answers and _says_daily(extracted):
+    if (
+        "sessions_per_week" in required
+        and "sessions_per_week" not in out.answers
+        and _says_daily(extracted, texts)
+    ):
         out.answers["sessions_per_week"] = str(MAX_SESSIONS_PER_WEEK)  # "1 hour a day", "roz", "daily"
     if "weeks" not in out.answers and relative is not None and relative > today:
         weeks = math.ceil((relative - today).days / 7)

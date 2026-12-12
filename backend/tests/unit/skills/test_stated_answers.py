@@ -179,3 +179,11 @@ def test_a_festival_the_user_named_is_its_date_from_the_fixed_table():
 def test_prefill_uses_the_festival_as_an_assumed_deadline():
     out = prefill(Shape.COUNTDOWN, {}, TODAY, texts=["Kitchen renovation before Diwali next year"])
     assert "2027-10-29" in out.assumed.values()
+
+
+def test_daily_in_the_users_own_words_answers_how_often():
+    # R04: "roz shaam 7 baje yoga, 30 min" was asked "How often?" and booked 5 days a week
+    out = prefill(Shape.ROUTINE, {}, TODAY, texts=["roz shaam 7 baje yoga, 30 min"])
+    assert out.answers.get("sessions_per_week") == "7"
+    out = prefill(Shape.ROUTINE, {}, TODAY, texts=["Yoga three times a week"])
+    assert "sessions_per_week" not in out.answers
