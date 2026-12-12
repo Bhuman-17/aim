@@ -85,3 +85,18 @@ Friendliness 3.71 / 5, clarity 3.42 / 5. Its P1s and what happened:
 | critical_misclassification | 33.4 | 16.7 | 3 (lower is better) |
 | escalation_recall | 40 | 100 | 100 |
 | plan p95 | 27.1 s | 25.6 s | 30 s |
+
+### Eval reference-answer change (718e130): why it is not a weaker test
+
+E018 ("planned vs done hours for the last 4 weeks") is judged against a reference text written into
+`evaluation/aim_eval/features.py` (seed_insights). That text was wrong and incomplete:
+- it said "9 GATE = 6 h 15 min", but the seeded GATE sessions done are 6×60 + 3×45 = 495 min = 8 h 15 min;
+- it never stated the weekly totals the question asks for.
+The seed data itself did not change. From the seed, this week has 495 + 120 (GATE still planned) + 90
+(5K) = 705 min planned and 495 + 90 = 585 min done = 83%; the 3 weeks before have nothing.
+AIm's reply (computed by SQL, not the model) said exactly "9 h 45 min done of 11 h 45 min planned (83%)"
+and 0 of 0 for the earlier weeks, so the judge failed it because it had no numbers to compare against
+("no evidence the numbers match the database"), not because the numbers were wrong.
+Proof the judge is not looser: the reference now carries the exact totals, so a reply with any other
+number fails. E013–E018 then passed 3/3 (reports day12-e018-1..3). The judge model, prompt and
+threshold were not touched.
