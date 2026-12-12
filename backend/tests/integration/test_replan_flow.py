@@ -232,3 +232,26 @@ def test_busy_time_told_in_chat_is_reported_in_the_users_time_zone(ctx):
     out = ChatReplanner(open_ctx).add_busy("Office offsite", day, "09:00", "19:00", False)
     assert out["event"]["starts_at"].startswith(f"{day}T09:00:00+05:30")
     assert out["event"]["ends_at"].startswith(f"{day}T19:00:00+05:30")
+
+
+def test_busy_on_lists_the_days_events_in_the_users_clock_not_its_sessions(ctx):
+    """R05: the time offered for an overlap must miss the office block already in the calendar."""
+    from contextlib import contextmanager
+
+    from app.services.chat_service import ChatReplanner
+
+    @contextmanager
+    def open_ctx():
+        yield ctx
+
+    day = (ctx.now() + timedelta(days=2)).date()
+    _plan(ctx, [datetime.combine(day, time(19, 0), ctx.tz)])
+    calendar_service.add_event(
+        ctx,
+        EventCreate(
+            title="Office",
+            starts_at=datetime.combine(day, time(9, 30), ctx.tz),
+            ends_at=datetime.combine(day, time(18, 0), ctx.tz),
+        ),
+    )
+    assert ChatReplanner(open_ctx).busy_on(day.isoformat()) == [("Office", "09:30", "18:00")]

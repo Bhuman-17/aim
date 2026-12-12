@@ -77,7 +77,7 @@ def add_busy(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             problems.append(f"“{title}”: {error}" if several else str(error))
             continue
         blocks.append(Block(title, day, begin, finish))
-    keep, moved = overlap_fixes(blocks)
+    keep, moved = overlap_fixes(blocks, _calendar(deps.replanner, blocks))
 
     lines: list[str] = []
     change: dict[str, Any] | None = None
@@ -107,6 +107,22 @@ def add_busy(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     lines.extend(problems)
     reply = {"messages": [AIMessage(NL.join(lines))]}
     return {**reply, "plan_change": change} if change else reply
+
+
+def _calendar(replanner: Any, blocks: list[Block]) -> list[Block]:
+    """What is already in the calendar on the days of several busy times (only those can overlap)."""
+    if len(blocks) < 2:
+        return []
+    out: list[Block] = []
+    for day in sorted({b.day for b in blocks}):
+        try:
+            for title, start, end in replanner.busy_on(day.isoformat()):
+                begin, finish = busy_time.parse_hhmm(start), busy_time.parse_hhmm(end)
+                if begin and finish and finish > begin:
+                    out.append(Block(title, day, begin, finish))
+        except Exception as error:  # noqa: BLE001 - the offer is a nicety; the events still get added
+            logger.warning("Calendar lookup for an overlap offer failed (%s)", type(error).__name__)
+    return out
 
 
 def _overlap(block: Block, hit: Block, fix: Block | None) -> str:

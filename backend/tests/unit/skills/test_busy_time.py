@@ -83,6 +83,21 @@ def test_a_fix_that_would_cross_midnight_or_hit_another_block_moves_on() -> None
     assert keep == [a, b] and moved[0][2] == Block("C", day, time(12), time(12, 30))
 
 
+def test_the_offered_time_also_misses_what_is_already_in_the_calendar() -> None:
+    """Reviewer R05: the call was offered 17:00 inside the office block already in the calendar."""
+    day = date(2026, 12, 11)
+    office = Block("Office", day, time(9, 30), time(18))
+    review = Block("Review", day, time(16), time(17))
+    call = Block("Call", day, time(16, 30), time(17))
+    keep, moved = overlap_fixes([review, call], [office])
+    assert keep == [review]
+    assert moved == [
+        (call, review, Block("Call", day, time(18), time(18, 30)))
+    ]  # after the office, not 17:00
+    other_day = Block("Office", date(2026, 12, 12), time(9, 30), time(18))
+    assert overlap_fixes([review, call], [other_day])[1][0][2] == Block("Call", day, time(17), time(17, 30))
+
+
 def test_minutes_past_59_offer_the_real_time():
     # R06: "7:75 pm" (19:75) got "I couldn't read 19:75" and no time offered
     from app.skills.busy_time import BusyTimeError, parse_hhmm

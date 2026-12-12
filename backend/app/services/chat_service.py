@@ -46,7 +46,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from typing import Any, cast
 
@@ -531,6 +531,21 @@ class ChatReplanner:
         with self._open_ctx() as ctx:
             change = replan_service.respread_missed(ctx)
             return change.model_dump(mode="json") if change else None
+
+    def busy_on(self, day: str) -> list[tuple[str, str, str]]:
+        """Events (not sessions: those move) on the day, in the user's clock, cut to that day."""
+        with self._open_ctx() as ctx:
+            on = date.fromisoformat(day)
+            start = datetime.combine(on, datetime.min.time(), tzinfo=ctx.tz)
+            end = start + timedelta(days=1)
+            out = []
+            for item in calendar_service.list_calendar(ctx, start, end):
+                if item.item_type != "event":
+                    continue
+                begin = max(item.starts_at.astimezone(ctx.tz), start)
+                finish = min(item.ends_at.astimezone(ctx.tz), end - timedelta(minutes=1))
+                out.append((item.title, f"{begin:%H:%M}", f"{finish:%H:%M}"))
+            return out
 
     def add_busy(self, title: str, day: str, start: str, end: str, all_day: bool) -> dict[str, Any]:
         """A busy time told in the chat: checked (skills/busy_time.py), added like the Calendar's Quick

@@ -18,6 +18,7 @@ the same length on that day, so two things are never booked at once without the 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 
@@ -103,9 +104,12 @@ def _clashes(a: Block, b: Block) -> bool:
     return a.day == b.day and a.start < b.end and b.start < a.end
 
 
-def overlap_fixes(blocks: list[Block]) -> tuple[list[Block], list[tuple[Block, Block, Block | None]]]:
+def overlap_fixes(
+    blocks: list[Block], calendar: Sequence[Block] = ()
+) -> tuple[list[Block], list[tuple[Block, Block, Block | None]]]:
     """(blocks to add, [(held back, the block it overlaps, the same block at the next free time that
-    day or None)]). Blocks are taken in time order; the first of two overlapping ones stays."""
+    day or None)]). Blocks are taken in time order; the first of two overlapping ones stays.
+    `calendar`: events already in the user's calendar; the offered time misses them too (R05)."""
     keep: list[Block] = []
     held: list[tuple[Block, Block]] = []
     for block in sorted(blocks, key=lambda b: (b.day, b.start, b.end)):
@@ -114,7 +118,8 @@ def overlap_fixes(blocks: list[Block]) -> tuple[list[Block], list[tuple[Block, B
             keep.append(block)
         else:
             held.append((block, hit))
-    return keep, [(block, hit, _next_free(block, keep)) for block, hit in held]
+    taken = [*keep, *calendar]
+    return keep, [(block, hit, _next_free(block, taken)) for block, hit in held]
 
 
 def _next_free(block: Block, taken: list[Block]) -> Block | None:

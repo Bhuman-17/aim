@@ -73,6 +73,10 @@ class ChatReplanner(Protocol):
         ...
 
     def respread_missed(self) -> dict[str, Any] | None: ...
+    def busy_on(self, day: str) -> list[tuple[str, str, str]]:
+        """The events already in the calendar on `day` (ISO date): (title, "HH:MM", "HH:MM")."""
+        ...
+
     def add_busy(self, title: str, day: str, start: str, end: str, all_day: bool) -> dict[str, Any]:
         """Adds the busy time to the calendar: {"event": {...}, "plan_change": change-or-None}.
         Raises skills/busy_time.BusyTimeError (a message for the user) when the time isn't valid."""

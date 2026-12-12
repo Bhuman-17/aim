@@ -693,6 +693,11 @@ class FakeReplanner:
         self.calls.append("missed")
         return self.change
 
+    calendar: dict[str, list[tuple[str, str, str]]] = {}
+
+    def busy_on(self, day):
+        return self.calendar.get(day, [])
+
     def add_busy(self, title, day, start, end, all_day):
         from app.skills.busy_time import check
 
@@ -939,6 +944,20 @@ def test_several_busy_times_are_each_checked_and_never_booked_on_top_of_each_oth
     assert replanner.calls == [f"busy Meeting {tomorrow} 10:00-11:00"]  # only the meeting is booked
     assert "it overlaps “Meeting” (10:00-11:00)" in reply and "11:00-12:00" in reply
     assert "“Call mom”: 25:00 isn't a real time. Did you mean 01:00 on" in reply
+
+
+def test_the_time_offered_for_an_overlap_avoids_the_calendar_too():
+    """Reviewer R05: "right after" was 17:00, inside the office block already in the calendar."""
+    tomorrow = (TODAY + timedelta(days=1)).isoformat()
+    events = [
+        BusyTime(found=True, title="Review", date=tomorrow, start="16:00", end="17:00"),
+        BusyTime(found=True, title="Call", date=tomorrow, start="16:30", end="17:00"),
+    ]
+    replanner = FakeReplanner(None)
+    replanner.calendar = {tomorrow: [("Office", "09:30", "18:00")]}
+    graph, config = run_busy(events, replanner)
+    reply = last_reply(say(graph, config, "Tomorrow review 4-5 and a call 4:30-5"))
+    assert "Want it right after, 18:00-18:30?" in reply and "17:00-17:30" not in reply
 
 
 def test_a_busy_time_without_a_clash_or_a_valid_time_says_so():
