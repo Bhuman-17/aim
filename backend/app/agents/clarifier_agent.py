@@ -46,7 +46,7 @@ from app.agents.playbook_library import chosen, fixed_defaults, focus_text, ques
 from app.agents.schemas import ClarifierOutput
 from app.agents.state import PilotState
 from app.skills import assumptions
-from app.skills.memory_rules import already_known, remembered_facts
+from app.skills.memory_rules import DEPARTURE_QUESTION, ORIGIN_KEYS, already_known, remembered_facts
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.question_filter import asks_known, question_cap
 from app.skills.stated_answers import date_conflict, prefill
@@ -132,6 +132,10 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
                 and not already_known(q.text, extracted)
                 and not asks_known(q.fact_key, q.id, extracted, answers)
             ]
+        if needs_origin(playbooks, extracted, answers):  # the flight/train links need it (G001)
+            model_questions = [ORIGIN_QUESTION] + [
+                q for q in model_questions if not DEPARTURE_QUESTION.search(q["text"])
+            ]
 
     first_ids = {q["id"] for q in first}
     fixed = [
@@ -186,6 +190,23 @@ def _model_question(q: Any, rounds: int, prefix: str = "") -> dict[str, Any]:
         "allow_free_text": True,
         "multi_select": bool(getattr(q, "multi_select", False)),
     }
+
+
+ORIGIN_QUESTION: dict[str, Any] = {
+    "id": "origin",
+    "text": "Where will you start from?",
+    "kind": QuestionKind.CHOICE.value,
+    "options": [{"label": c, "value": c} for c in ("Mumbai", "Delhi", "Bengaluru", "Pune")],
+    "allow_free_text": True,
+    "multi_select": False,
+}
+
+
+def needs_origin(playbooks: list[Any], extracted: dict[str, str], answers: dict[str, str]) -> bool:
+    """A trip with a destination and no starting city yet (said, answered or saved as home city)."""
+    if not any(p.name == "travel" for p in playbooks) or not extracted.get("destination"):
+        return False
+    return not any(extracted.get(k) or answers.get(k) for k in ORIGIN_KEYS)
 
 
 def ask_questions(state: PilotState) -> dict[str, Any]:

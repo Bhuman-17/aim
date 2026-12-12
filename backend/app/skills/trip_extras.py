@@ -230,6 +230,27 @@ def day_number(title: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+MAX_TRIP_DAYS = 30
+
+
+def trip_day_dates(steps: list[tuple[int, str]], start: date, end: date | None = None) -> dict[int, date]:
+    """{step position: its date} for the "Day N" steps of a trip starting on `start`: Day 1 is the first
+    day. Steps without a day number (visa, bookings) are prep work and are not in it; a day past `end`
+    (or past MAX_TRIP_DAYS) and a repeated day number are left out."""
+    last = end or date.fromordinal(start.toordinal() + MAX_TRIP_DAYS - 1)
+    out: dict[int, date] = {}
+    seen: set[int] = set()
+    for position, title in steps:
+        number = day_number(title)
+        if number is None or number < 1 or number in seen:
+            continue
+        day = date.fromordinal(start.toordinal() + number - 1)
+        if day <= last:
+            seen.add(number)
+            out[position] = day
+    return out
+
+
 def forecast_window(days: list[date], today: date) -> tuple[date, date] | None:
     """(first, last) of the trip days Open-Meteo can forecast now, or None (all past or too far ahead)."""
     last_forecast = date.fromordinal(today.toordinal() + FORECAST_DAYS - 1)

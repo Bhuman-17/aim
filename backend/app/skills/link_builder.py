@@ -371,14 +371,76 @@ LOW_QUALITY_DOMAINS: tuple[str, ...] = (
     "pinterest.com",
 )
 _DUMP_HOST = re.compile(r"dump|braindump|certstud|examcollection|passleader|leaked", re.I)
+# a site's fine print, never what the user needs ("Burj Khalifa tickets" -> /privacy-policy: G001)
+_BOILERPLATE_PATH = re.compile(
+    r"/(?:privacy|terms|cookie|legal|disclaimer|imprint|login|signin|sign-in|careers)(?:[-_/.]|$)", re.I
+)
 
 
 def is_low_quality(url: str) -> bool:
-    """A search result that must not become a step's source."""
-    host = (urlsplit(url).hostname or "").lower()
+    """A search result that must not become a step's source or a link."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
     if any(host == d or host.endswith("." + d) for d in LOW_QUALITY_DOMAINS):
         return True
-    return bool(_DUMP_HOST.search(host))
+    return bool(_DUMP_HOST.search(host) or _BOILERPLATE_PATH.search(parts.path or ""))
+
+
+# destination -> the country's internet domain, so a visa link is that country's own government
+# (a UAE visa on .ae, not the Indian consulate in Dubai on .gov.in: E036)
+COUNTRY_DOMAIN: dict[str, str] = {
+    **dict.fromkeys(("dubai", "abu dhabi", "sharjah", "uae", "united arab emirates"), "ae"),
+    **dict.fromkeys(("thailand", "bangkok", "phuket", "pattaya", "krabi"), "th"),
+    "singapore": "sg",
+    **dict.fromkeys(("malaysia", "kuala lumpur", "langkawi"), "my"),
+    **dict.fromkeys(("indonesia", "bali", "jakarta"), "id"),
+    **dict.fromkeys(("vietnam", "hanoi", "ho chi minh city"), "vn"),
+    **dict.fromkeys(("japan", "tokyo", "kyoto", "osaka"), "jp"),
+    **dict.fromkeys(("uk", "united kingdom", "london", "england", "scotland"), "uk"),
+    **dict.fromkeys(("usa", "united states", "new york", "los angeles", "san francisco"), "gov"),
+    **dict.fromkeys(("canada", "toronto", "vancouver"), "ca"),
+    **dict.fromkeys(("australia", "sydney", "melbourne"), "au"),
+    **dict.fromkeys(("new zealand", "auckland"), "nz"),
+    **dict.fromkeys(("sri lanka", "colombo"), "lk"),
+    **dict.fromkeys(("france", "paris"), "fr"),
+    **dict.fromkeys(("germany", "berlin", "munich"), "de"),
+    **dict.fromkeys(("italy", "rome", "venice", "milan"), "it"),
+    **dict.fromkeys(("spain", "barcelona", "madrid"), "es"),
+    **dict.fromkeys(("switzerland", "zurich", "geneva"), "ch"),
+}
+
+
+def country_domain(destination: str | None) -> str | None:
+    text = (destination or "").strip().lower()
+    return COUNTRY_DOMAIN.get(text) or next(
+        (COUNTRY_DOMAIN[p.strip()] for p in text.split(",") if p.strip() in COUNTRY_DOMAIN), None
+    )
+
+
+SCHENGEN = {"fr", "de", "it", "es", "ch", "nl", "at", "cz", "gr", "pt", "be"}
+
+
+def visa_search_domains(destination: str | None) -> tuple[str, ...]:
+    """The government sites a visa search may look at: the destination country's own (and the EU's
+    for a Schengen country) when known, otherwise every official site."""
+    domain = country_domain(destination)
+    if domain is None:
+        return OFFICIAL_SEARCH_DOMAINS
+    own = tuple(d for d in OFFICIAL_SEARCH_DOMAINS if d.rsplit(".", 1)[-1] == domain)
+    if domain in SCHENGEN:
+        own += ("europa.eu",)
+    return own or OFFICIAL_SEARCH_DOMAINS
+
+
+def _visa_ok(url: str, domain: str | None) -> bool:
+    """Official, and when the destination's country is known, on that country's domain (or an
+    official application partner such as VFS)."""
+    if not is_official(url):
+        return False
+    if domain is None or _partner(url):
+        return True
+    host = (urlsplit(url).hostname or "").lower()
+    return host.rsplit(".", 1)[-1] == domain
 
 
 def is_domestic(city: str | None) -> bool:
@@ -396,13 +458,16 @@ def query_kind(query: str) -> str:
     return "resource"
 
 
-def search_links(results: Iterable[Mapping[str, str]], per_kind: int = 1, topic: str = "") -> list[Link]:
+def search_links(
+    results: Iterable[Mapping[str, str]], per_kind: int = 1, topic: str = "", destination: str | None = None
+) -> list[Link]:
     """Links from search results (each result carries 'query', 'title', 'url').
 
     Visa links need an official domain; the rest take the first result of their query, the topic's
     official site first (labelled "Official: ...").
     """
     links: list[Link] = []
+    domain = country_domain(destination)
     taken: dict[str, int] = {}
     seen: set[str] = set()
     # a government page beats an official visa-application partner (VFS, BLS); the topic's own site
@@ -413,12 +478,12 @@ def search_links(results: Iterable[Mapping[str, str]], per_kind: int = 1, topic:
     )
     for result in ranked:
         query, url = result.get("query") or "", result.get("url") or ""
-        if not query or not url or url in seen:
+        if not query or not url or url in seen or is_low_quality(url):
             continue
         kind = query_kind(query)
         if taken.get(kind, 0) >= per_kind:
             continue
-        if kind == "visa" and not is_official(url):
+        if kind == "visa" and not _visa_ok(url, domain):
             continue
         title = (result.get("title") or url).strip()[:110]
         if kind != "visa" and official_for(url, topic) and not title.lower().startswith("official"):

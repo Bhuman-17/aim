@@ -370,6 +370,13 @@ export interface PreviewSession {
   ends_at: string;
 }
 
+/** A day of a trip on its real date (an all-day entry once approved). */
+export interface PlanTripDay {
+  step_position: number;
+  title: string;
+  day: string; // YYYY-MM-DD
+}
+
 export interface PlanPreview {
   title: string;
   domain: string;
@@ -377,6 +384,7 @@ export interface PlanPreview {
   summary: string;
   steps: PreviewStep[];
   sessions: PreviewSession[];
+  trip_days?: PlanTripDay[];
   fits: boolean;
   needed_minutes: number;
   available_minutes: number;

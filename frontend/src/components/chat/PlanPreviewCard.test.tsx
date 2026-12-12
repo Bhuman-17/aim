@@ -5,6 +5,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import type { PlanPreview } from "../../types/api";
+import { formatDay } from "../../utils/time";
 import { PlanPreviewCard } from "./PlanPreviewCard";
 
 const plan: PlanPreview = {
@@ -73,4 +74,20 @@ test("while the plan is checked, Approve waits; the checked plan says when it wa
   expect(screen.queryByRole("status")).toBeNull();
   expect(screen.getByText(/Improved/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Approve and add to calendar" })).toBeEnabled();
+});
+
+test("a trip's days show on their real dates, apart from the prep sessions (day run item 6)", () => {
+  const trip: PlanPreview = {
+    ...plan,
+    plan_shape: "itinerary",
+    trip_days: [
+      { step_position: 2, title: "Day 1: arrive, Dubai Marina", day: "2026-12-25" },
+      { step_position: 3, title: "Day 2: Old Dubai", day: "2026-12-26" },
+    ],
+  };
+  renderWithProviders(<PlanPreviewCard plan={trip} onApprove={() => {}} onChange={() => {}} />);
+  const days = screen.getByRole("region", { name: "Your trip days" });
+  expect(days).toHaveTextContent("Day 1: arrive, Dubai Marina");
+  expect(days).toHaveTextContent(formatDay("2026-12-25T12:00:00"));
+  expect(days).toHaveTextContent(formatDay("2026-12-26T12:00:00"));
 });

@@ -55,7 +55,6 @@ from app.skills.care_rules import (
 from app.skills.effort_estimator import SkillLevel, estimate_step_minutes
 from app.skills.life_areas import area_for
 from app.skills.link_builder import (
-    OFFICIAL_SEARCH_DOMAINS,
     fill_query,
     is_domestic,
     is_low_quality,
@@ -64,6 +63,7 @@ from app.skills.link_builder import (
     search_links,
     template_links,
     trip_facts,
+    visa_search_domains,
 )
 from app.skills.plan_inputs import (
     InvalidAnswerError,
@@ -109,7 +109,8 @@ def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     def run(job: tuple[str, bool, int]) -> list[Any]:
         query, from_playbook, count = job
         # visa/entry searches look only at government sites, so the "official" link is official
-        domains = OFFICIAL_SEARCH_DOMAINS if from_playbook and query_kind(query) == "visa" else ()
+        visa = from_playbook and query_kind(query) == "visa"
+        domains = visa_search_domains(fact_values(state).get("destination")) if visa else ()
         try:
             return list(deps.search.search(query, max_results=count, domains=domains))
         except Exception as error:  # noqa: BLE001 - planning goes on without sources; the Critic flags it
@@ -182,7 +183,7 @@ def plan_extras(
     values = fact_values(state, memory)
     links = template_links(kinds, values)
     found = [s for s in sources if s.get("query") and query_kind(s["query"]) in kinds]
-    links += search_links(found, topic=official_topic(state))
+    links += search_links(found, topic=official_topic(state), destination=values.get("destination"))
     extras: dict[str, Any] = {
         "links": [link.as_dict() for link in links],
         "budget": None,

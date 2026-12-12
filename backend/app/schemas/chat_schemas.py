@@ -9,7 +9,7 @@ Tested in: tests/unit/services/test_plan_service.py, tests/unit/services/test_ch
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
@@ -64,6 +64,14 @@ class PreviewSession(BaseModel):
     ends_at: datetime
 
 
+class TripDayOut(BaseModel):
+    """A day of the trip on its real date ("Day 1: arrive", Fri 25 Dec), saved as an all-day entry."""
+
+    step_position: int
+    title: str
+    day: date
+
+
 class FeasibilityOut(BaseModel):
     label: str  # realistic | at_risk | unrealistic (skills/feasibility.py)
     reasons: list[str] = Field(default_factory=list)
@@ -97,6 +105,7 @@ class PlanPreviewOut(BaseModel):
     summary: str
     steps: list[PreviewStep]
     sessions: list[PreviewSession]  # every session that would be booked
+    trip_days: list[TripDayOut] = Field(default_factory=list)  # an itinerary's days, on their dates
     fits: bool
     needed_minutes: int
     available_minutes: int

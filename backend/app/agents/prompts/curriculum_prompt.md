@@ -15,6 +15,9 @@ Return:
     from the user's own documents: prefer them when they cover the step.
   - optional: true if the plan still works without it.
 - For routine plans, steps are the phases of the routine (e.g. "Weeks 1-2: build the base"), in order.
+- For itinerary plans: first the prep steps (visa, bookings, packing), then ONE step per day of the
+  trip, each title starting exactly "Day N: " (Day 1 = the first day of the trip), e.g. "Day 1: arrive,
+  evening at Marina Bay". The app puts each Day N on its real date; never write the date yourself.
 - summary: 2-3 friendly sentences, no numbers that are not in the user's own answers.
 
 Facts the user already gave (use them; never contradict them): {facts}

@@ -31,10 +31,17 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.disclaimers import CARE_NOTES, PLAN_PREVIEW_LINE
 from app.core.user_context import UserContext
 from app.integrations.images import get_image_finder
+from app.models.event import Event, EventKind, EventSource
 from app.models.goal import Goal, GoalAnswer, GoalStatus
 from app.models.step import Step
 from app.models.work_session import WorkSession
-from app.repositories import goal_repository, photo_cache_repository, step_repository, user_repository
+from app.repositories import (
+    event_repository,
+    goal_repository,
+    photo_cache_repository,
+    step_repository,
+    user_repository,
+)
 from app.schemas.chat_schemas import (
     BudgetOut,
     FeasibilityOut,
@@ -43,6 +50,7 @@ from app.schemas.chat_schemas import (
     PlanPreviewOut,
     PreviewSession,
     PreviewStep,
+    TripDayOut,
 )
 from app.services import calendar_service
 from app.skills import life_areas
@@ -55,6 +63,7 @@ from app.skills.routine_planner import place_routine, progression
 from app.skills.scheduler import FocusLevel, StepToSchedule, rules_for_focus, schedule_steps
 from app.skills.time_block import TimeBlock
 from app.skills.time_preference import TimeWindow, apply_window
+from app.skills.trip_extras import trip_day_dates
 
 logger = logging.getLogger(__name__)
 PHOTO_CACHE_AGE = timedelta(days=30)
@@ -70,6 +79,7 @@ class ScheduleOutcome:
     leftover_minutes: int = 0
     latest_by: dict[int, datetime] = field(default_factory=dict)
     ends_on: datetime | None = None
+    trip_days: dict[int, date] = field(default_factory=dict)  # "Day N" steps -> their real date
 
     @property
     def fits(self) -> bool:
@@ -96,10 +106,16 @@ def compute_schedule(
     max_sessions_per_day: int,
     now: datetime,
     tz: ZoneInfo,
+    trip_end: date | None = None,
 ) -> ScheduleOutcome:
     """Pure: the timetable for a draft plan in the given free time (no database, no model)."""
     steps = draft["steps"]
     ends_on = plan_window(inputs, now, tz)
+    trip: dict[int, date] = {}
+    if draft.get("plan_shape") == "itinerary" and inputs.fixed_date:
+        # the trip's days go on their real dates (skills/trip_extras.py); only prep work is scheduled
+        trip = trip_day_dates([(s["position"], s["title"]) for s in steps], inputs.fixed_date, trip_end)
+        steps = [s for s in steps if s["position"] not in trip]
     if draft.get("waits_for_clearance"):
         return _clearance_only(steps, free_slots, focus, max_sessions_per_day, now, ends_on)
     routine_start = now
@@ -152,6 +168,16 @@ def compute_schedule(
         result = plan_countdown(tasks, free_slots, rules, now, ends_on)
         schedule = result.schedule
         latest = {int(k): v for k, v in result.latest_by.items()}
+        if trip:
+            return ScheduleOutcome(
+                sessions=[(int(s.step_id), s.block) for s in schedule.sessions],
+                needed_minutes=schedule.needed_minutes,
+                available_minutes=schedule.available_minutes,
+                leftover_minutes=schedule.leftover_minutes,
+                latest_by=latest,
+                ends_on=ends_on,
+                trip_days=trip,
+            )
     else:
         schedule = schedule_steps(
             [StepToSchedule(str(s["position"]), s["title"], s["est_minutes"]) for s in steps],
@@ -170,6 +196,7 @@ def compute_schedule(
     )
 
 
+TRIP_DAY = (time(0, 0), time(23, 59))  # a trip day blocks the whole day, like "busy all day"
 CLEARANCE_WINDOW_DAYS = 14  # the check-up is booked within two weeks (or before the plan's end)
 
 
@@ -213,7 +240,9 @@ def _inputs(ctx: UserContext, draft: dict[str, Any], answers: dict[str, str]) ->
     return parse_plan_inputs(scheduling_shape(Shape(draft["plan_shape"])), answers, ctx.now().date())
 
 
-def _outcome(ctx: UserContext, draft: dict[str, Any], inputs: PlanInputs) -> ScheduleOutcome:
+def _outcome(
+    ctx: UserContext, draft: dict[str, Any], inputs: PlanInputs, answers: dict[str, str]
+) -> ScheduleOutcome:
     now = ctx.now()
     end = plan_window(inputs, now, ctx.tz)
     if inputs.shape == Shape.ROUTINE and draft.get("start_after"):  # a rest week moves the end too
@@ -225,7 +254,15 @@ def _outcome(ctx: UserContext, draft: dict[str, Any], inputs: PlanInputs) -> Sch
     preferences = user_repository.get_preferences(ctx.db, ctx.user_id)
     focus = FocusLevel(preferences.focus_level) if preferences else FocusLevel.MEDIUM
     per_day = preferences.max_sessions_per_day if preferences else 2
-    return compute_schedule(draft, inputs, slots, focus, per_day, now, ctx.tz)
+    trip_end = _iso_date(answers.get("end_date"))
+    return compute_schedule(draft, inputs, slots, focus, per_day, now, ctx.tz, trip_end)
+
+
+def _iso_date(raw: str | None) -> date | None:
+    try:
+        return date.fromisoformat((raw or "")[:10])
+    except ValueError:
+        return None
 
 
 def build_preview(
@@ -236,7 +273,7 @@ def build_preview(
     flags: list[str],
 ) -> PlanPreviewOut:
     inputs = _inputs(ctx, draft, answers)
-    outcome = _outcome(ctx, draft, inputs)
+    outcome = _outcome(ctx, draft, inputs, answers)
     titles = {s["position"]: s["title"] for s in draft["steps"]}
     assert outcome.ends_on is not None
     feasibility = _feasibility(ctx, draft, outcome)
@@ -262,6 +299,10 @@ def build_preview(
         sessions=[
             PreviewSession(step_position=pos, title=titles[pos], starts_at=block.start, ends_at=block.end)
             for pos, block in outcome.sessions
+        ],
+        trip_days=[
+            TripDayOut(step_position=pos, title=titles[pos], day=day)
+            for pos, day in sorted(outcome.trip_days.items())
         ],
         fits=outcome.fits,
         needed_minutes=outcome.needed_minutes,
@@ -372,7 +413,7 @@ def approve_plan(
 ) -> uuid.UUID:
     """Book the approved plan: goal + answers + steps + work sessions, in one transaction."""
     inputs = _inputs(ctx, draft, answers)
-    outcome = _outcome(ctx, draft, inputs)
+    outcome = _outcome(ctx, draft, inputs, answers)
     assert outcome.ends_on is not None
     space = user_repository.get_personal_space(ctx.db, ctx.user_id)
     if space is None:
@@ -439,4 +480,25 @@ def approve_plan(
             for pos, block in outcome.sessions
         ],
     )
+    _add_trip_days(ctx, space.id, draft, outcome)
     return goal.id
+
+
+def _add_trip_days(
+    ctx: UserContext, space_id: uuid.UUID, draft: dict[str, Any], outcome: ScheduleOutcome
+) -> None:
+    """Each day of the trip as an all-day entry on its real date, so nothing else is booked over it."""
+    titles = {s["position"]: s["title"] for s in draft["steps"]}
+    for pos, day in sorted(outcome.trip_days.items()):
+        event_repository.add_event(
+            ctx.db,
+            Event(
+                space_id=space_id,
+                owner_id=ctx.user_id,
+                title=titles[pos][:300],
+                starts_at=datetime.combine(day, TRIP_DAY[0], ctx.tz),
+                ends_at=datetime.combine(day, TRIP_DAY[1], ctx.tz),
+                kind=EventKind.FIXED,
+                source=EventSource.CHAT,
+            ),
+        )

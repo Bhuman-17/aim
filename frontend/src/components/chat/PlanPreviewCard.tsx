@@ -150,6 +150,19 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
       <BookLinks links={links} />
       <BudgetSplit budget={plan.budget} />
 
+      {plan.trip_days && plan.trip_days.length > 0 && (
+        <section aria-label="Your trip days">
+          <h3 className="text-sm font-semibold">Your trip days (added as whole days to your calendar)</h3>
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
+            {plan.trip_days.map((d) => (
+              <li key={d.step_position} className="rounded-lg bg-accent-soft px-3 py-2 text-accent-ink">
+                {formatDay(`${d.day}T12:00:00`)} · {d.title}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {plan.sessions.length > 0 && (
         <section aria-label="First sessions">
           <h3 className="text-sm font-semibold">First sessions ({plan.sessions.length} in total)</h3>

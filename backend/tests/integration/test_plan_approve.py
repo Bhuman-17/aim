@@ -101,3 +101,28 @@ def test_a_plan_without_links_or_budget_saves_empty_values(ctx):
     assert goal is not None
     out = GoalOut.model_validate(goal)
     assert out.links == [] and out.budget is None
+
+
+def test_an_approved_trip_puts_each_day_on_its_real_date(ctx):
+    """Day run 12 Dec item 6: "Day 1: ..." is an all-day entry on the trip's first day, not a session."""
+    from app.repositories import event_repository, work_session_repository
+
+    start = (ctx.now() + timedelta(days=20)).date()
+    draft = _draft()
+    draft["plan_shape"] = "itinerary"
+    draft["steps"][0]["lead_time"] = "early"
+    day1 = {**draft["steps"][0], "position": 2, "title": "Day 1: arrive and rest", "lead_time": "late"}
+    day2 = {**draft["steps"][0], "position": 3, "title": "Day 2: old town", "lead_time": "late"}
+    draft["steps"] += [day1, day2]
+    answers = {"fixed_date": start.isoformat(), "end_date": (start + timedelta(days=1)).isoformat()}
+    goal_id = plan_service.approve_plan(ctx, draft, answers, [])
+    window = (ctx.now(), ctx.now() + timedelta(days=40))
+    days = [e for e in event_repository.list_events_touching(ctx.db, *window) if e.title.startswith("Day ")]
+    assert [
+        (e.title, e.starts_at.astimezone(ctx.tz).date()) for e in sorted(days, key=lambda e: e.starts_at)
+    ] == [
+        ("Day 1: arrive and rest", start),
+        ("Day 2: old town", start + timedelta(days=1)),
+    ]
+    sessions = work_session_repository.list_goal_sessions(ctx.db, ctx.user_id, goal_id, ctx.now())
+    assert sessions and all(s.starts_at.astimezone(ctx.tz).date() < start for s, _ in sessions)  # prep only

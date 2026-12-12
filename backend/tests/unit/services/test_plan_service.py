@@ -145,3 +145,18 @@ def test_a_deadline_today_runs_to_midnight_and_tonight_is_planned():
     assert plan_window(later, NOW, TZ) == datetime(
         2026, 12, 20, 0, 0, tzinfo=TZ
     )  # the exam day itself is free
+
+
+def test_trip_days_go_on_the_trip_dates_and_only_prep_work_becomes_sessions():
+    # golden G001/G008: "Day 1: ..." on the first trip day, never as a session today (day run item 6)
+    plan = draft(
+        "itinerary", minutes=(60, 120, 120), optional=(False, False, False), leads=("early", "late", "late")
+    )
+    plan["steps"][1]["title"] = "Day 1: arrive and rest"
+    plan["steps"][2]["title"] = "Day 2: old town walk"
+    start = NOW.date() + timedelta(days=20)
+    inputs = PlanInputs(Shape.COUNTDOWN, SkillLevel.BEGINNER, fixed_date=start)
+    out = compute_schedule(plan, inputs, evenings(20), FocusLevel.MEDIUM, 2, NOW, TZ, trip_end=None)
+    assert out.trip_days == {2: start, 3: start + timedelta(days=1)}
+    assert {pos for pos, _ in out.sessions} == {1}  # only the prep step (the visa/booking) is a session
+    assert out.fits and out.needed_minutes == 60

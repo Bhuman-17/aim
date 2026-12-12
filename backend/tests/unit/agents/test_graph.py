@@ -547,6 +547,36 @@ def test_a_past_date_and_a_contradiction_are_asked_first_and_at_most_three():
     assert "has already passed" in questions[1]["text"] and len(questions) == 3
 
 
+def test_a_trip_without_a_starting_city_asks_for_it_once():
+    """G001: the flight link needs the departure city; the travel playbook asks it first, once."""
+    from app.agents.schemas import Fact, StatedAnswers
+
+    trip = GATE_QUESTIONS.model_copy(
+        update={
+            "plan_shape": "itinerary",
+            "stated": StatedAnswers(date="2026-12-25", end_date="2026-12-31"),
+            "extracted": [Fact(key="destination", value="Dubai")],
+            "questions": [
+                ClarifierQuestion(
+                    id="from", text="Which city are you flying from?", options=["Mumbai", "Delhi"]
+                ),
+                ClarifierQuestion(id="interests", text="What do you enjoy?", options=["Food", "Beaches"]),
+            ],
+        }
+    )
+    script = planner_script(ClarifierOutput=[trip, READY])
+    script["RouterDecision"] = [RouterDecision(intent=Intent.NEW_GOAL, playbooks=["travel"])]
+    graph, config, _ = run(script)
+    questions = interrupt_of(say(graph, config, "Family trip to Dubai from 25 to 31 December"))["questions"]
+    ids = [q["id"] for q in questions]
+    assert ids[0] == "origin" and "q1_from" not in ids and "q1_interests" in ids
+    assert {o["value"] for o in questions[0]["options"]} >= {"Mumbai", "Delhi"}
+    # with a saved home city it is not asked
+    graph, config, _ = run(script, memory={"home_city": "Pune"})
+    questions = interrupt_of(say(graph, config, "Family trip to Dubai from 25 to 31 December"))["questions"]
+    assert "origin" not in [q["id"] for q in questions]
+
+
 def test_a_contradiction_about_the_date_is_the_one_date_question():
     """Golden G054 "Goa trip on 30 February": not "30 Feb isn't real..." AND "When does it start?"."""
     odd = GATE_QUESTIONS.model_copy(

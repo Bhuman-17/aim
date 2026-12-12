@@ -175,3 +175,50 @@ def test_a_stay_with_only_a_check_in_day_assumes_one_night_and_says_so():
     assert "checkout=2026-12-26" in links[0].url and "assumed" not in links[0].label
     links = template_links(["hotel"], {"city": "Goa", "fixed_date": "2026-12-23", "duration_days": "4"})
     assert "checkout=2026-12-26" in links[0].url  # a 4-day trip is 3 nights
+
+
+def test_a_visa_link_is_the_destination_countrys_own_government_site():
+    # E036 / G001: the Indian consulate (cgidubai.gov.in) is not the official UAE visa page
+    results = [
+        {
+            "query": "Dubai tourist visa official website",
+            "title": "Consulate",
+            "url": "https://www.cgidubai.gov.in/page/etourist-visa",
+        },
+        {
+            "query": "Dubai tourist visa official website",
+            "title": "ICP",
+            "url": "https://icp.gov.ae/en/services/visit-visa",
+        },
+    ]
+    (visa,) = search_links(results, destination="Dubai")
+    assert visa.url.startswith("https://icp.gov.ae")
+    only_india = search_links(results[:1], destination="Dubai")
+    assert only_india == []  # better no visa link than the wrong country's
+    # a destination AIm can't place keeps the general rule (any government site)
+    assert search_links(results[:1], destination="Atlantis")[0].url.startswith("https://www.cgidubai")
+
+
+def test_boilerplate_pages_are_never_links_or_sources():
+    from app.skills.link_builder import is_low_quality
+
+    results = [
+        {
+            "query": "Dubai top attractions official tickets",
+            "title": "x",
+            "url": "https://book.dubai-tickets.co/privacy-policy",
+        }
+    ]
+    assert search_links(results) == []
+    assert is_low_quality("https://example.com/terms-and-conditions") and is_low_quality(
+        "https://a.com/cookie-policy"
+    )
+    assert not is_low_quality("https://www.burjkhalifa.ae/en/tickets/")
+
+
+def test_visa_searches_look_at_the_destinations_government_sites():
+    from app.skills.link_builder import OFFICIAL_SEARCH_DOMAINS, visa_search_domains
+
+    assert set(visa_search_domains("Dubai")) == {"u.ae", "gov.ae"}
+    assert "europa.eu" in visa_search_domains("Paris") and "gouv.fr" in visa_search_domains("Paris")
+    assert visa_search_domains("Atlantis") == OFFICIAL_SEARCH_DOMAINS  # unknown: every official site

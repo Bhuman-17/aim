@@ -133,6 +133,8 @@ def plan_text(run: ChatRun) -> str:
             parts.append(
                 f"Step {s['position']}: {s['title']} - {s['description']} ({s['est_minutes']} min{due}; source: {where})"
             )
+        for day in plan.get("trip_days") or []:  # the card's "Your trip days" (whole days on real dates)
+            parts.append(f"Trip day {day['day']}: {day['title']} (whole day in the calendar)")
         sessions = plan.get("sessions", [])
         if sessions:
             parts.append(
@@ -383,6 +385,7 @@ def _summary(run: ChatRun) -> dict[str, Any]:
         "extracted": run.state.get("extracted"),
         "question_rounds": [[q.get("text") for q in r] for r in run.rounds],
         "answers": run.answers,
+        "trip_days": [f"{d['day']} {d['title'][:40]}" for d in plan.get("trip_days") or []],
         "replies": [r[:300] for r in run.replies],
         "plan_title": plan.get("title"),
         "plan_shape": plan.get("plan_shape"),

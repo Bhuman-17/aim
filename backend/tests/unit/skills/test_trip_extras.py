@@ -95,3 +95,12 @@ def test_to_local_rounds_to_whole_units() -> None:
 def test_day_number() -> None:
     assert t.day_number("Day 12: Kyoto") == 12
     assert t.day_number("Book flights") is None
+
+
+def test_trip_days_go_on_their_real_dates_and_prep_steps_do_not():
+    # golden G001 "Dubai from 25 to 31 December": Day 1 is 25 Dec, not a session today (day run item 6)
+    steps = [(1, "Apply for the UAE visa"), (2, "Day 1: arrive, Dubai Marina"), (3, "Day 2 - Old Dubai")]
+    assert t.trip_day_dates(steps, date(2026, 12, 25)) == {2: date(2026, 12, 25), 3: date(2026, 12, 26)}
+    # a day number past the trip's last date is not placed; days repeat-free
+    many = [(1, "Day 1: arrive"), (2, "Day 9: extra"), (3, "Day 1: again")]
+    assert t.trip_day_dates(many, date(2027, 1, 2), date(2027, 1, 6)) == {1: date(2027, 1, 2)}
