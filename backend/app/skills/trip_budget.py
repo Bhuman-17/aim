@@ -126,7 +126,11 @@ class BudgetNote:
     text: str
 
 
-def region_of(place: str | None) -> str | None:
+def region_of(place: str | None, country: str | None = None) -> str | None:
+    """The floor-table region of a place; `country` (the clarifier's label, "India") covers a town
+    the table doesn't list."""
+    if is_domestic(None, country):
+        return "india"
     if not place:
         return None
     text = place.strip().lower()
@@ -140,9 +144,11 @@ def region_of(place: str | None) -> str | None:
     return None
 
 
-def minimum(destination: str | None, origin: str | None, days: int, people: int) -> TripMinimum | None:
+def minimum(
+    destination: str | None, origin: str | None, days: int, people: int, country: str | None = None
+) -> TripMinimum | None:
     """The rough minimum for the trip from the fixed table, or None for a place not in it."""
-    region = region_of(destination)
+    region = region_of(destination, country)
     if region is None or days < 1 or people < 1:
         return None
     travel, daily = FLOORS_INR[region]
@@ -194,13 +200,14 @@ def budget_note(
     budget: tuple[int, int] | None,
     style: str,
     nights: int | None = None,
+    country: str | None = None,
 ) -> BudgetNote | None:
     """A note when the stated budget (low, high; the whole trip) is short or tight, else None."""
     if not budget:
         return None
     low, high = budget
     place = (destination or "").strip().title() or "the trip"
-    region = region_of(destination)
+    region = region_of(destination, country)
     if region and "luxury" in (style or "").lower() and region in LUXURY_NIGHT_INR and nights:
         night = LUXURY_NIGHT_INR[region]
         need = night * nights
@@ -220,7 +227,7 @@ def budget_note(
             "check today's prices on the booking link.",
         )
     assumed = days is None
-    trip = minimum(destination, origin, days or ASSUMED_DAYS, max(1, people))
+    trip = minimum(destination, origin, days or ASSUMED_DAYS, max(1, people), country)
     if trip is None:
         return None
     need = _round_up(trip.total_inr)

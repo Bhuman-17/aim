@@ -242,3 +242,10 @@ def test_no_official_site_search_when_an_official_page_was_found_or_the_country_
         "https://icp.gov.ae/en/"
     ]
     assert search_links([], destination="Atlantis", asked=["Atlantis visa official website"]) == []
+
+
+def test_a_destination_in_india_by_its_country_needs_no_visa_search():
+    from app.skills.link_builder import is_domestic
+
+    assert is_domestic("Pondicherry", "India") and is_domestic("Hampi", "india")
+    assert not is_domestic("Pondicherry") and not is_domestic("Kathmandu", "Nepal")

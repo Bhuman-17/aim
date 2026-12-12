@@ -54,3 +54,13 @@ def test_luxury_is_checked_per_room_night():
     assert note is not None and note.label == "at_risk"
     assert "₹12,000 a night" in note.text and "upper-midscale" in note.text
     assert budget_note("Bangalore", "Pune", None, 2, (30_000, 40_000), "luxury", nights=1) is None
+
+
+def test_a_place_the_model_labels_as_in_india_uses_the_india_floors():
+    # R02: "Pondicherry from Chennai, ₹800 for 2, one night" was called realistic: the town isn't listed
+    from app.skills.trip_budget import region_of
+
+    assert region_of("Pondicherry") is None
+    assert region_of("Pondicherry", country="India") == "india"
+    note = budget_note("Pondicherry", "Chennai", 2, 2, (800, 800), "", 1, country="India")
+    assert note is not None and "realistic minimum" in note.text

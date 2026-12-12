@@ -443,8 +443,14 @@ def _visa_ok(url: str, domain: str | None) -> bool:
     return host.rsplit(".", 1)[-1] == domain
 
 
-def is_domestic(city: str | None) -> bool:
-    """An Indian destination: no visa search needed for an Indian traveller."""
+INDIA_NAMES = {"india", "bharat", "in"}
+
+
+def is_domestic(city: str | None, country: str | None = None) -> bool:
+    """An Indian destination: no visa search needed for an Indian traveller. `country` is the
+    clarifier's label for the destination ("India"), which covers towns not in INDIAN_CITIES."""
+    if country and country.strip().lower() in INDIA_NAMES:
+        return True
     return bool(city) and city.strip().lower() in INDIAN_CITIES  # type: ignore[union-attr]
 
 

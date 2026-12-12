@@ -34,6 +34,7 @@ const FACT_LABELS: Record<string, string> = {
   party: "Who's going",
   guests: "Guests",
   time_of_day: "Time of day",
+  destination_country: "Country",
   travellers: "People",
   hours_per_week: "Hours a week",
   level: "Level",

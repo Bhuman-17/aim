@@ -166,7 +166,9 @@ def playbook_queries(state: PilotState) -> list[str]:
     queries = []
     for playbook in chosen(state.get("playbooks")):
         for template in playbook.search_queries:
-            if query_kind(template) == "visa" and is_domestic(values.get("destination")):
+            if query_kind(template) == "visa" and is_domestic(
+                values.get("destination"), values.get("destination_country")
+            ):
                 continue
             query = fill_query(template, values)
             if query and query not in queries:
@@ -423,7 +425,10 @@ def trip_money(state: PilotState, memory: dict[str, str] | None = None) -> Budge
     span = (trip.end - trip.start).days if trip.start and trip.end and trip.end > trip.start else None
     days = _whole(facts.get("duration_days")) or (span + 1 if span else None)
     style = " ".join([*(str(v) for v in facts.values()), *_user_texts(state)])
-    return budget_note(trip.destination, trip.origin, days, people, budget, style, trip.nights or span or 1)
+    country = str(facts.get("destination_country") or "") or None  # the clarifier's label: "India"
+    return budget_note(
+        trip.destination, trip.origin, days, people, budget, style, trip.nights or span or 1, country
+    )
 
 
 def _whole(value: object) -> int | None:
