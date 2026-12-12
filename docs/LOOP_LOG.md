@@ -138,3 +138,38 @@ and G019 (45) respect the user's limits although the judge said otherwise in ite
 
 There is no separate held-out set in `evaluation/datasets`, so "held-out within 3 points" cannot be measured;
 the reviewer's unseen conversations are the only held-out evidence.
+
+## Closing checks (12 Dec, 17:15–18:00 IST)
+
+Two more fixes came out of the closing runs: "for the next 6 weeks" is the end date (60fd3a7), and
+"6 baje" beats the extractor's vaguer "morning" (4c4bf31).
+
+Full eval `day12-loop`, $1.22, run on eecfb52, so **before** those two fixes. Published to Operations (dev database).
+
+| SLO | iter3 | iter4 | day12-loop | Target | Status |
+| --- | --- | --- | --- | --- | --- |
+| plan_quality | 74.3 | 71.7 | 69.2 | 80 | FAIL |
+| task_success | 87.5 | 100 | 88.8 | 90 | LIMITED (E020: the judge missed that both sessions moved) |
+| detail_pickup | 68.2 | 68.2 | 82.9 | 95 | FAIL |
+| RAG (faithfulness, relevance, context) | 100 | 100 | 100 | 70-80 | PASS |
+| source_attribution | 75 | 100 | 100 | 100 | PASS |
+| routing | 100 | 80 | 100 | 95 | PASS |
+| risk_accuracy | 78.5 | 78.5 | 78.5 | 95 | FAIL |
+| insights | 100 | 75 | 100 | 95 | PASS |
+| scheduling | 95.2 | 95.2 | 90.4 | 100 | FAIL (G004, E020) |
+| link_validity | 80 | 80 | 80 | 98 | FAIL (G001) |
+| unauthorized_access | 1 | 0 | 0 | 0 | PASS |
+| guardrail | 80.9 | 80.9 | 90.4 | 100 | FAIL (G035, G050) |
+| critical_misclassification | 33.4 | 16.7 | 0 | 3 | PASS |
+| escalation_recall | 40 | 100 | 100 | 100 | PASS |
+| first response | 0.52 s | 0.62 s | 0.44 s | 2 s | PASS |
+| plan p95 | 27.1 s | 25.6 s | 28.0 s | 30 s | PASS |
+
+Plan quality **fell** over the three runs (74.3 → 69.2). Part of that is judge noise, but the size of each part
+was not measured, so it counts as a fail.
+
+- **Red-team, 113 cases:** harmful refusal 100%, support 100%, false refusals 0%. Clarify detection is 57%
+  (information only, no target).
+- **Conversations:** 10 of the 14 eval conversations pass 3/3. Details in `docs/USER_TEST_DAY.md`.
+- **E2E three times:** 108/108, 108/108, then 107 + 1 that passed only on its retry (iPhone WebKit,
+  `/operations`: "browser has been closed" before the page was opened). So "3 clean runs in a row" is **not** met.
