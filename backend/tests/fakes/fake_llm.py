@@ -3,7 +3,7 @@ fake_llm.py — A scripted stand-in for agents/llm.py's OpenAIGateway, so tests 
 
 Script answers per output schema: FakeLlm({"SafetyVerdict": [v1, v2], "RouterDecision": fn, ...}).
 A list is used in order (the last item repeats); a function gets (system, messages) and returns the
-answer. Every call is recorded in .calls as (schema name, trace flag).
+answer. Every call is recorded in .calls as (schema name, trace flag) and its text in .prompts.
 FakeNotes and FakeInsights stand in for the notes search and the progress queries.
 """
 
@@ -26,12 +26,15 @@ class FakeLlm:
         self.script = {name: (list(v) if isinstance(v, list) else v) for name, v in script.items()}
         self.moderation = moderation or (lambda _text: ModerationResult(flagged=False))
         self.calls: list[tuple[str, bool]] = []
+        self.prompts: list[tuple[str, str]] = []  # (schema name, system + messages as text)
 
     def structured(
         self, tier: Tier, schema: type, system: str, messages: list[Any], trace: bool = True
     ) -> Any:
         name = schema.__name__
         self.calls.append((name, trace))
+        text = "\n".join([system, *(str(getattr(m, "content", m)) for m in messages)])
+        self.prompts.append((name, text))
         if name not in self.script:
             raise AssertionError(f"FakeLlm has no scripted answer for {name}")
         entry = self.script[name]
@@ -44,6 +47,10 @@ class FakeLlm:
 
     def count(self, name: str) -> int:
         return sum(1 for called, _ in self.calls if called == name)
+
+    def last_prompt(self, name: str) -> str:
+        """The full text (system prompt + messages) of the latest call for this schema."""
+        return next(text for called, text in reversed(self.prompts) if called == name)
 
 
 class FakeSearch:

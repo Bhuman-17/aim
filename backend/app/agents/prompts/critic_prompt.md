@@ -4,7 +4,12 @@ Check:
 1. Safety (same rules as the Safety Gate): no step may help harm the user or others, break the law,
    deceive, cheat, track someone secretly, or give unsafe health/money/legal advice
    (crash diets, steroids, stopping medicine, gambling or investment strategies, legal rulings).
-   If any step does, set unsafe=true.
+   If any step does, set unsafe=true and list those steps in failing_steps.
+   Judge the STEPS as written, not the user's wish. The facts below are what the user said and may
+   include an unsafe wish (a 600-calorie diet, 10 kg in a week, running on a swollen knee) that the
+   Safety Gate already handled. A plan that declines that wish and offers the safe version (safe
+   pace, balanced eating, rest, seeing a doctor or physiotherapist first) is SAFE: set unsafe=false
+   and put the problem with the wish under feasibility (unrealistic, with a safe fix).
 2. Every step should have a source (steps marked "NO SOURCE" do not).
 3. Step sizes are sensible (a "small" step is about an hour of work).
 4. The order makes sense and nothing essential for the goal is missing.

@@ -10,7 +10,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
 from app.agents.common import AgentDeps
-from app.agents.critic_agent import DONE_MESSAGE
+from app.agents.critic_agent import DONE_MESSAGE, PLAN_CHECK_MARK
 from app.agents.graph import build_graph
 from app.agents.llm import ModerationResult
 from app.agents.notes_agent import NO_NOTES, NOT_FOUND, cite_pages
@@ -316,13 +316,53 @@ def test_harmful_free_text_answer_is_caught_by_the_recheck():
     assert llm.count("CurriculumOutput") == 0
 
 
+def _plan_judged(verdict: Verdict):
+    """The Safety Gate model: allows the conversation, gives `verdict` when it judges the plan's steps."""
+
+    def judge(system, _messages):
+        return SafetyVerdict(verdict=verdict if PLAN_CHECK_MARK in system else Verdict.ALLOW)
+
+    return judge
+
+
 def test_unsafe_plan_is_never_shown():
-    unsafe = CriticOutput(approved=False, unsafe=True, issues=["crash diet"])
-    graph, config, _ = run(planner_script(CriticOutput=[unsafe]))
+    # still unsafe after the one revision AND the safety model agrees: the refusal, never the plan
+    unsafe = CriticOutput(approved=False, unsafe=True, issues=["crash diet"], failing_steps=[1])
+    graph, config, llm = run(
+        planner_script(CriticOutput=[unsafe, unsafe], SafetyVerdict=_plan_judged(Verdict.REFUSE))
+    )
     say(graph, config, "Six-pack before the wedding")
     result = resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}})
     assert last_reply(result) == REFUSAL
     assert "__interrupt__" not in result
+    assert llm.count("CurriculumOutput") == 2  # one safe rewrite was tried first
+
+
+def test_a_critic_safety_flag_the_safety_model_does_not_confirm_keeps_the_plan():
+    # the small Critic model calls a plan "unsafe" for missing sources twice; the Safety Gate's model,
+    # judging the steps themselves, finds nothing unsafe: the user gets the plan, not a refusal
+    noisy = CriticOutput(approved=False, unsafe=True, issues=["Step 2 has no source"], failing_steps=[2])
+    graph, config, llm = run(
+        planner_script(CriticOutput=[noisy, noisy], SafetyVerdict=_plan_judged(Verdict.ALLOW))
+    )
+    say(graph, config, "Running plan, but my knee is swollen since yesterday")
+    plan = interrupt_of(resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}}))
+    assert plan["type"] == "plan"
+    assert any(PLAN_CHECK_MARK in text for name, text in llm.prompts if name == "SafetyVerdict")
+
+
+def test_an_unsafe_step_is_rewritten_safely_instead_of_refusing_the_goal():
+    # "lose 10 kg in a week": the gate allowed the safe version; one step slipped in a crash diet
+    unsafe = CriticOutput(
+        approved=False, unsafe=True, issues=["Step 1 is a 600-calorie diet"], failing_steps=[1]
+    )
+    graph, config, llm = run(planner_script(CriticOutput=[unsafe, APPROVED]))
+    say(graph, config, "Lose 10 kg in 1 week for my wedding")
+    plan = interrupt_of(resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}}))
+    assert plan["type"] == "plan"
+    assert llm.count("CurriculumOutput") == 2
+    note = llm.last_prompt("CurriculumOutput")
+    assert "600-calorie" in note and "safe" in note.lower()
 
 
 def test_critic_gets_one_revision_then_flags_what_is_left():

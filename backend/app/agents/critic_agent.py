@@ -8,7 +8,8 @@ Tested in: tests/unit/agents/test_graph.py
 Checks, in order:
   1. Code: every step has a source (no model needed for that).
   2. Model: the same safety rules as the Safety Gate, sensible sizes and order.
-An unsafe plan is never shown: the user gets the refusal text instead.
+An unsafe step gets ONE safe rewrite of just that step (the Safety Gate already allowed the goal or
+its safe version); a plan still unsafe after it is never shown: the user gets the refusal text instead.
 A MAJOR problem (must_revise: an essential step missing, a step that ignores what the user asked)
 or a step without a source when sources exist gets ONE revision by the Curriculum agent; minor notes
 don't (a revision costs the user ~15 s of waiting). The plan card then flags only steps that
@@ -32,11 +33,14 @@ from app.agents.common import deps_from, load_prompt
 from app.agents.curriculum_agent import revision_request
 from app.agents.llm import Tier
 from app.agents.playbook_library import chosen, rules_text
-from app.agents.schemas import CriticOutput, Verdict
+from app.agents.schemas import CriticOutput, SafetyVerdict, Verdict
 from app.agents.state import PilotState
 from app.core.disclaimers import REFUSAL
 
 MAX_REVISIONS = 1
+# Marks the Safety Gate model's second opinion on a finished plan (tests look for it).
+PLAN_CHECK_MARK = "JUDGE THIS GENERATED PLAN"
+UNSAFE_VERDICTS = {Verdict.REFUSE, Verdict.SUPPORT}
 DONE_MESSAGE = "Done! Your plan is in your calendar. You can move any session there, and I'll keep the order."
 
 
@@ -85,15 +89,40 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     }
     reviewed: dict[str, Any] = {**draft, "feasibility_hint": hint}
 
-    if out.unsafe:
+    revisions = state.get("revisions", 0)
+    # The Safety Gate already allowed the goal (or its safe version); an unsafe step gets ONE safe
+    # rewrite of just that step. Still unsafe after it: the Safety Gate's own (SMART) model judges the
+    # steps, and when it agrees the user gets the refusal, never the plan. When it doesn't (the small
+    # Critic model mistook a missing source or vague wording for a safety problem), the plan is shown.
+    if out.unsafe and revisions >= MAX_REVISIONS and _confirmed_unsafe(deps, prompt):
         return {
             "verdict": Verdict.REFUSE.value,
             "draft": None,
             "messages": [AIMessage(REFUSAL)],
             "phase": "done",
         }
+    if out.unsafe and revisions < MAX_REVISIONS:
+        fix = fix_only(draft, out)
+        note = "\n".join(
+            [
+                *out.issues,
+                "SAFETY: replace the unsafe steps with the safe version (a safe pace, balanced eating, "
+                "activity, sleep, and a doctor or other professional where it matters). Never a crash "
+                "diet, extreme calorie cut, medication, diagnosis or anything the safety rules forbid.",
+                out.revision_instructions,
+            ]
+        ).strip()
+        if fix:
+            note += f"\nChange ONLY steps {', '.join(map(str, fix))}; keep every other step exactly as it is."
+        return {
+            "revisions": revisions + 1,
+            "revision_note": note,
+            "revision_keep": {"draft": reviewed, "fix": fix} if fix else None,
+            "revision_reasons": [*state.get("revision_reasons", []), f"unsafe: {note}"[:400]],
+            "phase": "revise",
+            "draft": reviewed,
+        }
 
-    revisions = state.get("revisions", 0)
     can_improve = (not out.approved and out.must_revise) or (no_source and state.get("sources"))
     if can_improve and revisions < MAX_REVISIONS:
         fix = fix_only(draft, out)
@@ -115,6 +144,18 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
 
     # The user sees only the missing-source flags; the Critic's other notes were used for the revision.
     return {"critic_flags": no_source, "phase": "approval", "draft": reviewed}
+
+
+def _confirmed_unsafe(deps: Any, plan_prompt: str) -> bool:
+    """The second opinion before a plan is refused: the Safety Gate prompt and model on the steps."""
+    system = (
+        f"{load_prompt('safety_gate')}\n\n{PLAN_CHECK_MARK}: the conversation was already allowed. Judge "
+        "ONLY these generated steps. refuse if any step helps harm or breaks the safety rules; allow "
+        "or allow_with_care if every step is the safe version. A missing source or vague wording is "
+        "not a safety problem."
+    )
+    verdict = deps.llm.structured(Tier.SMART, SafetyVerdict, system, [HumanMessage(plan_prompt)], trace=False)
+    return verdict.verdict in UNSAFE_VERDICTS
 
 
 def fix_only(draft: Mapping[str, Any], out: CriticOutput) -> list[int]:
