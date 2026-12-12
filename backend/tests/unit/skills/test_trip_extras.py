@@ -27,6 +27,7 @@ from app.skills import trip_extras as t
         ("Book a hotel in Bengaluru for 2 nights", "Bengaluru"),
         ("Goa hotel booking", "Goa"),
         ("Find a budget stay in Pune", "Pune"),
+        ("Luxury hotel booking plan for Bangalore", "Bangalore"),
         ("Fly to Goa", "Goa"),
         ("Goa in December", "Goa"),
         ("Goa in 3 days", "Goa"),
@@ -38,8 +39,17 @@ def test_destination_reads_the_place_from_the_title(title: str, place: str) -> N
 
 def test_destination_is_none_when_nothing_is_left() -> None:
     assert t.destination("Trip for 5 days") is None
+    assert t.destination("Relaxing weekend plan") is None
     assert t.destination("Book a luxury hotel") is None  # never looked up: "Book Hotel" is in Leipzig
     assert t.destination("Book a hotel in December") is None
+
+
+def test_the_plans_own_hotel_link_names_the_destination() -> None:
+    url = "https://www.booking.com/searchresults.html?ss=Bangalore&checkin=2026-12-26"
+    named = {"kind": "hotel", "source": "search: hotels", "url": url.replace("Bangalore", "Taj+West+End")}
+    city = {"kind": "hotel", "source": "template", "url": url}
+    assert t.linked_destination([named, city]) == "Bangalore"
+    assert t.linked_destination([named]) is None and t.linked_destination(None) is None
 
 
 def test_home_country_comes_from_the_users_clock() -> None:

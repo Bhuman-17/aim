@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlencode
 
@@ -91,8 +92,10 @@ def hotel_name_links(names: Iterable[str], values: Mapping[str, str]) -> list[Li
     links = []
     for name in names:
         params = {"ss": f"{name}, {city}" if city and city.lower() not in name.lower() else name}
-        if trip.start and trip.end and trip.end > trip.start:
-            params |= {"checkin": trip.start.isoformat(), "checkout": trip.end.isoformat()}
+        if trip.start:
+            end = trip.end or trip.start + timedelta(days=trip.nights or 1)  # 1 night, like the city link
+            if end > trip.start:
+                params |= {"checkin": trip.start.isoformat(), "checkout": end.isoformat()}
         params["group_adults"] = str(trip.adults or 2)
         links.append(Link("hotel", name, f"{BOOKING}?{urlencode(params)}", "search: hotels"))
     return links

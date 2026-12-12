@@ -74,7 +74,10 @@ def trip_for(ctx: UserContext, goal_id: uuid.UUID, finder: PlaceFinder | None = 
     steps = step_repository.list_steps(ctx.db, goal_id)
     starts = work_session_repository.first_starts_by_step(ctx.db, goal_id)
 
-    place = trip_extras.destination(goal.title)
+    # the plan's own destination first; the title is the model's wording ("Luxury hotel booking plan")
+    place = trip_extras.linked_destination(getattr(goal, "links", None)) or trip_extras.destination(
+        goal.title
+    )
     home = trip_extras.home_country(str(ctx.tz))
     centre = finder.geocode(place, store, home=home) if place else None
     pins: list[TripPinOut] = []

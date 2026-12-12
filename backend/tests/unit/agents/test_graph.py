@@ -1061,3 +1061,14 @@ def test_a_plan_due_tonight_is_planned_for_tonight_as_an_effort_plan():
     assert questions["type"] == "questions" and plan["type"] == "plan"
     assert plan["draft"]["plan_shape"] == "effort"
     assert "The deadline is TONIGHT" in systems[0]
+
+
+def test_plan_my_weekend_is_day_by_day_on_the_coming_weekend_whatever_the_model_says():
+    routine = STEPS.model_copy(update={"plan_shape": "routine"})
+    said = READY.model_copy(update={"plan_shape": "routine", "goal_title": "Relaxing weekend"})
+    graph, config, llm = run(planner_script(ClarifierOutput=[said], CurriculumOutput=[routine]))
+    plan = interrupt_of(say(graph, config, "plan my weekend"))
+    assert plan["type"] == "plan" and plan["draft"]["plan_shape"] == "itinerary"  # nothing to ask
+    saturday = TODAY + timedelta(days=(5 - TODAY.weekday()) % 7)
+    assert graph.get_state(config).values["answers"]["fixed_date"] == saturday.isoformat()
+    assert "ONLY the coming weekend" in llm.last_prompt("CurriculumOutput")

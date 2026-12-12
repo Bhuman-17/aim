@@ -13,7 +13,15 @@ from datetime import date
 from typing import Any
 
 from app.agents.common import AgentDeps
-from app.agents.curriculum_agent import care_extras, plan_extras, playbook_queries, research, tonight_rule
+from app.agents.curriculum_agent import (
+    care_extras,
+    fact_values,
+    plan_extras,
+    playbook_queries,
+    research,
+    revision_text,
+    tonight_rule,
+)
 from app.integrations.web_search import SearchResult
 from tests.fakes.fake_llm import FakeLlm, FakeSearch
 
@@ -188,3 +196,15 @@ def test_a_hotel_goal_asks_the_budget_and_names_only_real_hotels():
     assert "Grand Invented Palace" not in llm.last_prompt("CurriculumOutput")
     assert plan["draft"]["budget_hint"]["label"] == "unrealistic"  # ₹3k a night is not a luxury stay
     assert plan["draft"]["budget"] is None  # a night's price is not split like a trip
+
+
+def test_an_answer_to_the_models_question_fills_its_fact() -> None:
+    state: Any = {**DUBAI, "extracted": {"destination": "Dubai"}, "answers": {"q1_guests": "1"}}
+    assert fact_values(state)["guests"] == "1"
+
+
+def test_a_revision_shows_the_model_the_plan_it_must_change() -> None:
+    draft = {"steps": [{"position": 1, "title": "Shortlist", "description": "Pick three."}]}
+    text = revision_text("Change ONLY steps 1.", draft)
+    assert "1. Shortlist: Pick three." in text and text.endswith("Change ONLY steps 1.")
+    assert revision_text("", draft) == ""

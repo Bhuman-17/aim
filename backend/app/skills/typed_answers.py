@@ -128,6 +128,20 @@ def weekend(text: str, today: date) -> tuple[date, date] | None:
     return max(today, sunday - timedelta(days=1)), sunday
 
 
+_PLAN_WEEKEND = re.compile(
+    r"\b(?:plan|organi[sz]e|sort)\s+(?:(?:out|me|my|our|us|the|this|next|coming|a|an|fun|nice|good|relaxing|"
+    r"relaxed|something|for|is|iss)\s+)*week\s?end\b(?!\s+(?:trip|getaway|in|to)\b)"
+    r"|\bweek\s?end\s+(?:(?:ka|ke\s+liye|kuch)\s+)*plan\b",
+    re.I,
+)
+
+
+def weekend_plan(text: str, today: date) -> tuple[date, date] | None:
+    """The two days when the goal IS the weekend ("plan my weekend", "weekend ka plan banao"): a day-by-day
+    plan of Saturday and Sunday, never a routine over weeks. None for everything else."""
+    return weekend(text, today) if _PLAN_WEEKEND.search(text) else None
+
+
 def _add_months(value: date, months: int) -> date:
     month0 = value.month - 1 + months
     year, month = value.year + month0 // 12, month0 % 12 + 1

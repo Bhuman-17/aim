@@ -55,6 +55,7 @@ class PilotState(TypedDict, total=False):
     goal_title: str
     domain: str
     plan_shape: str
+    weekend_only: bool  # "plan my weekend": exactly Saturday and Sunday, day by day
     clarify_rounds: int
     clarifier_ready: bool
     pending_questions: list[dict[str, Any]]

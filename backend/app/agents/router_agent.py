@@ -26,6 +26,7 @@ from app.agents.state import PilotState
 FRESH_GOAL: dict[str, Any] = {
     "phase": "clarify",
     "clarify_rounds": 0,
+    "weekend_only": False,
     "clarifier_ready": False,
     "pending_questions": [],
     "questions_asked": [],

@@ -56,6 +56,8 @@ def test_each_hotel_links_to_a_booking_search_on_the_users_dates() -> None:
     values = {"destination": "Bangalore", "fixed_date": "2026-12-26", "end_date": "2026-12-27"}
     (link,) = hotel_name_links(["Taj West End"], values)
     assert link.kind == "hotel" and link.label == "Taj West End"
+    (one_night,) = hotel_name_links(["Taj West End"], {"fixed_date": "2026-12-26", "guests": "1"})
+    assert "checkout=2026-12-27" in one_night.url and "group_adults=1" in one_night.url
     assert "ss=Taj+West+End%2C+Bangalore" in link.url and "checkin=2026-12-26" in link.url
 
 

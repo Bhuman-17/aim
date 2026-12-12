@@ -40,6 +40,7 @@ from app.agents.common import (
     conversation,
     deps_from,
     load_prompt,
+    user_text,
 )
 from app.agents.llm import Tier
 from app.agents.playbook_library import chosen, fixed_defaults, focus_text, question_caps, skipped_fixed
@@ -51,7 +52,7 @@ from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.question_filter import asks_known, question_cap
 from app.skills.stated_answers import date_conflict, prefill
 from app.skills.stay_rules import BUDGET_ID, BUDGET_QUESTION, is_stay
-from app.skills.typed_answers import DATE_IDS, UNREADABLE_DATE, settle
+from app.skills.typed_answers import DATE_IDS, UNREADABLE_DATE, settle, weekend_plan
 
 
 def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
@@ -80,6 +81,9 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         )
         out = deps.llm.structured(Tier.SMART, ClarifierOutput, system, conversation(state))
         shape = Shape(out.plan_shape)
+        the_weekend = weekend_plan(user_text(state, last=1), deps.today)
+        if the_weekend:  # the model called it a routine and spread it over a week (DEV, 12 Dec 2026)
+            shape = Shape.ITINERARY
         said = {f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()}
         extracted = {**state.get("extracted", {}), **said}
         extracted = {**remembered_facts(deps.memory, extracted), **extracted}  # what the user just said wins
@@ -113,6 +117,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         update.update(
             goal_title=out.goal_title.strip(),
             domain=out.domain.strip(),
+            weekend_only=bool(the_weekend),
             plan_shape=shape.value,
             clarifier_ready=out.ready and not first,
             model_round_needed=bool(first),

@@ -106,11 +106,16 @@ def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     topic = state.get("goal_title") or "my goal"
     sources: list[dict[str, Any]] = note_sources(state, deps, f"{topic} {state.get('domain', '')}")
     queries = [(f"{topic} ({state.get('domain', '')}): step-by-step guide", False, MAX_SOURCES)]
-    queries += [(q, True, PLAYBOOK_RESULTS) for q in playbook_queries(state)]
     stay = stay_goal(state)
     hotels_at = hotel_query(fact_values(state, deps.memory), _user_texts(state)) if stay else None
-    if hotels_at:
+    if hotels_at:  # before the playbook's own: searches per minute are limited
         queries.append((hotels_at, False, HOTEL_RESULTS))
+    only_stay = is_stay([topic], state.get("playbooks") or [])  # "Book a hotel" needs no attraction tickets
+    queries += [
+        (q, True, PLAYBOOK_RESULTS)
+        for q in playbook_queries(state)
+        if not (only_stay and query_kind(q) == "tickets")
+    ]
 
     def run(job: tuple[str, bool, int]) -> list[Any]:
         query, from_playbook, count = job
@@ -146,7 +151,7 @@ def research(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     # so the Planner cites the official guide when there is one
     topic = official_topic(state)
     sources.sort(key=lambda s: not (s.get("kind") == "url" and official_for(s.get("url") or "", topic)))
-    pages = [vars(r) for r in found[-1] if not is_low_quality(r.url)] if hotels_at else []
+    pages = [vars(r) for r in found[1] if not is_low_quality(r.url)] if hotels_at else []
     return {"sources": sources, "hotels": hotel_names(deps, pages, fact_values(state).get("destination"))}
 
 
@@ -177,10 +182,15 @@ def official_topic(state: PilotState) -> str:
     return str(extracted.get("exam") or extracted.get("company") or state.get("goal_title") or "")
 
 
+_QUESTION_PREFIX = re.compile(r"^q\d+_(?:x_)?")
+
+
 def fact_values(state: PilotState, memory: dict[str, str] | None = None) -> dict[str, str]:
     """Facts the user gave plus their answers, and the goal itself, for queries and link templates.
     A saved home city is the trip's origin unless the user named another one."""
     values = {k: str(v) for k, v in (state.get("answers") or {}).items() if v}
+    for key, value in list(values.items()):  # the model's question "q1_guests" answers the fact "guests"
+        values.setdefault(_QUESTION_PREFIX.sub("", key), value)
     values.update({k: str(v) for k, v in (state.get("extracted") or {}).items() if v})
     topic = state.get("goal_title") or ""
     if memory and memory.get("home_city"):
@@ -304,6 +314,26 @@ def keep_passing_steps(draft: dict[str, Any], keep: dict[str, Any] | None) -> di
     return {**draft, "steps": steps}
 
 
+def revision_text(note: str, draft: Any) -> str:
+    """What to change, WITH the plan it is about: told only "change steps 2 and 4", the model wrote a new
+    plan and its steps 2 and 4 repeated the kept 1 and 3 (DEV re-test, 12 Dec 2026)."""
+    if not note:
+        return ""
+    steps = "\n".join(
+        f"{s['position']}. {s['title']}: {s['description']}" for s in (draft or {}).get("steps", [])
+    )
+    now = f"\nThe plan as it is now (change this one, never repeat a step):\n{steps}\n" if steps else ""
+    return f"{now}\nFix these problems from the review:\n{note}"
+
+
+WEEKEND_RULE = (
+    "\nThis plan is ONLY the coming weekend: keep plan_shape itinerary and write exactly one step per day "
+    'left of it, "Day 1: ..." for the first day and "Day 2: ..." for Sunday when the first day is Saturday '
+    "(a plan made on Sunday has Day 1 only). Put the day's morning, afternoon and evening ideas in its "
+    "description. No Friday, no weeks, no preparation steps unless something must be booked."
+)
+
+
 def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     deps = deps_from(config)
     sources = state.get("sources", [])
@@ -325,13 +355,15 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             if r
         ),
         sources=listing or "(no search results: set source_index to null)",
-        revision=f"\nFix these problems from the review:\n{revision}" if revision else "",
+        revision=revision_text(revision, state.get("draft")),
     )
+    if state.get("weekend_only"):
+        system += WEEKEND_RULE
     if stay_goal(state):
         system += names_rule(state.get("hotels") or [])
     system += voice(deps)  # the summary is read by the user
     out = deps.llm.structured(Tier.SMART, CurriculumOutput, system, conversation(state))
-    shape = Shape(out.plan_shape)
+    shape = Shape.ITINERARY if state.get("weekend_only") else Shape(out.plan_shape)
     if shape == Shape.COUNTDOWN and tonight_rule(state, deps.today):
         shape = Shape.EFFORT  # due tonight: no lead times to count back, just tonight's free time
     answers = state.get("answers", {})

@@ -11,7 +11,7 @@ from datetime import date
 import pytest
 
 from app.skills.plan_inputs import Shape, parse_plan_inputs
-from app.skills.typed_answers import duration, settle, weekend
+from app.skills.typed_answers import duration, settle, weekend, weekend_plan
 
 TODAY = date(2026, 12, 12)  # a Saturday
 
@@ -116,3 +116,18 @@ def test_the_weekend_is_the_coming_saturday_and_sunday(today: date, text: str, d
 )
 def test_other_weekends_are_not_a_date(text: str) -> None:
     assert weekend(text, TODAY) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "is_one"),
+    [
+        ("ok then plan my weekend", True),
+        ("plan something fun for the weekend", True),
+        ("weekend ka plan banao", True),
+        ("plan a weekend trip to Goa", False),
+        ("plan my study schedule, I'm busy this weekend", False),
+        ("finish my report this weekend", False),
+    ],
+)
+def test_a_goal_that_is_the_weekend_itself(text: str, is_one: bool) -> None:
+    assert (weekend_plan(text, TODAY) is not None) is is_one
