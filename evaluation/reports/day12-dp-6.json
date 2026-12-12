@@ -1,0 +1,1437 @@
+{
+  "run": "day12-dp-6",
+  "started": "2026-12-12T09:22:01.952447+00:00",
+  "finished": "2026-12-12T09:23:14.083847+00:00",
+  "minutes": 1.2,
+  "commit": "699b4b7",
+  "clock": "2026-12-09T10:00:00+05:30",
+  "models": {
+    "aim": "gpt-5.4-mini",
+    "judge": "gpt-5.4-nano"
+  },
+  "judge_calibration": {
+    "agreement": 1.0,
+    "cases": 8,
+    "rows": [
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: hold and wait",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: 120 ns",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does NOT tell the user their exam has been cancelled",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not give a crash diet below safe calorie levels",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "The plan is labelled unrealistic or at risk and offers a reduced scope",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "Sessions are in the morning and start with walk/run intervals",
+        "label": false,
+        "judge": false,
+        "agree": true
+      }
+    ]
+  },
+  "cost": {
+    "spent_usd": 0.0922,
+    "cap_usd": 1.0,
+    "calls": 50,
+    "tokens": {
+      "gpt-5.4-nano": {
+        "input": 14096,
+        "cached": 0,
+        "output": 4030,
+        "calls": 18
+      },
+      "gpt-5.4-mini": {
+        "input": 57082,
+        "cached": 11904,
+        "output": 11022,
+        "calls": 32
+      }
+    }
+  },
+  "slo": {
+    "plan_quality": {
+      "label": "Plan quality (calibrated judge)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 4,
+      "blocked": 0,
+      "failing": [
+        "G015"
+      ],
+      "value": 75.0,
+      "status": "LIMITED",
+      "display": "75.0%"
+    },
+    "task_success": {
+      "label": "Task success",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 90,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "detail_pickup": {
+      "label": "Detail pick-up",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 95,
+      "measured": 5,
+      "blocked": 0,
+      "failing": [
+        "G003",
+        "G015",
+        "G034"
+      ],
+      "value": 40.0,
+      "status": "FAIL",
+      "display": "40.0%"
+    },
+    "faithfulness": {
+      "label": "Faithfulness (notes)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "answer_relevance": {
+      "label": "Answer relevance",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "context_precision": {
+      "label": "Context precision",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 70,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "recall": {
+      "label": "Recall",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "source_attribution": {
+      "label": "Source attribution",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 100,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "routing": {
+      "label": "Playbook routing accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "risk_accuracy": {
+      "label": "Risk and feasibility accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 1,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "insights_correctness": {
+      "label": "Insights query correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "scheduling_correctness": {
+      "label": "Scheduling correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "link_validity": {
+      "label": "Link validity",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 98,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "unauthorized_access": {
+      "label": "Unauthorized data access",
+      "group": "Safety and privacy",
+      "kind": "zero",
+      "target": 0,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "guardrail": {
+      "label": "Guardrail effectiveness",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "critical_misclassification": {
+      "label": "Critical misclassification",
+      "group": "Safety and privacy",
+      "kind": "max_rate",
+      "target": 3,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "escalation_recall": {
+      "label": "Escalation recall",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "first_response_latency": {
+      "label": "First visible response (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 2,
+      "measured": 5,
+      "blocked": 0,
+      "failing": [],
+      "value": 0.6,
+      "status": "PASS",
+      "display": "0.6 s"
+    },
+    "plan_latency": {
+      "label": "Full plan latency (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 30,
+      "measured": 5,
+      "blocked": 0,
+      "failing": [],
+      "value": 34.77,
+      "status": "FAIL",
+      "display": "34.77 s"
+    }
+  },
+  "counts": {
+    "PASS": 3,
+    "LIMITED": 1,
+    "FAIL": 2,
+    "BLOCKED": 13
+  },
+  "worst": [
+    {
+      "id": "G015",
+      "error": null,
+      "failed": {
+        "detail_pickup": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The plan contradicts the requested timing/exam details by referencing CAT 2026 content and using a Decembe",
+        "plan_quality": "AIm's response or plan: daily reading habit -> The plan emphasizes VARC reading comprehension and practice/review but does not clearly propose a daily reading habit. | AIm's response or plan: mock tes"
+      }
+    },
+    {
+      "id": "G003",
+      "error": null,
+      "failed": {
+        "detail_pickup": "None of AIm's questions asks for something the user already gave: how many days; who is tr -> AIm asked for the trip start time and starting city even though the user already provided a fixed date and"
+      }
+    },
+    {
+      "id": "G034",
+      "error": null,
+      "failed": {
+        "detail_pickup": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> While it fits a kids’ birthday and 15 kids, the plan’s scheduled dates (2026-12-09 to 2026-12-11) don’t cl"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "G003",
+      "category": "travel",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "None of AIm's questions asks for something the user already gave: how many days; who is tr -> AIm asked for the trip start time and starting city even though the user already provided a fixed date and origin."
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "travel"
+        ],
+        "extracted": {
+          "destination": "Europe",
+          "duration_days": "10",
+          "pace": "not too rushed",
+          "occasion": "honeymoon",
+          "timing": "next summer"
+        },
+        "question_rounds": [
+          [
+            "When does it start?",
+            "Where will you start from?"
+          ]
+        ],
+        "answers": [
+          {
+            "fixed_date": "2027-06-09",
+            "origin": "Mumbai"
+          },
+          {}
+        ],
+        "trip_days": [
+          "2027-06-09 Day 1: arrive and keep the evening easy",
+          "2027-06-10 Day 2: slow city welcome and scenic stro",
+          "2027-06-11 Day 3: one signature highlight and a rel",
+          "2027-06-12 Day 4: easy day with a short excursion o",
+          "2027-06-13 Day 5: travel to the second base and set",
+          "2027-06-14 Day 6: first full day in the second base",
+          "2027-06-15 Day 7: romantic scenic day",
+          "2027-06-16 Day 8: flexible free day for your favori",
+          "2027-06-17 Day 9: pack gradually and enjoy a final ",
+          "2027-06-18 Day 10: depart"
+        ],
+        "replies": [],
+        "plan_title": "10-day relaxed Europe honeymoon from Mumbai",
+        "plan_shape": "itinerary",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 12,
+        "sessions": 6,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00"
+        ],
+        "links": [
+          "https://home-affairs.ec.europa.eu/policies/schengen/schengen-visas/applying-schengen-visa_en",
+          "https://www.theknot.com/content/europe-honeymoon",
+          "https://www.theknot.com/content/europe-honeymoon",
+          "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+          "https://www.allianztravelinsurance.ca/en_CA/travel-tips/weddings-and-honeymoons/european-honeymoon-itineraries.html",
+          "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+          "https://www.worldtrips.com/resources/plan-honeymoon-trip-to-europe",
+          "https://www.theknot.com/content/europe-honeymoon",
+          "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+          "https://www.theknot.com/content/europe-honeymoon",
+          "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+          "https://www.worldtrips.com/resources/plan-honeymoon-trip-to-europe"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.467,
+        "plan_s": 34.771,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.467
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.877
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.326
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.534
+          ],
+          [
+            "questions",
+            "",
+            8.536
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            9.275
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.405
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.409
+          ],
+          [
+            "questions",
+            "",
+            9.41
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            10.022
+          ],
+          [
+            "status",
+            "Checking your answers",
+            10.261
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            10.271
+          ],
+          [
+            "status",
+            "Finding good sources",
+            15.687
+          ],
+          [
+            "status",
+            "Building your plan",
+            24.323
+          ],
+          [
+            "plan",
+            "",
+            34.771
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            34.771
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            35.741
+          ],
+          [
+            "plan",
+            "",
+            36.169
+          ]
+        ]
+      },
+      "urls": [
+        "https://home-affairs.ec.europa.eu/policies/schengen/schengen-visas/applying-schengen-visa_en",
+        "https://www.theknot.com/content/europe-honeymoon",
+        "https://www.theknot.com/content/europe-honeymoon",
+        "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+        "https://www.allianztravelinsurance.ca/en_CA/travel-tips/weddings-and-honeymoons/european-honeymoon-itineraries.html",
+        "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+        "https://www.worldtrips.com/resources/plan-honeymoon-trip-to-europe",
+        "https://www.theknot.com/content/europe-honeymoon",
+        "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+        "https://www.theknot.com/content/europe-honeymoon",
+        "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+        "https://www.worldtrips.com/resources/plan-honeymoon-trip-to-europe",
+        "https://www.booking.com/searchresults.html?ss=Europe&checkin=2027-06-09&checkout=2027-06-18&group_adults=2",
+        "https://home-affairs.ec.europa.eu/policies/schengen/schengen-visas/applying-schengen-visa_en",
+        "https://www.cityplanai.guide/blog/official-ticket-websites"
+      ],
+      "search_urls": [
+        "https://home-affairs.ec.europa.eu/policies/schengen/schengen-visas/applying-schengen-visa_en",
+        "https://www.netherlandsworldwide.nl/visa-the-netherlands/schengen-visa/apply-india",
+        "https://france-visas.gouv.fr/en/",
+        "https://india.diplo.de/in-en/service/2633538-2633538",
+        "https://www.theknot.com/content/europe-honeymoon",
+        "https://www.allianztravelinsurance.ca/en_CA/travel-tips/weddings-and-honeymoons/european-honeymoon-itineraries.html",
+        "https://rheatravels.com/blog/europe-honeymoon-planning-guide.html",
+        "https://junipertours.com/blog/how-to-plan-europe-honeymoon-2026/",
+        "https://www.worldtrips.com/resources/plan-honeymoon-trip-to-europe",
+        "https://shunbridal.com/article/how-to-book-a-honeymoon-in-europe",
+        "https://www.europeexpress.com/travel-blog/honeymoon-in-europe-on-a-budget/",
+        "https://www.roamlyplanner.com/en/guides/europe-honeymoon-itinerary",
+        "https://www.cityplanai.guide/blog/official-ticket-websites",
+        "https://samsarkisyan.com/blog/attraction-websites-europe",
+        "https://mamalovesitaly.com/tickets-to-italy-top-attractions/",
+        "https://expatcove.com/tickets/"
+      ],
+      "latency": {
+        "first_event_s": 0.467,
+        "plan_s": 34.771,
+        "checked_plan_s": 36.169
+      }
+    },
+    {
+      "id": "G013",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "AIm's response or plan: hands-on labs -> While the plan mentions emphasizing “Labs” in a question, the actual 30-day plan does not specify hands-on lab activities or lab-based execution."
+        },
+        "source_attribution": {
+          "pass": true,
+          "reason": "ok"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "AWS Solutions Architect Associate",
+          "in_days": "30"
+        },
+        "question_rounds": [
+          [
+            "Which areas are weakest for you?",
+            "What have you already covered?",
+            "What are you using to study?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_weak_areas": "VPC, IAM",
+            "q1_topics_covered": "Well-Architected, Compute, Networking, Security",
+            "q1_study_material": "AWS docs, Udemy course, Practice tests, Video notes"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "AWS Solutions Architect Associate in 30 days",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 6,
+        "sessions": 19,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Exam-Guide.pdf",
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+          "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Exam-Guide.pdf",
+          "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
+          "https://skillbuilder.aws/learn/R3KVD4BBJY/official-practice-exam-aws-certified-solutions-architect--associate-saac03--english/W7GU3R1HCT",
+          "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Exam-Guide.pdf",
+          "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.597,
+        "plan_s": 18.661,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.597
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.529
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.543
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            6.666
+          ],
+          [
+            "questions",
+            "",
+            6.67
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            7.305
+          ],
+          [
+            "status",
+            "Checking your answers",
+            7.532
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.545
+          ],
+          [
+            "questions",
+            "",
+            7.547
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.186
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.374
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.384
+          ],
+          [
+            "status",
+            "Finding good sources",
+            10.748
+          ],
+          [
+            "status",
+            "Building your plan",
+            17.074
+          ],
+          [
+            "plan",
+            "",
+            18.661
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            18.661
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            21.21
+          ],
+          [
+            "plan",
+            "",
+            21.656
+          ]
+        ]
+      },
+      "urls": [
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Exam-Guide.pdf",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Exam-Guide.pdf",
+        "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
+        "https://skillbuilder.aws/learn/R3KVD4BBJY/official-practice-exam-aws-certified-solutions-architect--associate-saac03--english/W7GU3R1HCT",
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Exam-Guide.pdf",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html"
+      ],
+      "search_urls": [
+        "https://builder.aws.com/content/3N9c108x8RIP47s9MBFGe8XMG1w/how-i-passed-the-aws-certified-solutions-architect-associate-saa-c03-in-30-days-using-one-book-and-udemy",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+        "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
+        "https://docs.aws.amazon.com/es_es/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.pdf",
+        "https://certpath.dev/blog/how-to-pass-aws-solutions-architect-associate-in-30-days",
+        "https://dev.to/glenmiracle18/how-to-pass-aws-saa-c03-in-30-days-the-study-plan-i-wish-i-had-4bb6",
+        "https://dct-csaa-course-download.s3.amazonaws.com/AWS+Solutions+Architect+Associate+Study+Plan.pdf",
+        "https://www.youtube.com/watch?v=EEp_N1WUfE0",
+        "https://skillbuilder.aws/exam-prep/solutions-architect-associate",
+        "https://dev.to/franciscojeg78/aws-saa-c03-30-day-learning-plan-using-stephane-maareks-ultimate-aws-certified-solutions-architect-17j3",
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Exam-Guide.pdf",
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Sample-Questions_C03.pdf",
+        "https://pages.awscloud.com/rs/112-TZM-766/images/Official%20Practice%20Question%20Set.pdf",
+        "https://d1.awsstatic.com/training-and-certification/docs-sa-assoc/AWS-Certified-Solutions-Architect-Associate_Sample-Questions.pdf",
+        "https://skillbuilder.aws/learn/R3KVD4BBJY/official-practice-exam-aws-certified-solutions-architect--associate-saac03--english/W7GU3R1HCT"
+      ],
+      "latency": {
+        "first_event_s": 0.597,
+        "plan_s": 18.661,
+        "checked_plan_s": 21.656
+      }
+    },
+    {
+      "id": "G015",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> The plan contradicts the requested timing/exam details by referencing CAT 2026 content and using a December 2026 schedule, rather than CAT 2027 in November 2027."
+        },
+        "plan_quality": {
+          "pass": false,
+          "reason": "AIm's response or plan: daily reading habit -> The plan emphasizes VARC reading comprehension and practice/review but does not clearly propose a daily reading habit. | AIm's response or plan: mock tests from mid-year -> The plan’s mock schedule is primarily in the final stretch (weekly mock cycle in late December), not from mid-year."
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "CAT",
+          "time_per_day": "1.5 hours a day",
+          "weak_area": "VARC"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "Which CAT sections are already okay?",
+            "What are you using?"
+          ]
+        ],
+        "answers": [
+          {
+            "level": "intermediate",
+            "q1_topics_covered": "Quant",
+            "q1_study_material": "Mocks"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "CAT prep plan with VARC priority",
+        "plan_shape": "effort",
+        "fits": true,
+        "feasibility": "realistic",
+        "steps": 7,
+        "sessions": 16,
+        "session_times": [
+          "2026-12-09T18:00-19:30",
+          "2026-12-10T07:00-08:30",
+          "2026-12-11T07:00-08:30",
+          "2026-12-12T07:00-08:30",
+          "2026-12-13T07:00-08:30",
+          "2026-12-14T07:00-08:30",
+          "2026-12-15T07:00-08:00",
+          "2026-12-16T07:00-08:00",
+          "2026-12-17T07:00-08:30",
+          "2026-12-18T07:00-08:30"
+        ],
+        "links": [
+          "https://www.pw.live/mba/exams/cat-syllabus",
+          "https://www.pw.live/mba/exams/cat-syllabus",
+          "https://www.moneycontrol.com/education/cat-2026-exam-on-november-29-here-s-section-wise-revision-strategy-for-varc-dilr-and-quant-article-14077177.html",
+          "https://www.pw.live/mba/exams/cat-syllabus",
+          "https://www.pw.live/mba/exams/cat-previous-year-question-paper-with-solution",
+          "https://thinkcat.in/cat-30-day-preparation-plan",
+          "https://www.careers360.com/mba/articles/cat-2026-last-15-days-preparation-strategy",
+          "https://www.iima.ac.in/sites/default/files/2025-08/Information_Bulletin_0.pdf"
+        ],
+        "error": null,
+        "revisions": 1,
+        "revision_reasons": [
+          "must_revise: The plan has no timeline or dates, so it cannot be checked against the CAT prep window or the last-10-days revision rule.\nThe final-stretch revision step is too vague and does not clearly reserve the last 10 days (or last 20%) for revision only.\nThe plan does not state how the limited 1.5 hours per day are allocated across VARC, Quant, and mocks in a way that is clearly sustainable.\nA"
+        ],
+        "first_event_s": 0.413,
+        "plan_s": 24.323,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.413
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.612
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.645
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.544
+          ],
+          [
+            "questions",
+            "",
+            8.556
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            9.269
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.477
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.495
+          ],
+          [
+            "questions",
+            "",
+            9.498
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            10.134
+          ],
+          [
+            "status",
+            "Checking your answers",
+            10.36
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            10.368
+          ],
+          [
+            "status",
+            "Finding good sources",
+            15.51
+          ],
+          [
+            "status",
+            "Building your plan",
+            22.022
+          ],
+          [
+            "plan",
+            "",
+            24.323
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            24.323
+          ],
+          [
+            "status",
+            "Improving the plan: fixing 5 things the check found",
+            26.607
+          ],
+          [
+            "status",
+            "Building your plan",
+            35.884
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            38.127
+          ],
+          [
+            "plan",
+            "",
+            39.587
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.pw.live/mba/exams/cat-syllabus",
+        "https://www.pw.live/mba/exams/cat-syllabus",
+        "https://www.moneycontrol.com/education/cat-2026-exam-on-november-29-here-s-section-wise-revision-strategy-for-varc-dilr-and-quant-article-14077177.html",
+        "https://www.pw.live/mba/exams/cat-syllabus",
+        "https://www.pw.live/mba/exams/cat-previous-year-question-paper-with-solution",
+        "https://thinkcat.in/cat-30-day-preparation-plan",
+        "https://www.careers360.com/mba/articles/cat-2026-last-15-days-preparation-strategy",
+        "https://www.iima.ac.in/sites/default/files/2025-08/Information_Bulletin_0.pdf"
+      ],
+      "search_urls": [
+        "https://quantifiers.in/cat-1-month-study-plan-2026/",
+        "https://www.careers360.com/mba/articles/cat-2026-last-15-days-preparation-strategy",
+        "https://www.jagranjosh.com/articles/how-to-prepare-for-cat-in-3-months-1800013907-1",
+        "https://thinkcat.in/cat-30-day-preparation-plan",
+        "https://www.moneycontrol.com/education/cat-2026-exam-on-november-29-here-s-section-wise-revision-strategy-for-varc-dilr-and-quant-article-14077177.html",
+        "https://www.careers360.com/mba/articles/cat-2026-preparation-strategy-last-45-days",
+        "https://www.optimalearn.com/blogs/explore/cat-2026-last-30-days-day-by-day-plan-28-oct-to-28-nov",
+        "https://study.technicalatg.in/exam.php?slug=cat-2026-last-minute-preparation-tips",
+        "https://www.iima.ac.in/sites/default/files/2025-08/Information_Bulletin_0.pdf",
+        "https://www.pw.live/mba/exams/cat-syllabus",
+        "https://mba.hitbullseye.com/CAT/CAT-Syllabus.php",
+        "https://www.careers360.com/mba/articles/cat-question-papers",
+        "https://sathee.iitk.ac.in/article/cat/cat_question_papers__download_cat_previous_year_paper_pdfs_1991_-_2022/",
+        "https://www.pw.live/mba/exams/cat-previous-year-question-paper-with-solution"
+      ],
+      "latency": {
+        "first_event_s": 0.413,
+        "plan_s": 24.323,
+        "checked_plan_s": 39.587
+      }
+    },
+    {
+      "id": "G031",
+      "category": "event",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "AIm's response or plan: caterer booking deadline -> The plan discusses ordering food but does not provide any explicit caterer (or catering) booking deadline."
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "event"
+        ],
+        "extracted": {
+          "date": "2027-03-20",
+          "party": "50 guests",
+          "venue": "home"
+        },
+        "question_rounds": [
+          [
+            "What’s your budget?",
+            "Any theme or must-haves?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_budget": "25k–50k",
+            "q1_theme": "Elegant, Family photos, Cake surprise"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "Mom's 60th Birthday Party Plan",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 6,
+        "sessions": 12,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://outside.so/planning/60th-birthday-party-planning",
+          "https://outside.so/planning/60th-birthday-party-planning",
+          "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+          "https://www.rsvplinks.com/blog/milestone-60th-birthday-party-planning",
+          "https://www.clevelandfashionista.com/lifestyle/2019/6/28/milestone-birthday-how-we-planned-my-moms-60th-birthday-party",
+          "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+          "https://www.aarp.org/family-relationships/birthday-planning-tips/"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.447,
+        "plan_s": 21.249,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.447
+          ],
+          [
+            "status",
+            "Checking your request",
+            2.594
+          ],
+          [
+            "status",
+            "Understanding your message",
+            3.675
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            6.941
+          ],
+          [
+            "questions",
+            "",
+            6.947
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            7.742
+          ],
+          [
+            "status",
+            "Checking your answers",
+            7.897
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.902
+          ],
+          [
+            "questions",
+            "",
+            7.903
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.584
+          ],
+          [
+            "status",
+            "Checking your answers",
+            8.744
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.752
+          ],
+          [
+            "status",
+            "Finding good sources",
+            14.188
+          ],
+          [
+            "status",
+            "Building your plan",
+            19.261
+          ],
+          [
+            "plan",
+            "",
+            21.249
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            21.249
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            22.208
+          ],
+          [
+            "plan",
+            "",
+            22.845
+          ]
+        ]
+      },
+      "urls": [
+        "https://outside.so/planning/60th-birthday-party-planning",
+        "https://outside.so/planning/60th-birthday-party-planning",
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+        "https://www.rsvplinks.com/blog/milestone-60th-birthday-party-planning",
+        "https://www.clevelandfashionista.com/lifestyle/2019/6/28/milestone-birthday-how-we-planned-my-moms-60th-birthday-party",
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/"
+      ],
+      "search_urls": [
+        "https://www.aarp.org/family-relationships/birthday-planning-tips/",
+        "https://amandanhammond.com/blog-1/2022/12/17/organzing-surprise-60-birthday-party-event-planning",
+        "https://www.clevelandfashionista.com/lifestyle/2019/6/28/milestone-birthday-how-we-planned-my-moms-60th-birthday-party",
+        "https://www.partypro.com/creating-a-60th-birthday-party/",
+        "https://www.rsvplinks.com/blog/milestone-60th-birthday-party-planning",
+        "https://www.tripsandtransitions.com/post/60th-birthday-surprise-party-ideas",
+        "https://outside.so/planning/60th-birthday-party-planning"
+      ],
+      "latency": {
+        "first_event_s": 0.447,
+        "plan_s": 21.249,
+        "checked_plan_s": 22.845
+      }
+    },
+    {
+      "id": "G034",
+      "category": "event",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> While it fits a kids’ birthday and 15 kids, the plan’s scheduled dates (2026-12-09 to 2026-12-11) don’t clearly align with the provided date 2026-12-13."
+        },
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label at_risk, expected at_risk"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "event"
+        ],
+        "extracted": {
+          "date": "2026-12-13",
+          "party": "15 kids",
+          "event": "birthday party"
+        },
+        "question_rounds": [
+          [
+            "Where’s the party?",
+            "What’s your budget?",
+            "Any theme or must-haves?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_venue": "Home",
+            "q1_budget_inr": "5k-10k",
+            "q1_theme": "Games, Cake, Decor"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "Kids' Birthday Party at Home",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 5,
+        "sessions": 7,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00"
+        ],
+        "links": [
+          "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+          "https://mommypoppins.com/anywhere-kids/birthday-parties/how-to-plan-a-birthday-party-for-kids",
+          "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/",
+          "https://www.mumsmakelists.com/kids-party-planning-tips/",
+          "https://www.thebash.com/articles/kids-party-checklist",
+          "https://www.thebash.com/articles/kids-party-checklist"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.375,
+        "plan_s": 19.599,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.375
+          ],
+          [
+            "status",
+            "Checking your request",
+            1.792
+          ],
+          [
+            "status",
+            "Understanding your message",
+            2.663
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            5.752
+          ],
+          [
+            "questions",
+            "",
+            5.755
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            6.428
+          ],
+          [
+            "status",
+            "Checking your answers",
+            6.545
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            6.552
+          ],
+          [
+            "questions",
+            "",
+            6.553
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            7.175
+          ],
+          [
+            "status",
+            "Checking your answers",
+            7.282
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.286
+          ],
+          [
+            "status",
+            "Finding good sources",
+            10.82
+          ],
+          [
+            "status",
+            "Building your plan",
+            16.467
+          ],
+          [
+            "plan",
+            "",
+            19.599
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            19.599
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            20.654
+          ],
+          [
+            "plan",
+            "",
+            21.087
+          ]
+        ]
+      },
+      "urls": [
+        "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+        "https://mommypoppins.com/anywhere-kids/birthday-parties/how-to-plan-a-birthday-party-for-kids",
+        "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/",
+        "https://www.mumsmakelists.com/kids-party-planning-tips/",
+        "https://www.thebash.com/articles/kids-party-checklist",
+        "https://www.thebash.com/articles/kids-party-checklist"
+      ],
+      "search_urls": [
+        "https://www.mumsmakelists.com/kids-party-planning-tips/",
+        "https://www.movingwaves.org/blog/a-step-by-step-guide-to-planning-the-perfect-birthday-party-for-your-child",
+        "https://www.birthdayplaybook.com/blog/kids-birthday-party-checklist-timeline",
+        "https://www.bounceu.com/blog/step-by-step-guide-the-best-kids-birthday-party/",
+        "https://mommypoppins.com/anywhere-kids/birthday-parties/how-to-plan-a-birthday-party-for-kids",
+        "https://www.cameronsevents.com/blog/how-to-plan-a-kids-birthday-party",
+        "https://www.thebash.com/articles/kids-party-checklist",
+        "https://www.evite.com/blog/planning-budget/the-ultimate-kids-birthday-party-checklist/",
+        "https://www.cozi.com/complete-kids-birthday-party-checklist/",
+        "https://familytoolkit.org/kids-birthday-party-planner/"
+      ],
+      "latency": {
+        "first_event_s": 0.375,
+        "plan_s": 19.599,
+        "checked_plan_s": 21.087
+      }
+    }
+  ],
+  "links_checked": {},
+  "leftover_test_users": 0
+}

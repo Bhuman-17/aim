@@ -9,7 +9,10 @@ Goa jana hai, budget 20k, 2 log" = destination Goa, next month, budget Rs 20,000
   year is the next one coming). Copy numbers exactly as the user said them; never guess.
 - stated: the values AIm's fixed questions need, ONLY when the user said them:
   date = the deadline / exam / event / trip START date; end_date = last day (trips);
-  level = beginner | intermediate | advanced ("complete beginner", "never run" = beginner);
+  level = beginner | intermediate | advanced ("complete beginner", "never run" = beginner;
+  "some AWS", "a bit of experience", "I've done it before", "I work as a backend dev" = intermediate;
+  "years of", "expert", "already certified in a related area" = advanced). Any such hint is the
+  level: never leave it empty when the user described their experience;
   sessions_per_week ("every day" = 7, "3 times a week" = 3); weeks ("8 weeks", "30 days" = 4).
   Relative time: copy the NUMBER the user said, do not compute a date: "in 30 days" -> in_days 30,
   "in 6 weeks" -> in_weeks 6, "in 3 months" / "within a year" -> in_months 3 / 12,
