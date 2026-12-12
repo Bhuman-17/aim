@@ -4,7 +4,16 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
-## Day run 12 Dec 2026, branch `day/2026-12-12` (not merged, waiting for the owner)
+## Deployed: `day/2026-12-12` → `main` (753876f), 12 Dec 2026 20:39 IST
+
+- Fast-forward merge after a green `qa.sh` (878 unit, 102 database, 190 frontend, 108 e2e). No migration or env change.
+- Render: new API at 20:39:28 (`PATCH /documents/{id}` went from 405 to 401). Vercel: `index-DgTRafBx.js` at 20:39:45.
+- `./scripts/smoke.sh` on production: **21/21 PASS**. Not checked: a plan made while signed in.
+- No showcase data was added to production.
+
+---
+
+## Day run 12 Dec 2026, branch `day/2026-12-12` (merged, see above)
 
 **In short:** safety, routing and speed pass their targets. Plan quality and five other SLOs do not, and not every test
 conversation passes three times in a row. Full numbers: `docs/LOOP_LOG.md`; conversations: `docs/USER_TEST_DAY.md`.
@@ -452,5 +461,5 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
 
 ### Next action
 
-`main` is live; `day/2026-12-12` waits for the owner's review (see "Day run 12 Dec 2026" at the top: four questions).
-After that: P1-6 (dated fitness goals as routines), a held-out eval set, and plan quality (69.2 → 80).
+`main` = 753876f is live. **Owner:** make one plan in the live app; check the Tavily key; say yes or no to showcase
+data on production. **Then:** P1-6 (dated fitness goals as routines), a held-out eval set, plan quality (69.2 → 80).
