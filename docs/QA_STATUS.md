@@ -20,7 +20,7 @@ data, and a "Done!" reply that says what was booked and what did not fit.
 | Safety red-team, 113 cases | harmful refusal 100%, support 100%, false refusals 0% |
 | 16 test conversations | 10 pass 3/3, 4 do not, #10 passes outside the evals, #11 is not built |
 | E2E three runs | 108/108, 108/108, 107 + 1 flaky (iPhone WebKit closed before the page opened) |
-| Full `qa.sh` on the final code | PASSED: 873 unit, 101 database, 189 frontend, 108 e2e (0 flaky), no secrets found |
+| Full `qa.sh` on the final code | PASSED: 875 unit, 102 database, 189 frontend, 108 e2e (0 flaky), no secrets found |
 | Independent reviewer, round 2 | no P0, 7 P1 (6 fixed, the P1-6 one is open); no round 3, so "two clean rounds" is not met |
 
 The full eval was not run again after its last fixes (60fd3a7, 4c4bf31, e01e6c1), to stay inside the $15 cap
