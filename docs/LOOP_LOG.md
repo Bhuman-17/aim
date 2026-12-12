@@ -63,7 +63,7 @@ Friendliness 3.71 / 5, clarity 3.42 / 5. Its P1s and what happened:
 | P1 | R10 countdown front-loads everything into week 1 | 03a51b3 + 52a0722 (a day's room before each due date; G034 regression caught and fixed) | G034 pass |
 | P1 | R02 Pondicherry got a visa search and foreign floors | d1284ad: the clarifier labels the destination's country | unit tests + G052–G054 |
 | P1 | R03 exam tomorrow: Critic suggested moving the exam | 609441d: honest crunch plan; never a later date for a fixed exam/wedding/flight | unit tests |
-| P1 | R01 an irrelevant state-tourism ticket link | — | OPEN |
+| P1 | R01 an irrelevant state-tourism ticket link | aaa6233 | fixed |
 | P2 | "7:75 pm", name "A", stray Devanagari | 33c9667 | unit tests |
 | P2 | R05 offer has no tap button; offered 17:00 inside the office block; R08 no tap options | — | OPEN |
 | feature | Upload relevance check (conversation 10) | 22daf9a + 75e77d3 (file text fenced against injection) | integration tests; live 5/5 twice |
@@ -119,7 +119,8 @@ rounds in a row" is NOT met. After the fixes, the failing conversations were run
 | P1-6 | A fitness goal with a date is planned as a one-off countdown | none yet | **OPEN** |
 | P1-7 | "dopahar 2 baje" read as 02:00, "raat 12 baje" as noon | a86d4e2 | unit tests |
 | P2 | Two held-back events offered the same time; "right after" wording | a86d4e2 | unit tests |
-| P2 | "Done!" does not mention work that did not fit; "Tue and Thu" is asked about, not cleared separately | none yet | **OPEN** |
+| P2 | "Done!" does not mention work that did not fit | e01e6c1 (18:00) | unit + database test |
+| P2 | "Tue and Thu" is asked about, not cleared separately | none yet | **OPEN** |
 
 Also fixed: "does it fit" counted all free time, not only the hours the user allowed (a86d4e2); a run "today"
 was offered the same date next year (eecfb52).

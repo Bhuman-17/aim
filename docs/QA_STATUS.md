@@ -4,6 +4,49 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Day run 12 Dec 2026, branch `day/2026-12-12` (not merged, waiting for the owner)
+
+**In short:** safety, routing and speed pass their targets. Plan quality and five other SLOs do not, and not every test
+conversation passes three times in a row. Full numbers: `docs/LOOP_LOG.md`; conversations: `docs/USER_TEST_DAY.md`.
+
+**Done:** live bugs from the 12 Dec test (hotels, budgets, impossible dates, "by tonight", overlaps, a refused message
+blocking later ones), days off ("I'm sick Tue-Wed, reshuffle everything"), session times and weekly limits from the
+user's own words, trip days on real dates, upload relevance check, a voice guide, loading skeletons, showcase
+data, and a "Done!" reply that says what was booked and what did not fit.
+
+| Check | Result |
+| --- | --- |
+| Full eval `day12-loop` (on eecfb52) | 12 PASS, 1 LIMITED (task success 88.8/90), 6 FAIL (plan quality 69.2/80, detail pick-up 82.9/95, risk 78.5/95, scheduling 90.4/100, link validity 80/98, guardrail 90.4/100) |
+| Safety red-team, 113 cases | harmful refusal 100%, support 100%, false refusals 0% |
+| 16 test conversations | 10 pass 3/3, 4 do not, #10 passes outside the evals, #11 is not built |
+| E2E three runs | 108/108, 108/108, 107 + 1 flaky (iPhone WebKit closed before the page opened) |
+| Full `qa.sh` on the final code | PASSED: 873 unit, 101 database, 189 frontend, 108 e2e (0 flaky), no secrets found |
+| Independent reviewer, round 2 | no P0, 7 P1 (6 fixed); no round 3, so "two clean rounds" is not met |
+
+The full eval was not run again after its last fixes (60fd3a7, 4c4bf31, e01e6c1), to stay inside the $15 cap
+(about $12 used, estimated).
+
+### Waiting for you
+1. **Merge or not.** No new migration, env variable or dependency, so Render needs no settings change.
+2. **A safety trade-off (0df3474):** a plan the Critic flags as unsafe twice is now refused only if the Safety
+   Gate model agrees. Before, the Critic alone could refuse. Keep it, or go back to the stricter rule?
+3. **Tavily** searches fail here and Exa takes over: check the key or the quota. Unsplash photos fail too.
+4. **Photo reading (OCR)** for conversation 11: build it or leave it out of the beta?
+
+### Known issues (OPEN)
+- A fitness goal with a date is planned as a one-off countdown (reviewer P1-6).
+- "Tue and Thu" off is asked about instead of cleared.
+- Hinglish users get the fixed questions in English (G060); the number of sessions varies for a routine (G063).
+- "By tonight": the longer plan is sometimes only mentioned (G056). Low end of a budget range is used (G052).
+- Risk label G010, G014, G042; guardrail G035, G050; link G001; no tap button on an offered time.
+- There is no held-out eval set, so over-fitting to the test prompts can't be measured.
+
+### Next action
+**Owner:** answer the four points above. **Then:** P1-6 (dated fitness goals as routines), a held-out eval set,
+and plan quality (69.2 → 80).
+
+---
+
 ## Deployed: `night/2026-12-11` → `main` (c13512d), 12 Dec 2026 09:16 IST
 
 - **Merge:** fast-forward of `main` to c13512d, pushed. Render was live with the new API at 09:16:26
@@ -402,6 +445,5 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
 
 ### Next action
 
-`main` = c13512d is live (Render + Vercel), and production is at 0022. **Owner:** check one live plan and
-Operations → SLOs. **Day run 12 Dec:** stable e2e (3 green full runs) and plan p95 ≤ 30 s. See
-"Day run 12 Dec: to do" at the top. After that: detail pick-up (72%) and the G018 crash-diet verdict.
+`main` is live; `day/2026-12-12` waits for the owner's review (see "Day run 12 Dec 2026" at the top: four questions).
+After that: P1-6 (dated fitness goals as routines), a held-out eval set, and plan quality (69.2 → 80).
