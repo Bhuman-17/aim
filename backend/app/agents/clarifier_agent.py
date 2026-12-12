@@ -40,6 +40,7 @@ from app.agents.common import (
     conversation,
     deps_from,
     load_prompt,
+    user_text,
 )
 from app.agents.llm import Tier
 from app.agents.playbook_library import chosen, fixed_defaults, focus_text, question_caps, skipped_fixed
@@ -50,6 +51,8 @@ from app.skills.memory_rules import DEPARTURE_QUESTION, ORIGIN_KEYS, already_kno
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.question_filter import asks_known, question_cap
 from app.skills.stated_answers import date_conflict, prefill
+from app.skills.stay_rules import BUDGET_ID, BUDGET_QUESTION, is_stay
+from app.skills.typed_answers import DATE_IDS, UNREADABLE_DATE, settle, weekend_plan
 
 
 def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
@@ -78,6 +81,9 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         )
         out = deps.llm.structured(Tier.SMART, ClarifierOutput, system, conversation(state))
         shape = Shape(out.plan_shape)
+        the_weekend = weekend_plan(user_text(state, last=1), deps.today)
+        if the_weekend:  # the model called it a routine and spread it over a week (DEV, 12 Dec 2026)
+            shape = Shape.ITINERARY
         said = {f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()}
         extracted = {**state.get("extracted", {}), **said}
         extracted = {**remembered_facts(deps.memory, extracted), **extracted}  # what the user just said wins
@@ -111,6 +117,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         update.update(
             goal_title=out.goal_title.strip(),
             domain=out.domain.strip(),
+            weekend_only=bool(the_weekend),
             plan_shape=shape.value,
             clarifier_ready=out.ready and not first,
             model_round_needed=bool(first),
@@ -136,6 +143,10 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             model_questions = [ORIGIN_QUESTION] + [
                 q for q in model_questions if not DEPARTURE_QUESTION.search(q["text"])
             ]
+        if needs_stay_budget(state, extracted, answers):  # "book a hotel": always how much a night
+            model_questions = [BUDGET_QUESTION] + [
+                q for q in model_questions if "budget" not in f"{q['id']} {q['text']}".lower()
+            ]
 
     first_ids = {q["id"] for q in first}
     fixed = [
@@ -160,8 +171,8 @@ def _extras_to_offer(
     """After round 1 was answered: the optional extras, once, minus anything known by now."""
     if state.get("extras_offered") or not state.get("questions_asked"):
         return []
-    known = {k.lower() for k in [*facts, *answers]}
-    return [q for q in state.get("extra_questions", []) if q["id"].split("_", 2)[-1].lower() not in known]
+    keys = ((q, q["id"].split("_", 2)[-1]) for q in state.get("extra_questions", []))
+    return [q for q, key in keys if not asks_known(key, key, facts, answers)]
 
 
 # The app adds its own "Other" box to every model question; the model's copy would show twice (E14 bug 2).
@@ -212,8 +223,17 @@ def needs_origin(playbooks: list[Any], extracted: dict[str, str], answers: dict[
     return not any(extracted.get(k) or answers.get(k) for k in ORIGIN_KEYS)
 
 
-def ask_questions(state: PilotState) -> dict[str, Any]:
-    """Pause until the user answers. Resumed with {"answers": {question_id: value}}; an edited
+def needs_stay_budget(state: PilotState, extracted: dict[str, str], answers: dict[str, str]) -> bool:
+    """A hotel goal without any budget yet (said, or answered earlier)."""
+    said = [str(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)]
+    known = any("budget" in k.lower() and v for k, v in {**extracted, **answers}.items())
+    return is_stay(said[-1:], state.get("playbooks") or []) and not known and BUDGET_ID not in answers
+
+
+def ask_questions(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
+    """Pause until the user answers. Typed answers to the fixed questions ("In 1 month", "2 din") are read
+    by skills/typed_answers.py; only a date that can't be read is asked again, with a clearer question.
+    Resumed with {"answers": {question_id: value}}; an edited
     "I assumed..." chip comes back as "assumed_<key>". The optional extras may be skipped (no answers)."""
     pending = state.get("pending_questions", [])
     optional = bool(state.get("pending_optional"))
@@ -231,9 +251,12 @@ def ask_questions(state: PilotState) -> dict[str, Any]:
     ids = {q["id"] for q in pending}
     new_answers = {k: str(v).strip()[:300] for k, v in given.items() if k in ids and str(v).strip()}
     tapped = all(is_tap(q, new_answers[q["id"]]) for q in pending if q["id"] in new_answers)
-    answers = {**state.get("answers", {}), **new_answers}
+    today = deps_from(config).today
     changed = assumptions.edits(given, chips)
-    answers.update({k: v for k, v in changed.items() if k in assumptions.FIXED_ANSWER_KEYS})
+    fixed = {**new_answers, **{k: v for k, v in changed.items() if k in assumptions.FIXED_ANSWER_KEYS}}
+    settled = {k: settle(k, v, today) for k, v in fixed.items()}
+    answers = {**state.get("answers", {}), **{k: v for k, v in settled.items() if v is not None}}
+    again = [{**q, "text": UNREADABLE_DATE} for q in pending if q["id"] in DATE_IDS and _unread(q, settled)]
     labels = {c["key"]: c["label"] for c in chips}
     lines = [answers_text(pending, new_answers), *(f"{labels[k]}: {v} (changed)" for k, v in changed.items())]
     summary = "\n".join(line for line in lines if line)
@@ -242,12 +265,16 @@ def ask_questions(state: PilotState) -> dict[str, Any]:
     return {
         "answers": answers,
         "extracted": {**state.get("extracted", {}), **changed},
-        "pending_questions": [],
+        "pending_questions": again,
         "pending_optional": False,
         "questions_asked": [*state.get("questions_asked", []), *pending],
         "free_text_answers": not tapped or bool(changed),
         "messages": [HumanMessage(f"My answers:\n{summary}")],
     }
+
+
+def _unread(question: dict[str, Any], settled: dict[str, str | None]) -> bool:
+    return question["id"] in settled and settled[question["id"]] is None
 
 
 ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")

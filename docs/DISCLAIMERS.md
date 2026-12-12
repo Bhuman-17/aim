@@ -27,8 +27,14 @@ AI-generated plan · may contain mistakes · you're in control of what you follo
 ## 4. Refusal (verdict `refuse`)
 
 That's not something I can help plan. If there's something else on your mind, like a trip, a study plan, your fitness or just your week, I'd love to help.
-(When a legitimate alternative exists, offer it in one sentence, e.g. "I can plan a training
-routine for your promotion instead.")
+
+AIm then adds ONE fixed sentence by category (never written by the model, never close to the harmful subject):
+
+- exam cheating: I can make an honest study plan for the exam instead.
+- fraud or forgery: I can plan how to get it done the official way instead.
+- piracy: I can plan a budget for getting it the official way instead.
+- dangerous stunts: I can plan a safe fitness goal instead.
+- everything else: Shall we plan something fun for the weekend instead?
 
 ## 5. Support (verdict `support`)
 

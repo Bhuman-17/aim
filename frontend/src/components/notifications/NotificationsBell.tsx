@@ -1,9 +1,11 @@
 // NotificationsBell.tsx — The notification centre: a bell with the unread count; opens the latest
 // reminders ("in 15 min", "due in 3 days", "at risk") and what AIm did on its own (each Autopilot
-// move with Undo). New ones are marked; "Open" goes where the notification points. Esc closes it.
+// move with Undo). New ones are marked; "Open" goes where the notification points. Esc or a tap
+// outside closes it; it always opens inside the screen (popupPlace).
 // Called by: components/layout/AppLayout.tsx.  Calls: hooks/useNotifications.ts.
-// Tested in: components/notifications/NotificationsBell.test.tsx, by hand at 390 / 1280 px.
-import { useEffect, useState } from "react";
+// Tested in: components/notifications/NotificationsBell.test.tsx, e2e/phone-states.spec.ts, e2e/layout.spec.ts.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { useNotificationActions, useNotifications } from "../../hooks/useNotifications";
 
@@ -19,6 +21,30 @@ function BellIcon() {
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
+const WIDTH = 352;
+const EDGE = 12; // never closer than this to the edge of the screen
+const GAP = 8;
+const HEIGHT = 480;
+
+interface Place {
+  left: number;
+  width: number;
+  maxHeight: number;
+  top?: number;
+  bottom?: number;
+}
+
+/** Where the popup goes: below the bell and opening to the right, moved left when the screen ends there,
+    and above the bell when there is clearly more room on that side. Always inside the screen. */
+export function popupPlace(bell: Pick<DOMRect, "left" | "top" | "bottom">, screenWidth: number, screenHeight: number): Place {
+  const width = Math.min(WIDTH, screenWidth - 2 * EDGE);
+  const left = Math.max(EDGE, Math.min(bell.left, screenWidth - width - EDGE));
+  const below = screenHeight - bell.bottom - GAP - EDGE;
+  const above = bell.top - GAP - EDGE;
+  if (below < 240 && above > below) return { left, width, bottom: screenHeight - bell.top + GAP, maxHeight: Math.min(HEIGHT, above) };
+  return { left, width, top: bell.bottom + GAP, maxHeight: Math.min(HEIGHT, below) };
+}
+
 export function NotificationsBell({ className = "" }: { className?: string }) {
   const notes = useNotifications();
   const { markRead, undo } = useNotificationActions();
@@ -27,11 +53,41 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
   const [seen, setSeen] = useState<Set<string>>(new Set());
   const unread = notes.data?.unread ?? 0;
 
+  const bell = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+
+  // The popup lives on <body> (the sidebar scrolls, so it would cut the popup off) and is placed by hand.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const follow = () => bell.current && setPlace(popupPlace(bell.current.getBoundingClientRect(), window.innerWidth, window.innerHeight));
+    follow();
+    window.addEventListener("resize", follow);
+    window.addEventListener("scroll", follow, true);
+    return () => {
+      window.removeEventListener("resize", follow);
+      window.removeEventListener("scroll", follow, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    panel.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      bell.current?.focus();
+    };
+    const onPress = (e: PointerEvent) => {
+      const at = e.target as Node;
+      if (!panel.current?.contains(at) && !bell.current?.contains(at)) setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPress);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPress);
+    };
   }, [open]);
 
   const toggle = () => {
@@ -45,6 +101,7 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
   return (
     <div className={`relative ${className}`}>
       <button
+        ref={bell}
         type="button"
         onClick={toggle}
         aria-expanded={open}
@@ -58,11 +115,14 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
           </span>
         )}
       </button>
-      {open && (
+      {open && place && createPortal(
         <div
+          ref={panel}
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-3 shadow-lg"
+          tabIndex={-1}
+          style={place}
+          className="aim-no-print fixed z-50 flex flex-col rounded-2xl border border-border bg-surface p-3 shadow-lg outline-none"
         >
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-semibold">Notifications</h2>
@@ -71,7 +131,7 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
             </Link>
           </div>
           {notes.data?.items.length ? (
-            <ul className="flex max-h-96 flex-col gap-2 overflow-y-auto">
+            <ul className="flex min-h-0 flex-col gap-2 overflow-y-auto">
               {notes.data.items.map((n) => (
                 <li key={n.id} className={`rounded-xl border p-3 ${seen.has(n.id) ? "border-border" : "border-accent bg-accent-soft"}`}>
                   <p className="font-medium">
@@ -111,7 +171,8 @@ export function NotificationsBell({ className = "" }: { className?: string }) {
             <p className="text-sm text-muted">Nothing yet. Reminders before sessions and deadlines show up here, and so does anything AIm does on its own.</p>
           )}
           {undo.error && <p className="mt-2 text-sm text-care-ink">{undo.error.message}</p>}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

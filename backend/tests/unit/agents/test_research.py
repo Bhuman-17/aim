@@ -13,7 +13,15 @@ from datetime import date
 from typing import Any
 
 from app.agents.common import AgentDeps
-from app.agents.curriculum_agent import care_extras, plan_extras, playbook_queries, research, tonight_rule
+from app.agents.curriculum_agent import (
+    care_extras,
+    fact_values,
+    plan_extras,
+    playbook_queries,
+    research,
+    revision_text,
+    tonight_rule,
+)
 from app.integrations.web_search import SearchResult
 from tests.fakes.fake_llm import FakeLlm, FakeSearch
 
@@ -131,3 +139,72 @@ def test_a_study_plan_due_tomorrow_gets_the_tomorrow_rule():
     rule = tonight_rule(tomorrow, today)
     assert "The deadline is TOMORROW" in rule and "never suggest moving" in rule.lower()
     assert tonight_rule({**tomorrow, "plan_shape": "routine"}, today) == ""
+
+
+def test_a_hotel_goal_asks_the_budget_and_names_only_real_hotels():
+    """Production, 12 Dec 2026: "Book a luxury hotel in Bangalore" never asked for a budget and named
+    no hotel. The invented one below never reaches the plan."""
+    from app.agents.schemas import Fact, HotelNames, RouterDecision
+    from tests.unit.agents.test_graph import (
+        GATE_QUESTIONS,
+        STEPS,
+        interrupt_of,
+        planner_script,
+        resume,
+        run,
+        say,
+    )
+
+    said = GATE_QUESTIONS.model_copy(
+        update={
+            "goal_title": "Book a luxury hotel in Bangalore",
+            "plan_shape": "itinerary",
+            "extracted": [
+                Fact(key="destination", value="Bangalore"),
+                Fact(key="origin", value="Pune"),
+            ],
+        }
+    )
+    search = FakeSearch(
+        [
+            SearchResult(
+                "Best hotels in Bangalore",
+                "https://example.org/hotels",
+                "The Leela Palace, Taj West End and ITC Gardenia.",
+            )
+        ]
+    )
+    names = HotelNames(names=["The Leela Palace", "Taj West End", "ITC Gardenia", "Grand Invented Palace"])
+    script = planner_script(
+        RouterDecision=[RouterDecision(intent="new_goal", playbooks=["travel"])],
+        ClarifierOutput=[said],
+        HotelNames=[names],
+        CurriculumOutput=[STEPS.model_copy(update={"plan_shape": "itinerary"})],
+    )
+    graph, config, llm = run(script, search=search)
+    asked = interrupt_of(say(graph, config, "Book a luxury hotel in Bangalore"))
+    assert "budget_per_night_inr" in [q["id"] for q in asked["questions"]]
+    plan = interrupt_of(
+        resume(
+            graph,
+            config,
+            {"answers": {"fixed_date": "2026-12-26", "budget_per_night_inr": "Under ₹3k a night"}},
+        )
+    )
+    hotels = [link["label"] for link in plan["draft"]["links"] if link["source"] == "search: hotels"]
+    assert hotels == ["The Leela Palace", "Taj West End", "ITC Gardenia"]
+    assert "Grand Invented Palace" not in llm.last_prompt("CurriculumOutput")
+    assert plan["draft"]["budget_hint"]["label"] == "unrealistic"  # ₹3k a night is not a luxury stay
+    assert plan["draft"]["budget"] is None  # a night's price is not split like a trip
+
+
+def test_an_answer_to_the_models_question_fills_its_fact() -> None:
+    state: Any = {**DUBAI, "extracted": {"destination": "Dubai"}, "answers": {"q1_guests": "1"}}
+    assert fact_values(state)["guests"] == "1"
+
+
+def test_a_revision_shows_the_model_the_plan_it_must_change() -> None:
+    draft = {"steps": [{"position": 1, "title": "Shortlist", "description": "Pick three."}]}
+    text = revision_text("Change ONLY steps 1.", draft)
+    assert "1. Shortlist: Pick three." in text and text.endswith("Change ONLY steps 1.")
+    assert revision_text("", draft) == ""

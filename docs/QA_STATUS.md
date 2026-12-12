@@ -13,6 +13,43 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Fix batch after the live test, 12 Dec 2026 evening, branch `fix/live12`
+
+Bugs found on production by hand (admin account), each fixed at its cause with tests:
+
+| Bug | Cause | Fix |
+| --- | --- | --- |
+| Bangalore hotel: map of Leipzig, money in euros | the words before "in" ("Book Hotel") were geocoded, worldwide | the plan's own destination first; places after "in/at/to"; the user's country first (`skills/trip_extras.py`, `integrations/places.py`) |
+| "In 1 month" typed for "For how long?" broke the chat | typed answers were parsed as bare numbers | `skills/typed_answers.py` reads lengths, dates, counts ("2 din", "kal", "roz"); only an unreadable date is asked again |
+| "plan my weekend" went two weeks ahead | nobody read "weekend" as a date | the coming Sat-Sun, today counts; a weekend plan is day by day, never a routine |
+| a bomb refusal offered "a chemistry experiment" | the model wrote the alternative | fixed offers by category (`docs/DISCLAIMERS.md` section 4) |
+| 12 h on the plan page, 5 h 45 min booked | routine steps kept a size estimate | a routine step lasts as long as its sessions; migration 0023 corrects saved plans |
+| Library promised photos, had no upload button | wording ahead of the feature | PDFs only, "Upload a PDF" on the page |
+| Hotel plans: no budget question, no hotels named | not built | per-night budget question, budgets typed in any answer, 3 to 5 hotels copied from the search results and checked word for word |
+
+Also fixed on the way: "Book a hotel" was sometimes treated as small talk; a plan revision never showed the model the
+plan it was changing, so steps could repeat.
+
+Found on the production screenshots, same batch:
+
+| Bug | Cause | Fix |
+| --- | --- | --- |
+| A big empty gap beside the plan page | a 768 px column centred in a 1200 px page | pages fill a 1440 px area, equal space on both sides; `e2e/layout.spec.ts` checks every page at 1366, 1920 and iPhone |
+| A 3-day trip on Dec 16, 19 and 22, due in January | sample data had a session every three days; real trips were due on the departure day | trip days are whole days in a row and the goal is due on the trip's last day; dates are read from the calendar |
+| Arabic map labels | OpenStreetMap picture tiles only have local names | OpenFreeMap vector tiles with English or Latin names (OpenStreetMap data, credited, no key); the old tiles are the fallback |
+| No pin for "desert safari" | the day names a kind of sight, not a place | a sight of that kind is looked up near the destination, never a shop; new plans name a place per day |
+| "travel", "Personal" on every sample plan | raw text; sample goals had no area | first letter in capitals; sample goals get their own area |
+| The notification popup was cut off | drawn inside the scrolling sidebar, opening to the left | drawn above the page, always inside the screen; Esc or a click outside closes it |
+| Plan vs actual: tiny labels on a phone, "Today" over "Start" | the drawing was scaled as a picture | drawn at its real size, "Today" above the plot |
+
+Known limits: trips saved before this fix keep their old due date (departure). Changing a trip's due date by hand does
+not move its days.
+
+Re-tested on DEV with real AI calls: hotel, weekend after a refusal, gym with "In 1 month", and six Library questions
+(page numbers right, CAP theorem correctly "not in your notes", the planted instruction ignored).
+
+---
+
 ## Day run 12 Dec 2026, branch `day/2026-12-12` (merged, see above)
 
 **In short:** safety, routing and speed pass their targets. Plan quality and five other SLOs do not, and not every test
@@ -459,7 +496,18 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
 - When only `e2e/phone-states.spec.ts` is run, one Chromium test sometimes hangs on its first page
   load (no request leaves the browser). It passes alone and in the full suite (`npm run e2e`, qa.sh).
 
+### Seen on production while taking the screenshots (open)
+
+- P2: a hotel plan said "Doesn't fit: 1 h won't get booked" while 51 h were free (a step's latest-by date is the cause
+  to check); the same card says "up to 24 h booked" because a trip's whole-day entries count as work.
+- P3: "Plan my weekend" late on Saturday still plans that Saturday, shows "Needs 0 h", "This is at risk" and "a missed
+  week", and its assumption chips say "Plan length (weeks): 1" and "Sessions a week: 7".
+- P3: the Today card lists areas in lower case ("travel, fitness"); a trip's progress chart forecasts a finish after the
+  trip, because whole trip days have no sessions.
+
 ### Next action
 
-`main` = 753876f is live. **Owner:** make one plan in the live app; check the Tavily key; say yes or no to showcase
-data on production. **Then:** P1-6 (dated fitness goals as routines), a held-out eval set, plan quality (69.2 → 80).
+`main` = de3403a is live on Render and Vercel, smoke 21/21. The showcase account was re-seeded (trip 22 to 24 Dec) and
+the screenshots, README and `docs/DEMO_SCRIPT.md` are on `docs/launch`, waiting for review. **Owner:** review and merge
+`docs/launch`; ask the Library questions on production; Tavily credits return on 1 Jan (Exa covers until then).
+**Then:** the open items above, and plan quality (69.2 → 80).

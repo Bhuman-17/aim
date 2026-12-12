@@ -14,7 +14,9 @@ Open-Meteo, exchange rates from Frankfurter; this file only decides what to ask 
 from __future__ import annotations
 
 import re
-from datetime import date
+from collections.abc import Iterable, Mapping
+from datetime import date, timedelta
+from urllib.parse import parse_qs, urlsplit
 
 MAX_PINS = 6  # one geocode a second (Nominatim's rule): a week's trip costs at most 7 requests, once
 FORECAST_DAYS = 16  # Open-Meteo forecasts today + 15 days, counted from the UTC date (pass that as today)
@@ -33,14 +35,29 @@ _TRIP_PATTERNS = (
     re.compile(r"\b(?:days?|nights?|weekend|week)\s+in\s+(.+)", re.I),
     re.compile(r"\bvisit(?:ing)?\s+(.+)", re.I),
     re.compile(r"^(.+?)\s+(?:trip|travel|holiday|vacation|honeymoon|getaway|tour|itinerary)\b", re.I),
+    # "Book a Luxury Hotel in Bangalore", "Stay near Candolim": the place comes AFTER the little word
+    # (production, 12 Dec 2026: the part before it, "Book Hotel", was looked up and found in Leipzig)
+    re.compile(r"\b(?:in|at|near|around)\s+(.+)", re.I),
+    re.compile(r"\bto\s+(.+)", re.I),
+    re.compile(r"\b(?:[Hh]otel|[Ss]tay|[Rr]esort)\b.*\bfor\s+([A-Z].+)"),  # "Luxury hotel plan for Pune"
 )
 _TITLE_FILLER = re.compile(
     r"\b(?:plan|my|a|an|the|our|family|solo|luxury|budget|cheap|relaxed|romantic|weekend|week|"
-    r"days?|nights?|\d+|for|with|kids|friends|parents|wife|husband|in|on|from|of|december|january|"
+    r"relaxing|fun|easy|quiet|cosy|cozy|outdoors?|days?|nights?|\d+|for|with|kids|friends|parents|wife|husband|in|on|from|of|december|january|"
     r"february|march|april|may|june|july|august|september|october|november|dec|jan|feb|mar|apr|jun|"
-    r"jul|aug|sep|sept|oct|nov)\b",
+    r"jul|aug|sep|sept|oct|nov|book|booking|reserve|find|choose|get|hotels?|resorts?|villas?|hostels?|"
+    r"homestays?|airbnb|rooms?|stay|staycation|accommodation|flights?|tickets?|trains?)\b",
     re.I,
 )
+
+# The country a user plans from, by their clock: an ambiguous city ("Salem") is looked for there first.
+HOME_COUNTRY = {"Asia/Kolkata": "in", "Asia/Calcutta": "in"}
+
+
+def home_country(timezone: str | None) -> str | None:
+    """The user's country as a Nominatim code from their time zone ("Asia/Kolkata" -> "in"), or None."""
+    return HOME_COUNTRY.get(timezone or "")
+
 
 # ISO 3166-1 alpha-2 (Nominatim's country_code) -> ISO 4217. Places Indians travel to most, plus neighbours.
 COUNTRY_CURRENCY: dict[str, str] = {
@@ -127,12 +144,22 @@ COUNTRY_CURRENCY: dict[str, str] = {
 }
 
 
+def linked_destination(links: Iterable[Mapping[str, object]] | None) -> str | None:
+    """The city the plan was made for, from its own Booking.com city link (built from the user's
+    destination, skills/link_builder.hotel_link); None when the plan has no such link."""
+    for link in links or []:
+        if link.get("kind") == "hotel" and link.get("source") == "template":
+            city = parse_qs(urlsplit(str(link.get("url") or "")).query).get("ss", [""])[0].strip()
+            if city:
+                return city[:80]
+    return None
+
+
 def destination(title: str) -> str | None:
     """The place a trip is about, from its title ("Dubai luxury trip" -> "Dubai"), or None."""
     text = " ".join(title.split())
     for pattern in _TRIP_PATTERNS:
-        match = pattern.search(text)
-        if match:
+        for match in pattern.finditer(text):
             place = _clean_place(match.group(1))
             if place:
                 return place
@@ -222,6 +249,31 @@ def day_place(title: str, destination: str | None = None) -> str | None:
             continue
         return place
     return None
+
+
+_SIGHT_KIND = re.compile(
+    r"\b(desert safari|jungle safari|safari|desert|beach|waterfall|fort|palace|museum|aquarium|zoo|"
+    r"botanical garden|spice plantation|plantation|tea garden|vineyard|lighthouse|backwaters|souk)(?:e?s)?\b",
+    re.I,
+)
+
+
+def day_sight(title: str) -> str | None:
+    """The KIND of sight of a day card that names no place ("Day 3: Private desert safari" -> "desert
+    safari"), so the map can look for one near the destination; None when the day has none ("Day 6: Rest")."""
+    match = _DAY.match(title)
+    found = _SIGHT_KIND.search(title[match.end() :]) if match else None
+    return found.group(1).lower() if found else None
+
+
+def days_from_known(numbers: Mapping[str, int], known: Mapping[str, date]) -> dict[str, date]:
+    """{id: date} for every "Day N" id: a known date stays, the others count on from the earliest known
+    day, so a trip's days are always consecutive. Empty when no date is known."""
+    anchors = sorted((numbers[i], d) for i, d in known.items() if i in numbers)
+    if not anchors:
+        return {}
+    number, day = anchors[0]
+    return {i: known.get(i) or day + timedelta(days=n - number) for i, n in numbers.items()}
 
 
 def day_number(title: str) -> int | None:

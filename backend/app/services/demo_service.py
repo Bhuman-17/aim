@@ -15,10 +15,10 @@ rows, then write the demo again", so running it twice gives the same demo.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from app.core.user_context import UserContext
-from app.models.event import Event
+from app.models.event import Event, EventKind
 from app.models.goal import Goal, GoalStatus
 from app.models.step import Step, StepStatus
 from app.models.work_session import WorkSession
@@ -30,6 +30,7 @@ from app.repositories import (
     step_repository,
     user_repository,
 )
+from app.services.plan_service import TRIP_DAY
 from app.skills import demo_data
 
 
@@ -70,6 +71,7 @@ def reset(ctx: UserContext) -> DemoSeeded:
                 priority=item.priority,
                 importance="normal",
                 status=GoalStatus.PLANNED,
+                area=item.area,
             ),
         )
         steps = step_repository.add_steps(
@@ -105,6 +107,19 @@ def reset(ctx: UserContext) -> DemoSeeded:
             ],
         )
 
+    trip = demo_data.trip_days(today)
+    for g, s, day in trip:  # whole days, like an approved trip (plan_service)
+        event_repository.add_event(
+            db,
+            Event(
+                space_id=space.id,
+                owner_id=me,
+                title=demo_data.GOALS[g].steps[s].title,
+                starts_at=datetime.combine(day, TRIP_DAY[0], ctx.tz),
+                ends_at=datetime.combine(day, TRIP_DAY[1], ctx.tz),
+                kind=EventKind.FIXED,
+            ),
+        )
     for title, offset, hour, hours in demo_data.EVENTS:
         start = now.replace(hour=hour, minute=0, second=0, microsecond=0) + timedelta(days=offset)
         event_repository.add_event(
@@ -121,7 +136,11 @@ def reset(ctx: UserContext) -> DemoSeeded:
         fact_repository.upsert_fact(db, me, key, value, category, "user")
     db.flush()
     return DemoSeeded(
-        len(demo_data.GOALS), steps_written, len(plan), len(demo_data.EVENTS), len(demo_data.FACTS)
+        len(demo_data.GOALS),
+        steps_written,
+        len(plan),
+        len(demo_data.EVENTS) + len(trip),
+        len(demo_data.FACTS),
     )
 
 

@@ -48,7 +48,7 @@ export function DashboardPage() {
   const goals = data?.goals ?? [];
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <PageHeader title={INSIGHTS.title} hint="Am I on track, and is my week balanced? Honest answers from your own plans and calendar." />
 
       {progress.isPending && <PageSkeleton />}

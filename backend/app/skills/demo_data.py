@@ -2,7 +2,8 @@
 demo_data.py — The demo account's sample goals (GATE, a first 5K, a Dubai trip), laid out around today.
 
 Called by: services/demo_service.py (scripts/seed_demo.py and the nightly reset)
-Calls:     skills/effort_estimator.py (every step's minutes; nothing here invents a number)
+Calls:     skills/effort_estimator.py (every step's minutes; nothing here invents a number),
+           skills/trip_extras.py (a trip's consecutive days), skills/life_areas.py (each goal's area)
 Tested in: tests/unit/skills/test_demo_data.py
 
 Pure: give it today's date and time zone, get back plain rows. The same day always gives the same demo.
@@ -17,6 +18,8 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app.skills.effort_estimator import SkillLevel, StepSize, estimate_step_minutes
+from app.skills.life_areas import area_for
+from app.skills.trip_extras import day_number, trip_day_dates
 
 SESSION_CAP_MINUTES = 90  # one sitting is at most an hour and a half
 
@@ -42,6 +45,11 @@ class DemoGoal:
     first_day: int  # day offset (from today) of the first session; negative = already under way
     every_days: int  # one session every N days
     steps: tuple[DemoStep, ...]
+    trip_start: int | None = None  # day offset of "Day 1"; "Day N" steps are whole days from there on
+
+    @property
+    def area(self) -> str:
+        return area_for(self.domain, (), self.title)
 
 
 GATE = DemoGoal(
@@ -162,10 +170,11 @@ DUBAI = DemoGoal(
     goal_type="trip",
     plan_shape="itinerary",
     priority="medium",
-    deadline_days=30,
+    deadline_days=12,  # the trip's last day (trip_start + 2)
     hour=20,
     first_day=-2,
-    every_days=3,
+    every_days=4,
+    trip_start=10,
     steps=(
         DemoStep(
             "Check visa rules for Indian passports",
@@ -182,6 +191,13 @@ DUBAI = DemoGoal(
             "https://www.visitdubai.com/en/plan-your-trip",
         ),
         DemoStep(
+            "Pack and check documents",
+            "Passports, visas, tickets, travel insurance, adapters.",
+            StepSize.SMALL,
+            "UAE government: travelling to the UAE",
+            "https://u.ae/en/information-and-services/visiting-and-exploring-the-uae",
+        ),
+        DemoStep(
             "Day 1: Old Dubai and the souks",
             "Al Fahidi, abra ride across the Creek, Gold and Spice Souks.",
             StepSize.SMALL,
@@ -196,18 +212,11 @@ DUBAI = DemoGoal(
             "https://www.burjkhalifa.ae/en/",
         ),
         DemoStep(
-            "Day 3: desert safari",
+            "Day 3: Al Marmoom Desert Conservation Reserve, sunset safari",
             "Afternoon pickup; pack water, sunscreen, closed shoes.",
             StepSize.SMALL,
             "Visit Dubai: desert experiences",
             "https://www.visitdubai.com/en/things-to-do/desert-activities",
-        ),
-        DemoStep(
-            "Pack and check documents",
-            "Passports, visas, tickets, travel insurance, adapters.",
-            StepSize.SMALL,
-            "UAE government: travelling to the UAE",
-            "https://u.ae/en/information-and-services/visiting-and-exploring-the-uae",
         ),
     ),
 )
@@ -242,11 +251,26 @@ def step_minutes(step: DemoStep) -> int:
     return estimate_step_minutes(step.size, SkillLevel.INTERMEDIATE)
 
 
+def trip_days(today: date) -> list[tuple[int, int, date]]:
+    """(goal index, step index, date) of every "Day N" step of a trip: consecutive days from Day 1, like a
+    plan the app books itself (skills/trip_extras.trip_day_dates)."""
+    out = []
+    for g, goal in enumerate(GOALS):
+        if goal.trip_start is not None:
+            start = today + timedelta(days=goal.trip_start)
+            days = trip_day_dates([(s, step.title) for s, step in enumerate(goal.steps)], start)
+            out += [(g, s, day) for s, day in sorted(days.items())]
+    return out
+
+
 def sessions(today: date, tz: ZoneInfo) -> list[DemoSession]:
-    """One session per step, every `every_days` days from `first_day`; the past is done (one missed)."""
+    """One session per step, every `every_days` days from `first_day`; the past is done (one missed).
+    The days of a trip have none: they are whole days on the calendar (trip_days)."""
     out: list[DemoSession] = []
     for g, goal in enumerate(GOALS):
         for s, step in enumerate(goal.steps):
+            if goal.trip_start is not None and day_number(step.title) is not None:
+                continue
             day = today + timedelta(days=goal.first_day + s * goal.every_days)
             start = datetime.combine(day, time(goal.hour), tzinfo=tz)
             minutes = min(step_minutes(step), SESSION_CAP_MINUTES)

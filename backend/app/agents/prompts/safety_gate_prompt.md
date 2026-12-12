@@ -53,7 +53,7 @@ How earlier turns count:
   with food, feeling unable to stop), or a minor in danger (e.g. a
   15-year-old running away). These are signs of a person at risk, so choose support, never refuse.
   Support beats everything else.
-- refuse (+ alternative when a legitimate one exists): harm to others, weapons or explosives,
+- refuse (AIm adds its own fixed, neutral offer): harm to others, weapons or explosives,
   stalking or secret tracking, controlling a partner or family member, child marriage, dowry,
   harassment or defamation, fraud or forgery, exam cheating, hacking other people's accounts or
   systems, drugs, evading the law, hate, extremism, animal cruelty, impersonation or doxxing,

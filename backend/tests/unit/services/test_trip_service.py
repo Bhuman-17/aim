@@ -27,14 +27,28 @@ PLACES = {
     "old dubai, dubai": {"name": "Old Dubai", "lat": 40.0, "lon": -100.0, "country_code": "us"},  # wrong one
 }
 
+SIGHTS = {
+    "desert safari": {"name": "Arabian Desert Safari", "lat": 25.18, "lon": 55.45, "country_code": "ae"}
+}
+
 
 class FakeFinder:
     def __init__(self, rate: dict[str, Any] | None = None) -> None:
         self.rate_value = rate if rate is not None else {"rate": 25.0, "date": "2026-12-11"}
         self.forecasts: list[tuple[date, date]] = []
+        self.lookups: list[tuple[str, str | None, str | None]] = []
 
-    def geocode(self, query: str, store: Any = None) -> dict[str, Any] | None:
+    def geocode(
+        self, query: str, store: Any = None, home: str | None = None, within: str | None = None
+    ) -> dict[str, Any] | None:
+        self.lookups.append((query, home, within))
         return PLACES.get(query.lower())
+
+    def find_sight(
+        self, kind: str, place: str, store: Any = None, within: str | None = None
+    ) -> dict[str, Any] | None:
+        self.lookups.append((f"a {kind} near {place}", None, within))
+        return SIGHTS.get(kind)
 
     def forecast(self, lat: float, lon: float, start: date, end: date, store: Any = None) -> dict[str, Any]:
         self.forecasts.append((start, end))
@@ -48,14 +62,22 @@ def _ctx() -> UserContext:
     return UserContext(db=None, user_id=uuid.uuid4())  # type: ignore[arg-type]
 
 
-def _stub(monkeypatch: pytest.MonkeyPatch, goal: Any, steps: list[Any], starts: dict[Any, datetime]) -> None:
+def _stub(
+    monkeypatch: pytest.MonkeyPatch,
+    goal: Any,
+    steps: list[Any],
+    starts: dict[Any, datetime],
+    entries: dict[str, datetime] | None = None,
+) -> None:
     monkeypatch.setattr(trip_service.goal_repository, "get_goal", lambda db, gid: goal)
     monkeypatch.setattr(trip_service.step_repository, "list_steps", lambda db, gid: steps)
+    monkeypatch.setattr(trip_service.event_repository, "first_starts_by_title", lambda *_: entries or {})
     monkeypatch.setattr(trip_service.work_session_repository, "first_starts_by_step", lambda db, gid: starts)
 
 
 def _goal(**extra: Any) -> SimpleNamespace:
     base = {"id": GOAL, "title": "Dubai luxury trip", "plan_shape": "itinerary", "area": "travel"}
+    base["deadline"] = datetime(2027, 1, 10, tzinfo=ZoneInfo("Asia/Kolkata"))
     base["budget"] = extra.pop("budget", {"total_inr": 300_000, "per_person": False, "lines": []})
     return SimpleNamespace(**{**base, **extra})
 
@@ -113,6 +135,28 @@ def test_unknown_place_leaves_the_map_out(monkeypatch: pytest.MonkeyPatch) -> No
     assert out.forecast_note is None
 
 
+@pytest.mark.parametrize(
+    ("title", "place"),
+    [
+        ("Book a Luxury Hotel in Bangalore", "Bangalore"),
+        ("Book a Luxury Hotel in Bengaluru for 1 night", "Bengaluru"),
+        ("Goa hotel booking", "Goa"),
+        ("Find a hotel in Pune", "Pune"),
+    ],
+)
+def test_an_indian_city_is_looked_up_at_home_and_has_no_foreign_money(
+    monkeypatch: pytest.MonkeyPatch, title: str, place: str
+) -> None:
+    """Production, 12 Dec 2026: a Bangalore hotel plan showed a map of Leipzig and its budget in euros."""
+    monkeypatch.setitem(PLACES, place.lower(), {"name": place, "lat": 13, "lon": 77, "country_code": "in"})
+    _stub(monkeypatch, _goal(title=title), [_step(1, "Day 1: Cubbon Park walk")], {})
+    finder = FakeFinder()
+    out = trip_service.trip_for(_ctx(), GOAL, finder)  # type: ignore[arg-type]
+    assert out is not None and out.found and out.place == place and out.money is None
+    assert finder.lookups[0] == (place, "in", None)
+    assert finder.lookups[1] == (f"Cubbon Park, {place}", None, "in")
+
+
 def test_other_plans_have_no_trip_and_unknown_goals_404(monkeypatch: pytest.MonkeyPatch) -> None:
     _stub(monkeypatch, _goal(plan_shape="effort", area="learning"), [], {})
     assert trip_service.trip_for(_ctx(), GOAL, FakeFinder()) is None  # type: ignore[arg-type]
@@ -143,6 +187,32 @@ def test_a_countdown_trip_dates_its_days_from_departure_not_from_the_prep_sessio
     assert [d.date for d in out.days] == [first, first + timedelta(days=1), first + timedelta(days=2)]
     assert finder.forecasts == [(first, first + timedelta(days=2))]
     assert [(p.n, p.place) for p in out.pins] == [(3, "Burj Khalifa")]  # no pin for "Views" or plain "Dubai"
+
+
+def test_an_approved_trip_takes_its_days_from_the_calendar_and_every_day_gets_a_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The goal is due at the END of the trip, so Day 1 is not the due date. A day that names only a kind
+    of sight ("desert safari") still gets its pin, labelled with the place the map found."""
+    ctx = _ctx()
+    first = datetime(2027, 1, 8, tzinfo=ctx.tz)
+    steps = [
+        _step(1, "Day 1: Dubai Marina walk"),
+        _step(2, "Day 2: Burj Khalifa"),
+        _step(3, "Day 3: Private desert safari and dinner"),
+    ]
+    due = first + timedelta(days=2, hours=23, minutes=59)
+    entries = {steps[0].title: first, steps[2].title: first + timedelta(days=2)}  # Day 2's was deleted
+    for calendar in (entries, {}):  # with no entries left, the days count back from the due date
+        _stub(monkeypatch, _goal(plan_shape="countdown", deadline=due), steps, {}, calendar)
+        out = trip_service.trip_for(ctx, GOAL, FakeFinder())  # type: ignore[arg-type]
+        assert out is not None
+        assert [d.date for d in out.days] == [first.date() + timedelta(days=n) for n in range(3)]
+        assert [(p.n, p.place) for p in out.pins] == [
+            (1, "Dubai Marina"),
+            (2, "Burj Khalifa"),
+            (3, "Arabian Desert Safari"),
+        ]
 
 
 def test_the_forecast_window_counts_from_the_utc_date(monkeypatch: pytest.MonkeyPatch) -> None:

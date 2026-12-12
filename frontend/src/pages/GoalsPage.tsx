@@ -12,7 +12,7 @@ import { EmptyState } from "../components/common/EmptyState";
 import { PageHeader } from "../components/common/PageHeader";
 import { ListSkeleton } from "../components/common/Skeleton";
 import { ChatList } from "../components/plans/ChatList";
-import { AREA_COLOURS, AREAS } from "../content/areas";
+import { AREA_COLOURS, AREAS, sentenceCase } from "../content/areas";
 import { PLANS, newPlanPath } from "../content/pages";
 import { useCreateGoal, useGoals } from "../hooks/usePilotData";
 import { useProgress } from "../hooks/useProgress";
@@ -43,7 +43,7 @@ export function GoalsPage() {
   const shown = live.filter((g) => filter === "all" || (g.area ?? "personal") === filter);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <PageHeader
         title={PLANS.title}
         hint="Everything you're working towards, grouped by area. Each plan keeps its steps, conversation and files together."
@@ -76,7 +76,7 @@ export function GoalsPage() {
       )}
 
       {shown.length > 0 && (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((goal) => (
             <li key={goal.id}>
               <PlanCard goal={goal} progress={byGoal.get(goal.id)} />
@@ -127,7 +127,7 @@ function PlanCard({ goal, progress }: { goal: Goal; progress?: GoalProgress }) {
         )}
       </span>
       <span className="font-semibold break-words">{goal.title}</span>
-      <span className="text-sm text-muted">{goal.domain ? `${goal.domain} · ` : ""}by {formatDay(goal.deadline)}</span>
+      <span className="text-sm text-muted">{goal.domain ? `${sentenceCase(goal.domain)} · ` : ""}by {formatDay(goal.deadline)}</span>
       {progress && (
         <span className="flex flex-col gap-1">
           <span className="flex justify-between text-xs text-muted">
