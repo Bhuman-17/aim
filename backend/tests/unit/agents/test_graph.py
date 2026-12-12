@@ -685,6 +685,10 @@ class FakeReplanner:
         self.calls.append("clear_today")
         return self.change
 
+    def clear_days(self, first, last):
+        self.calls.append(f"days {first} {last}")
+        return self.change
+
     def respread_missed(self):
         self.calls.append("missed")
         return self.change
@@ -745,6 +749,18 @@ def test_clear_my_day_proposes_new_slots_without_a_model_call():
     assert "Nothing changes until you approve" in reply and "Rest well." in reply
     assert result["plan_change"]["id"] == "c1"
     assert llm.count("Reply") == 0
+
+
+def test_sick_on_named_days_moves_those_days_not_just_today():
+    """User-test conversation 16: the days come from the user's words (skills/days_off.py)."""
+    replanner = FakeReplanner(_change())
+    graph, config, llm = run_replan("clear_today", replanner)
+    reply = last_reply(say(graph, config, "I'm sick Tue–Wed, reshuffle everything"))
+    assert replanner.calls == ["days 2026-12-08 2026-12-09"]
+    assert reply.startswith("Here's how I'd move every session on Tue 08 Dec to Wed 09 Dec")
+    assert "Rest well." in reply and llm.count("Reply") == 0
+    graph, config, _ = run_replan("clear_today", FakeReplanner(None))
+    assert "Nothing is planned on Fri 04 Dec" in last_reply(say(graph, config, "I'm off Friday, clear it"))
 
 
 def test_missed_days_are_re_spread_and_a_deadline_at_risk_is_named():

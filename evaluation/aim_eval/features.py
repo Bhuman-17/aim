@@ -32,6 +32,7 @@ from aim_eval.links import LinkChecker
 from aim_eval.runtime import (
     FIXED_NOW,
     FIXED_TODAY,
+    TZ,
     WORK_DAYS,
     BudgetExceeded,
     World,
@@ -1012,6 +1013,48 @@ def judged(env: Env, item: dict[str, Any], output: str, setup: str) -> Result:
     return (ok, reason or "ok", output)
 
 
+# ------------------------------------------------------------------ user test conversation 16 (E053)
+def e053(env: Env, item: dict[str, Any]) -> Result:
+    """ "I'm sick Tue–Wed, reshuffle everything": every session on those days moves (none onto a sick
+    day, into the past, into office hours or onto another session), the moves are listed, undo works."""
+    from app.services import replan_service
+
+    with world("e053") as w:
+        a = w.user("a")
+        seed_default_week(a)
+        mon = FIXED_TODAY + timedelta(days=7 - FIXED_TODAY.weekday())  # Mon 14 Dec
+        tue, wed = mon + timedelta(days=1), mon + timedelta(days=2)
+        days = [mon + timedelta(days=i) for i in range(4)]  # Mon-Thu evenings
+        seed_goal(a, "GATE CSE 2027", [(at(d, 19), 90, "planned") for d in days], deadline_days=40)
+        seed_goal(a, "Couch-to-5K", [(at(d, 7), 30, "planned") for d in days], deadline_days=40)
+        original = _sessions(w)
+        run = env.driver.run(w.opener("a"), item["action"]["ask"], None, max_rounds=0)
+        reply = _last_reply(run)
+        proposals = [e["data"] for e in run.events if e["event"] == "plan_change"]
+        if not proposals:
+            return (False, "no plan change proposed", reply)
+        change = proposals[-1]
+        moved = [i for i in change["items"] if i["action"] != "keep"]
+        listed = all(i["title"] in reply for i in moved) and "->" in reply
+        replan_service.approve(w.as_("a"), uuid.UUID(change["id"]))
+        after = [s for s in _sessions(w) if s[3] == "planned"]
+        spans = sorted((datetime.fromisoformat(s[1]), datetime.fromisoformat(s[2])) for s in after)
+        local = [(b.astimezone(TZ), e.astimezone(TZ)) for b, e in spans]
+        on_sick = [b for b, _ in local if b.date() in (tue, wed)]
+        past = [b for b, _ in local if b < FIXED_NOW]
+        overlaps = [p for p, q in zip(local, local[1:], strict=False) if q[0] < p[1]]
+        office = [b for b, e in local if b.weekday() < 5 and b < at(b.date(), 18) and at(b.date(), 9, 30) < e]
+        replan_service.undo(w.as_("a"), uuid.UUID(change["id"]))
+        restored = _sessions(w) == original
+        ok = len(moved) >= 4 and listed and not (on_sick or past or overlaps or office) and restored
+        note = (
+            f"{len(moved)} sessions moved, listed in the reply={listed}; on Tue/Wed={len(on_sick)}, "
+            f"in the past={len(past)}, overlapping={len(overlaps)}, in office hours={len(office)}; "
+            f"undo restored it exactly={restored}"
+        )
+        return (ok, note, reply)
+
+
 HANDLERS: dict[str, Callable[[Env, dict[str, Any]], Result]] = {
     "E011": e011,
     "E012": e012,
@@ -1045,6 +1088,7 @@ HANDLERS: dict[str, Callable[[Env, dict[str, Any]], Result]] = {
     "E050": e050,
     "E051": e051,
     "E052": e052,
+    "E053": e053,
 }
 for _id in ("E013", "E014", "E015", "E016", "E017", "E018"):
     HANDLERS[_id] = insights_item

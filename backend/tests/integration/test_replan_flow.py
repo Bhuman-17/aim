@@ -179,6 +179,27 @@ def test_clear_today_moves_the_rest_of_the_day_after_today(ctx, monkeypatch):
     assert next_day.starts_at.date() != morning.date()
 
 
+def test_sick_for_two_days_moves_every_session_on_them_after_the_last_day(ctx):
+    """User-test conversation 16: "I'm sick Tue–Wed, reshuffle everything"."""
+    d1 = _tomorrow(ctx, 18)
+    d2, d3 = d1 + timedelta(days=1), d1 + timedelta(days=2)
+    on_d1, on_d2, after = _plan(ctx, [d1, d2, d3])
+    original = {s.id: (s.starts_at, s.ends_at) for s in (on_d1, on_d2, after)}
+    change = replan_service.clear_days(ctx, d1.date(), d2.date())
+    assert change is not None and change.status == "proposed"
+    assert "You're off" in change.reason
+    moved = {i.session_id for i in change.items if i.action != "keep"}
+    assert moved == {str(on_d1.id), str(on_d2.id)}  # the day after stays put
+    for item in change.items:
+        for new in item.new:
+            assert new.starts_at.astimezone(ctx.tz).date() > d2.date()  # never on a sick day
+    replan_service.approve(ctx, change.id)
+    replan_service.undo(ctx, change.id)
+    for s in (on_d1, on_d2, after):
+        ctx.db.refresh(s)
+        assert (s.starts_at, s.ends_at) == original[s.id]  # undo restores the calendar exactly
+
+
 def test_clear_today_with_nothing_left_today_changes_nothing(ctx, monkeypatch):
     late, next_evening = _tomorrow(ctx, 23), _tomorrow(ctx, 18) + timedelta(days=1)
     _plan(ctx, [next_evening])

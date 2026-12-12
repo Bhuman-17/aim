@@ -522,6 +522,11 @@ class ChatReplanner:
             change = replan_service.clear_today(ctx)
             return change.model_dump(mode="json") if change else None
 
+    def clear_days(self, first: str, last: str) -> dict[str, Any] | None:
+        with self._open_ctx() as ctx:
+            change = replan_service.clear_days(ctx, date.fromisoformat(first), date.fromisoformat(last))
+            return change.model_dump(mode="json") if change else None
+
     def respread_missed(self) -> dict[str, Any] | None:
         with self._open_ctx() as ctx:
             change = replan_service.respread_missed(ctx)

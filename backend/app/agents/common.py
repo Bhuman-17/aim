@@ -68,6 +68,10 @@ class ChatReplanner(Protocol):
     (PlanChangeOut), or None when there is nothing to move."""
 
     def clear_today(self) -> dict[str, Any] | None: ...
+    def clear_days(self, first: str, last: str) -> dict[str, Any] | None:
+        """Moves every session from `first` to `last` (ISO dates, both included) after `last`."""
+        ...
+
     def respread_missed(self) -> dict[str, Any] | None: ...
     def add_busy(self, title: str, day: str, start: str, end: str, all_day: bool) -> dict[str, Any]:
         """Adds the busy time to the calendar: {"event": {...}, "plan_change": change-or-None}.

@@ -31,3 +31,4 @@ Scheduling by plan shape: `scheduler.py` (effort), `backward_scheduler.py` (coun
 - `demo_data.py`: the demo account's fixed sample goals (GATE / 5K / Dubai), real public sources, minutes from `effort_estimator`, sessions laid out around today (past done, one missed).
 - `assumptions.py`: the "I assumed…" chips with round 1's questions (saved memory such as the home city, playbook defaults such as plan length), never health details; an edited chip comes back as `assumed_<key>` and replaces the assumption.
 - `busy_time.py`: checks a busy time from the chat before it goes into the calendar: a real date that isn't past, HH:MM times as the user said them, end after start; "all day" = 00:00-23:59.
+- `days_off.py`: which days "I'm sick Tue–Wed" / "off Friday to Sunday" / "till Thursday" means (first and last date, at most 14 days); the replan agent then moves every session on them after the last day.
