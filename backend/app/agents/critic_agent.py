@@ -166,17 +166,27 @@ def done_message(booked: Mapping[str, Any] | None) -> str:
         return DONE_MESSAGE
     count, minutes = int(booked["sessions"]), int(booked.get("minutes") or 0)
     first, last = datetime.fromisoformat(booked["first_at"]), datetime.fromisoformat(booked["last_at"])
-    hours, rest = divmod(minutes, 60)
-    total = f"{hours} h {rest} min" if hours and rest else (f"{hours} h" if hours else f"{rest} min")
+    total, unplaced = _hours(minutes), int(booked.get("unplaced_minutes") or 0)
+    short = (
+        f" {_hours(unplaced)} of the work didn't fit before your deadline, so it isn't booked: ask me for "
+        "more hours or a later date to fit it in."
+        if unplaced
+        else ""
+    )
     span = (
         f"on {first:%a %d %b}" if first.date() == last.date() else f"from {first:%a %d %b} to {last:%a %d %b}"
     )
     return (
         f"Done! “{booked.get('title', 'Your plan')}” is in your calendar: {count} session"
         f"{'s' if count != 1 else ''}, {total} in all, {span}. First up: “{booked.get('first_title', '')}” "
-        f"on {first:%a %d %b} at {first:%H:%M}. You can move any session in Calendar, and I'll keep "
+        f"on {first:%a %d %b} at {first:%H:%M}.{short} You can move any session in Calendar, and I'll keep "
         "the order."
     )
+
+
+def _hours(minutes: int) -> str:
+    hours, rest = divmod(minutes, 60)
+    return f"{hours} h {rest} min" if hours and rest else (f"{hours} h" if hours else f"{rest} min")
 
 
 def fix_only(draft: Mapping[str, Any], out: CriticOutput) -> list[int]:

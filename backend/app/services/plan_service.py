@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import math
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -55,7 +56,7 @@ from app.schemas.chat_schemas import (
     TripDayOut,
 )
 from app.services import calendar_service
-from app.skills import life_areas
+from app.skills import care_rules, life_areas
 from app.skills.backward_scheduler import CountdownTask, LeadTime, plan_countdown
 from app.skills.feasibility import LABELS, Feasibility, assess
 from app.skills.photo_query import MAX_DAY_PHOTOS, day_photo_query
@@ -416,7 +417,8 @@ def _feasibility(ctx: UserContext, draft: dict[str, Any], outcome: ScheduleOutco
 
 def booked_summary(ctx: UserContext, goal_id: uuid.UUID) -> dict[str, Any]:
     """What an approved plan booked, from the database, for the chat's "Done!" reply: the plan's
-    title, how many sessions and minutes, the first and last session (the user's clock)."""
+    title, how many sessions and minutes, the first and last session (the user's clock), and for a plan
+    of fixed work (`effort`) the minutes that found no place before the deadline."""
     goal = goal_repository.get_goal(ctx.db, goal_id)
     rows = work_session_repository.list_goal_sessions(ctx.db, ctx.user_id, goal_id, ctx.now())
     out: dict[str, Any] = {"title": goal.title if goal else "", "sessions": len(rows)}
@@ -428,7 +430,22 @@ def booked_summary(ctx: UserContext, goal_id: uuid.UUID) -> dict[str, Any]:
             "first_title": first_title,
             "last_at": rows[-1][0].starts_at.astimezone(ctx.tz).isoformat(),
         }
+    if goal and rows and goal.plan_shape == Shape.EFFORT.value:
+        out["unplaced_minutes"] = _unplaced_minutes(
+            step_repository.list_steps(ctx.db, goal_id), [s for s, _ in rows]
+        )
     return out
+
+
+def _unplaced_minutes(steps: Sequence[Step], sessions: Sequence[WorkSession]) -> int:
+    """Work in the plan that has no session. 0 when the plan waits for a check-up: there only the
+    check-up is booked on purpose, so nothing "did not fit"."""
+    if any(step.title == care_rules.CLEARANCE_STEP["title"] for step in steps):
+        return 0
+    booked: dict[uuid.UUID, int] = {}
+    for s in sessions:
+        booked[s.step_id] = booked.get(s.step_id, 0) + int((s.ends_at - s.starts_at).total_seconds() // 60)
+    return sum(max(0, step.est_minutes - booked.get(step.id, 0)) for step in steps)
 
 
 def approve_plan(

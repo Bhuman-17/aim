@@ -18,3 +18,5 @@ def test_the_done_reply_says_what_was_booked_in_numbers_from_the_database():
     assert (
         done_message(None) == DONE_MESSAGE and done_message({"title": "Trip", "sessions": 0}) == DONE_MESSAGE
     )
+    short = done_message(booked | {"unplaced_minutes": 270})
+    assert "4 h 30 min of the work didn't fit before your deadline" in short and "later date" in short

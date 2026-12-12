@@ -138,3 +138,12 @@ def test_the_booked_summary_counts_the_sessions_the_approval_wrote(ctx):
     assert out["sessions"] == len(rows) > 0
     assert out["minutes"] == sum(int((s.ends_at - s.starts_at).total_seconds() // 60) for s, _ in rows)
     assert out["first_title"] == rows[0][1] and out["first_at"].endswith("+05:30")
+    assert out["unplaced_minutes"] == 0
+
+
+def test_the_booked_summary_counts_the_work_that_did_not_fit(ctx):
+    """Reviewer round 2: "Done!" was silent about work left out of the calendar."""
+    draft = _draft()
+    draft["steps"][0]["est_minutes"] = 60_000  # far more than ten days can hold
+    out = plan_service.booked_summary(ctx, plan_service.approve_plan(ctx, draft, _answers(ctx), []))
+    assert out["unplaced_minutes"] == 60_000 - out["minutes"] > 0
