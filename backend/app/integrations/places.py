@@ -41,6 +41,8 @@ FRANKFURTER = "https://api.frankfurter.dev/v2/rate"
 TIMEOUT_SECONDS = 4.0
 NOMINATIM_GAP_SECONDS = 1.0
 CACHE_SIZE = 512
+PLACE_CANDIDATES = 8
+HOME_MARGIN = 0.15  # how much less known (Nominatim importance, 0..1) a place at home may be and still win
 PLACE_TTL = 90 * 24 * 3600
 RATE_TTL = 12 * 3600
 WEATHER_TTL = 3 * 3600
@@ -58,6 +60,28 @@ def lookup_key(kind: str, *parts: object) -> str:
     """A hash of the kind and its normalised inputs, so place names are never stored in clear."""
     text = json.dumps([kind, *[" ".join(str(p).lower().split()) for p in parts]])
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _country(row: dict[str, Any]) -> str:
+    return str((row.get("address") or {}).get("country_code") or "").lower()
+
+
+def _importance(row: dict[str, Any]) -> float:
+    try:
+        return float(row.get("importance") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _best_row(rows: list[dict[str, Any]], home: str | None) -> dict[str, Any]:
+    """Nominatim's first answer, unless the user's own country has one nearly as well known."""
+    top = rows[0]
+    if not home or _country(top) == home:
+        return top
+    for row in rows[1:]:
+        if _country(row) == home and _importance(row) >= _importance(top) - HOME_MARGIN:
+            return row
+    return top
 
 
 class PlaceFinder:
@@ -81,13 +105,26 @@ class PlaceFinder:
 
     # ----- public -----
 
-    def geocode(self, query: str, store: LookupStore | None = None) -> dict[str, Any] | None:
-        """{name, lat, lon, country_code} for a free-text place, or None (not found / off / error)."""
+    def geocode(
+        self,
+        query: str,
+        store: LookupStore | None = None,
+        home: str | None = None,
+        within: str | None = None,
+    ) -> dict[str, Any] | None:
+        """{name, lat, lon, country_code} for a free-text place, or None (not found / off / error).
+        `home`: the user's country code; a place there wins over a similarly known namesake abroad
+        (Salem, India before Salem, USA), while a famous one abroad (Paris) stays.
+        `within`: only this country (a day's sight belongs to the trip's country)."""
         query = " ".join(query.split())
         if not query:
             return None
         return self._cached(
-            lookup_key("place", query), "place", PLACE_TTL, store, lambda: self._geocode(query)
+            lookup_key("place", query, *([f"home:{home}", f"within:{within}"] if home or within else [])),
+            "place",
+            PLACE_TTL,
+            store,
+            lambda: self._geocode(query, home, within),
         )
 
     def forecast(
@@ -147,8 +184,18 @@ class PlaceFinder:
         response.raise_for_status()
         return response.json()
 
-    def _geocode(self, query: str) -> tuple[dict[str, Any] | None, bool]:
-        params = {"q": query, "format": "jsonv2", "limit": 1, "addressdetails": 1, "accept-language": "en"}
+    def _geocode(
+        self, query: str, home: str | None = None, within: str | None = None
+    ) -> tuple[dict[str, Any] | None, bool]:
+        params: dict[str, Any] = {
+            "q": query,
+            "format": "jsonv2",
+            "limit": PLACE_CANDIDATES if home else 1,
+            "addressdetails": 1,
+            "accept-language": "en",
+        }
+        if within:
+            params["countrycodes"] = within
         with self._nominatim_lock:  # one request a second (Nominatim usage policy)
             wait = self._last_nominatim + NOMINATIM_GAP_SECONDS - self._clock()
             if wait > 0:
@@ -162,13 +209,13 @@ class PlaceFinder:
                 self._last_nominatim = self._clock()
         if not rows:
             return None, True
-        row = rows[0]
+        row = _best_row(rows, home)
         try:
             lat, lon = float(row["lat"]), float(row["lon"])
         except (KeyError, TypeError, ValueError):
             return None, True
         name = str(row.get("name") or row.get("display_name") or query).split(",")[0][:80]
-        country = ((row.get("address") or {}).get("country_code") or "").lower() or None
+        country = _country(row) or None
         return {"name": name, "lat": lat, "lon": lon, "country_code": country}, True
 
     def _forecast(self, lat: float, lon: float, start: date, end: date) -> tuple[dict[str, Any] | None, bool]:

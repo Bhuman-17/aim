@@ -33,14 +33,27 @@ _TRIP_PATTERNS = (
     re.compile(r"\b(?:days?|nights?|weekend|week)\s+in\s+(.+)", re.I),
     re.compile(r"\bvisit(?:ing)?\s+(.+)", re.I),
     re.compile(r"^(.+?)\s+(?:trip|travel|holiday|vacation|honeymoon|getaway|tour|itinerary)\b", re.I),
+    # "Book a Luxury Hotel in Bangalore", "Stay near Candolim": the place comes AFTER the little word
+    # (production, 12 Dec 2026: the part before it, "Book Hotel", was looked up and found in Leipzig)
+    re.compile(r"\b(?:in|at|near|around)\s+(.+)", re.I),
+    re.compile(r"\bto\s+(.+)", re.I),
 )
 _TITLE_FILLER = re.compile(
     r"\b(?:plan|my|a|an|the|our|family|solo|luxury|budget|cheap|relaxed|romantic|weekend|week|"
     r"days?|nights?|\d+|for|with|kids|friends|parents|wife|husband|in|on|from|of|december|january|"
     r"february|march|april|may|june|july|august|september|october|november|dec|jan|feb|mar|apr|jun|"
-    r"jul|aug|sep|sept|oct|nov)\b",
+    r"jul|aug|sep|sept|oct|nov|book|booking|reserve|find|choose|get|hotels?|resorts?|villas?|hostels?|"
+    r"homestays?|airbnb|rooms?|stay|staycation|accommodation|flights?|tickets?|trains?)\b",
     re.I,
 )
+
+# The country a user plans from, by their clock: an ambiguous city ("Salem") is looked for there first.
+HOME_COUNTRY = {"Asia/Kolkata": "in", "Asia/Calcutta": "in"}
+
+
+def home_country(timezone: str | None) -> str | None:
+    """The user's country as a Nominatim code from their time zone ("Asia/Kolkata" -> "in"), or None."""
+    return HOME_COUNTRY.get(timezone or "")
 
 # ISO 3166-1 alpha-2 (Nominatim's country_code) -> ISO 4217. Places Indians travel to most, plus neighbours.
 COUNTRY_CURRENCY: dict[str, str] = {
@@ -131,8 +144,7 @@ def destination(title: str) -> str | None:
     """The place a trip is about, from its title ("Dubai luxury trip" -> "Dubai"), or None."""
     text = " ".join(title.split())
     for pattern in _TRIP_PATTERNS:
-        match = pattern.search(text)
-        if match:
+        for match in pattern.finditer(text):
             place = _clean_place(match.group(1))
             if place:
                 return place

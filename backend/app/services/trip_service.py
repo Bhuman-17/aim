@@ -75,7 +75,8 @@ def trip_for(ctx: UserContext, goal_id: uuid.UUID, finder: PlaceFinder | None = 
     starts = work_session_repository.first_starts_by_step(ctx.db, goal_id)
 
     place = trip_extras.destination(goal.title)
-    centre = finder.geocode(place, store) if place else None
+    home = trip_extras.home_country(str(ctx.tz))
+    centre = finder.geocode(place, store, home=home) if place else None
     pins: list[TripPinOut] = []
     if centre is not None:
         for step in steps:
@@ -85,7 +86,7 @@ def trip_for(ctx: UserContext, goal_id: uuid.UUID, finder: PlaceFinder | None = 
             number = trip_extras.day_number(step.title)
             if not spot or number is None:
                 continue
-            hit = finder.geocode(f"{spot}, {place}", store)
+            hit = finder.geocode(f"{spot}, {place}", store, within=centre.get("country_code"))
             if hit is not None and _near(hit, centre):
                 pins.append(
                     TripPinOut(n=number, title=step.title, place=spot, lat=hit["lat"], lon=hit["lon"])

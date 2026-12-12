@@ -11,6 +11,7 @@ from datetime import date
 from typing import Any
 
 import httpx
+import pytest
 
 from app.integrations.places import PlaceFinder, lookup_key
 
@@ -63,6 +64,42 @@ def test_geocode_parses_and_sends_a_user_agent() -> None:
     assert places.geocode("Dubai") == {"name": "Dubai", "lat": 25.07, "lon": 55.18, "country_code": "ae"}
     assert calls[0].headers["User-Agent"] == "AIm test"
     assert calls[0].url.params["accept-language"] == "en"
+
+
+def _row(name: str, country: str, importance: float) -> dict:
+    return {
+        "lat": "1",
+        "lon": "2",
+        "name": name,
+        "importance": importance,
+        "address": {"country_code": country},
+    }
+
+
+def test_a_namesake_at_home_wins_unless_the_one_abroad_is_famous() -> None:
+    """The real Nominatim order and importances for "Salem" and "Paris" (12 Dec 2026)."""
+    salem = [_row("Salem", "us", 0.59), _row("Salem", "in", 0.52)]
+    places, calls = finder(lambda r: httpx.Response(200, json=salem))
+    assert places.geocode("Salem", home="in")["country_code"] == "in"
+    assert places.geocode("Salem")["country_code"] == "us"  # its own cache entry
+    assert len(calls) == 2
+    paris = [_row("Paris", "fr", 0.9), _row("Paris", "in", 0.2)]
+    places, _ = finder(lambda r: httpx.Response(200, json=paris))
+    assert places.geocode("Paris", home="in")["country_code"] == "fr"
+
+
+@pytest.mark.parametrize("city", ["Bangalore", "Bengaluru", "Goa", "Pune"])
+def test_indian_cities_are_found_in_india(city: str) -> None:
+    rows = [_row(city, "de", 0.6), _row(city, "in", 0.64)]
+    places, calls = finder(lambda r: httpx.Response(200, json=rows))
+    assert places.geocode(city, home="in")["country_code"] == "in"
+    assert calls[0].url.params["limit"] == "8"
+
+
+def test_a_sight_is_searched_only_in_the_trips_country() -> None:
+    places, calls = finder(lambda r: httpx.Response(200, json=DUBAI))
+    places.geocode("Dubai Mall, Dubai", within="ae")
+    assert calls[0].url.params["countrycodes"] == "ae"
 
 
 def test_geocode_waits_one_second_between_requests() -> None:

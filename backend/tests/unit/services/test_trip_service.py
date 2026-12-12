@@ -32,8 +32,12 @@ class FakeFinder:
     def __init__(self, rate: dict[str, Any] | None = None) -> None:
         self.rate_value = rate if rate is not None else {"rate": 25.0, "date": "2026-12-11"}
         self.forecasts: list[tuple[date, date]] = []
+        self.lookups: list[tuple[str, str | None, str | None]] = []
 
-    def geocode(self, query: str, store: Any = None) -> dict[str, Any] | None:
+    def geocode(
+        self, query: str, store: Any = None, home: str | None = None, within: str | None = None
+    ) -> dict[str, Any] | None:
+        self.lookups.append((query, home, within))
         return PLACES.get(query.lower())
 
     def forecast(self, lat: float, lon: float, start: date, end: date, store: Any = None) -> dict[str, Any]:
@@ -111,6 +115,28 @@ def test_unknown_place_leaves_the_map_out(monkeypatch: pytest.MonkeyPatch) -> No
     out = trip_service.trip_for(_ctx(), GOAL, FakeFinder())  # type: ignore[arg-type]
     assert out is not None and not out.found and out.pins == [] and out.money is None
     assert out.forecast_note is None
+
+
+@pytest.mark.parametrize(
+    ("title", "place"),
+    [
+        ("Book a Luxury Hotel in Bangalore", "Bangalore"),
+        ("Book a Luxury Hotel in Bengaluru for 1 night", "Bengaluru"),
+        ("Goa hotel booking", "Goa"),
+        ("Find a hotel in Pune", "Pune"),
+    ],
+)
+def test_an_indian_city_is_looked_up_at_home_and_has_no_foreign_money(
+    monkeypatch: pytest.MonkeyPatch, title: str, place: str
+) -> None:
+    """Production, 12 Dec 2026: a Bangalore hotel plan showed a map of Leipzig and its budget in euros."""
+    monkeypatch.setitem(PLACES, place.lower(), {"name": place, "lat": 13, "lon": 77, "country_code": "in"})
+    _stub(monkeypatch, _goal(title=title), [_step(1, "Day 1: Cubbon Park walk")], {})
+    finder = FakeFinder()
+    out = trip_service.trip_for(_ctx(), GOAL, finder)  # type: ignore[arg-type]
+    assert out is not None and out.found and out.place == place and out.money is None
+    assert finder.lookups[0] == (place, "in", None)
+    assert finder.lookups[1] == (f"Cubbon Park, {place}", None, "in")
 
 
 def test_other_plans_have_no_trip_and_unknown_goals_404(monkeypatch: pytest.MonkeyPatch) -> None:
