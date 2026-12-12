@@ -31,12 +31,21 @@ const FACT_LABELS: Record<string, string> = {
   end_date: "Ends",
   deadline: "By",
   budget: "Budget",
+  party: "Who's going",
+  guests: "Guests",
+  time_of_day: "Time of day",
   travellers: "People",
   hours_per_week: "Hours a week",
   level: "Level",
 };
 
-const factLabel = (key: string) => FACT_LABELS[key] ?? key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+// "budget_inr" -> "Budget", "hours_per_day" -> "Hours per day": a unit suffix is not part of the label
+const factLabel = (key: string) =>
+  FACT_LABELS[key] ??
+  key
+    .replace(/_(inr|usd|iso|text)$/i, "")
+    .replace(/_/g, " ")
+    .replace(/^./, (c) => c.toUpperCase());
 
 /** Each ?thread / ?new link mounts a fresh conversation. */
 export function ChatPage() {

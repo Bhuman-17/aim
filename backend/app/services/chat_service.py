@@ -81,6 +81,7 @@ from app.services import (
     review_service,
 )
 from app.skills import busy_time
+from app.skills.fact_display import proper_value
 from app.skills.trace_mask import mask_for_tracing
 
 logger = logging.getLogger(__name__)
@@ -398,7 +399,9 @@ def profile_note(ctx: UserContext, memory: dict[str, str] | None = None) -> str:
 def picked_up(extracted: dict[str, Any]) -> list[dict[str, str]]:
     """The facts AIm took from the user's words (the "Here's what I picked up" chips)."""
     return [
-        {"key": str(k), "value": str(v)} for k, v in list(extracted.items())[:MAX_PICKED_UP] if str(v).strip()
+        {"key": str(k), "value": proper_value(v)}  # "bangalore" -> "Bangalore" (skills/fact_display.py)
+        for k, v in list(extracted.items())[:MAX_PICKED_UP]
+        if str(v).strip()
     ]
 
 

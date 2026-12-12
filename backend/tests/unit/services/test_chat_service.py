@@ -383,3 +383,11 @@ def test_after_a_fix_up_pass_the_plan_says_improved(env):
     _, second = _to_plan(env)
     plans = [data for name, data in second if name == "plan"]
     assert [p["checking"] for p in plans] == [True, False] and plans[-1]["improved"] is True
+
+
+def test_picked_up_chips_use_proper_case():
+    # day run 12 Dec, item 7: "Here's what I picked up" read "bangalore", "luxury, wi-fi"
+    from app.services.chat_service import picked_up
+
+    chips = picked_up({"destination": "bangalore", "amenities": "luxury, wi-fi", "start_date": "2026-12-23"})
+    assert [c["value"] for c in chips] == ["Bangalore", "Luxury, Wi-Fi", "Wed 23 Dec 2026"]

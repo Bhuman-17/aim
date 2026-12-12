@@ -10,6 +10,7 @@ import { ItemSheet } from "../components/calendar/ItemSheet";
 import { ReplanCard } from "../components/calendar/ReplanCard";
 import { ScopeSheet } from "../components/calendar/ScopeSheet";
 import { WeekCalendar } from "../components/calendar/WeekCalendar";
+import { addsInPast, movedIntoPast, PAST_ADD, PAST_MOVE } from "../components/calendar/pastTime";
 import { EmptyState } from "../components/common/EmptyState";
 import {
   useCalendarRange,
@@ -91,6 +92,10 @@ export function CalendarPage() {
   };
 
   const onMove = async (item: CalendarItem, start: Date, end: Date) => {
+    if (movedIntoPast(item.starts_at, start, end)) {
+      setNotice(PAST_MOVE);
+      return false;
+    }
     const times = { starts_at: start.toISOString(), ends_at: end.toISOString() };
     try {
       if (item.item_type === "work_session") {
@@ -206,7 +211,7 @@ export function CalendarPage() {
             dayStart={me.data?.preferences.day_start}
             areaOf={areaOf}
             onRangeChange={onRangeChange}
-            onAdd={(start, end) => setAdding({ start, end })}
+            onAdd={(start, end) => (addsInPast(start) ? setNotice(PAST_ADD) : setAdding({ start, end }))}
             onOpen={setOpen}
             onMove={onMove}
           />
