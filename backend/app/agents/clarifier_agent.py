@@ -192,11 +192,14 @@ def _model_question(q: Any, rounds: int, prefix: str = "") -> dict[str, Any]:
     }
 
 
+# India's four busiest airports by passengers: a neutral default list, so the question never offers back a
+# home city the user may have just deleted from their memory.
+ORIGIN_CITIES = ("Delhi", "Mumbai", "Bengaluru", "Hyderabad")
 ORIGIN_QUESTION: dict[str, Any] = {
     "id": "origin",
     "text": "Where will you start from?",
     "kind": QuestionKind.CHOICE.value,
-    "options": [{"label": c, "value": c} for c in ("Mumbai", "Delhi", "Bengaluru", "Pune")],
+    "options": [{"label": c, "value": c} for c in ORIGIN_CITIES],
     "allow_free_text": True,
     "multi_select": False,
 }

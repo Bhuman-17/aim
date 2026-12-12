@@ -570,7 +570,8 @@ def test_a_trip_without_a_starting_city_asks_for_it_once():
     questions = interrupt_of(say(graph, config, "Family trip to Dubai from 25 to 31 December"))["questions"]
     ids = [q["id"] for q in questions]
     assert ids[0] == "origin" and "q1_from" not in ids and "q1_interests" in ids
-    assert {o["value"] for o in questions[0]["options"]} >= {"Mumbai", "Delhi"}
+    # the four busiest airports, never a city the user may have just asked AIm to forget
+    assert [o["value"] for o in questions[0]["options"]] == ["Delhi", "Mumbai", "Bengaluru", "Hyderabad"]
     # with a saved home city it is not asked
     graph, config, _ = run(script, memory={"home_city": "Pune"})
     questions = interrupt_of(say(graph, config, "Family trip to Dubai from 25 to 31 December"))["questions"]
