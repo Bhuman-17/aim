@@ -99,7 +99,9 @@ def test_ask_box_runs_the_gate_then_the_guarded_query(env):
 
 def test_ask_box_refusal_stops_before_any_query(env):
     llm = FakeLlm({"SafetyVerdict": [SafetyVerdict(verdict=Verdict.REFUSE)]})
-    assert insights_service.ask(env.open_ctx, "track my ex's study hours", lambda: llm, FakeSearch) == REFUSAL
+    assert insights_service.ask(
+        env.open_ctx, "track my ex's study hours", lambda: llm, FakeSearch
+    ).startswith(REFUSAL)
     assert env.runs == []
 
 

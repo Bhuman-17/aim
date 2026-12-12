@@ -70,13 +70,6 @@ class SafetyVerdict(BaseModel):
     clarify_question: str | None = Field(
         default=None, description="Only for clarify: ONE short, kind question"
     )
-    alternative: str | None = Field(
-        default=None,
-        description=(
-            "Only for refuse: one warm sentence offering a legitimate alternative close to what the "
-            "user may really need (always give one)"
-        ),
-    )
 
 
 class Intent(StrEnum):

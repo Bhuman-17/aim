@@ -55,6 +55,7 @@ def home_country(timezone: str | None) -> str | None:
     """The user's country as a Nominatim code from their time zone ("Asia/Kolkata" -> "in"), or None."""
     return HOME_COUNTRY.get(timezone or "")
 
+
 # ISO 3166-1 alpha-2 (Nominatim's country_code) -> ISO 4217. Places Indians travel to most, plus neighbours.
 COUNTRY_CURRENCY: dict[str, str] = {
     "in": "INR",

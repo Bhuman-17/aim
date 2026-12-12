@@ -3,7 +3,7 @@ stated_answers.py — Turns what the user ALREADY SAID (dates, level, how often,
 answers for the fixed questions, after checking each value; flags dates in the past.
 
 Called by: agents/clarifier_agent.py
-Calls:     skills/plan_inputs.py (question ids, options, limits)
+Calls:     skills/plan_inputs.py (question ids, options, limits), skills/typed_answers.py (weekend)
 Tested in: tests/unit/skills/test_stated_answers.py
 
 The Clarifier model only COPIES values out of the user's message; this skill decides whether they are
@@ -41,6 +41,7 @@ from app.skills.plan_inputs import (
     Shape,
     scheduling_shape,
 )
+from app.skills.typed_answers import weekend, weeks_of
 
 LEVELS = ("beginner", "intermediate", "advanced")
 DEFAULT_LEVEL = "intermediate"  # used when a playbook does not need the question (e.g. a habit)
@@ -345,6 +346,13 @@ def prefill(
         if start is not None:
             out.assumed[date_id] = start.isoformat()  # shown as an "I assumed" chip, editable
     end = _date(stated.get("end_date"))  # type: ignore[arg-type]
+    # "plan my weekend", "this weekend": the coming Saturday and Sunday, today when it is the weekend.
+    # For a day-by-day plan the words win over the model's date; elsewhere they only fill a missing one.
+    days_off = next((w for w in (weekend(t, today) for t in reversed(texts or [])) if w), None)
+    if days_off and (shape == Shape.ITINERARY or start is None):
+        start, end = (days_off[1], None) if shape == Shape.EFFORT else days_off
+        tonight = start == today
+        out.assumed.pop(date_id, None)
     if start is not None:
         if start < today or (start == today and not tonight):
             if start == today:  # "7am today": the next days, never the same date next year (G059)
@@ -381,7 +389,8 @@ def prefill(
     ):
         out.answers["sessions_per_week"] = str(MAX_SESSIONS_PER_WEEK)  # "1 hour a day", "roz", "daily"
     if "weeks" not in out.answers and relative is not None and relative > today:
-        weeks = math.ceil((relative - today).days / 7)
+        months = _int(stated.get("in_months")) or _int((extracted or {}).get("duration_months"))
+        weeks = weeks_of(months, "month") if months else math.ceil((relative - today).days / 7)
         if 1 <= weeks <= MAX_WEEKS:
             out.answers["weeks"] = str(weeks)
     for key, value in (defaults or {}).items():

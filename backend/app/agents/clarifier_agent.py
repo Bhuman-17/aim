@@ -50,6 +50,7 @@ from app.skills.memory_rules import DEPARTURE_QUESTION, ORIGIN_KEYS, already_kno
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.question_filter import asks_known, question_cap
 from app.skills.stated_answers import date_conflict, prefill
+from app.skills.typed_answers import DATE_IDS, UNREADABLE_DATE, settle
 
 
 def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
@@ -212,8 +213,10 @@ def needs_origin(playbooks: list[Any], extracted: dict[str, str], answers: dict[
     return not any(extracted.get(k) or answers.get(k) for k in ORIGIN_KEYS)
 
 
-def ask_questions(state: PilotState) -> dict[str, Any]:
-    """Pause until the user answers. Resumed with {"answers": {question_id: value}}; an edited
+def ask_questions(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
+    """Pause until the user answers. Typed answers to the fixed questions ("In 1 month", "2 din") are read
+    by skills/typed_answers.py; only a date that can't be read is asked again, with a clearer question.
+    Resumed with {"answers": {question_id: value}}; an edited
     "I assumed..." chip comes back as "assumed_<key>". The optional extras may be skipped (no answers)."""
     pending = state.get("pending_questions", [])
     optional = bool(state.get("pending_optional"))
@@ -231,9 +234,12 @@ def ask_questions(state: PilotState) -> dict[str, Any]:
     ids = {q["id"] for q in pending}
     new_answers = {k: str(v).strip()[:300] for k, v in given.items() if k in ids and str(v).strip()}
     tapped = all(is_tap(q, new_answers[q["id"]]) for q in pending if q["id"] in new_answers)
-    answers = {**state.get("answers", {}), **new_answers}
+    today = deps_from(config).today
     changed = assumptions.edits(given, chips)
-    answers.update({k: v for k, v in changed.items() if k in assumptions.FIXED_ANSWER_KEYS})
+    fixed = {**new_answers, **{k: v for k, v in changed.items() if k in assumptions.FIXED_ANSWER_KEYS}}
+    settled = {k: settle(k, v, today) for k, v in fixed.items()}
+    answers = {**state.get("answers", {}), **{k: v for k, v in settled.items() if v is not None}}
+    again = [{**q, "text": UNREADABLE_DATE} for q in pending if q["id"] in DATE_IDS and _unread(q, settled)]
     labels = {c["key"]: c["label"] for c in chips}
     lines = [answers_text(pending, new_answers), *(f"{labels[k]}: {v} (changed)" for k, v in changed.items())]
     summary = "\n".join(line for line in lines if line)
@@ -242,12 +248,16 @@ def ask_questions(state: PilotState) -> dict[str, Any]:
     return {
         "answers": answers,
         "extracted": {**state.get("extracted", {}), **changed},
-        "pending_questions": [],
+        "pending_questions": again,
         "pending_optional": False,
         "questions_asked": [*state.get("questions_asked", []), *pending],
         "free_text_answers": not tapped or bool(changed),
         "messages": [HumanMessage(f"My answers:\n{summary}")],
     }
+
+
+def _unread(question: dict[str, Any], settled: dict[str, str | None]) -> bool:
+    return question["id"] in settled and settled[question["id"]] is None
 
 
 ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")

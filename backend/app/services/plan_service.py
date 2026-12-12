@@ -157,10 +157,13 @@ def compute_schedule(
             free_slots,
             routine_start,
         )
-        phases = len(steps)
         placed = [
-            (steps[min(phases - 1, (p.session.week - 1) * phases // inputs.weeks)]["position"], p.block)
-            for p in routine.placed
+            (steps[phase]["position"], p.block)
+            for p, phase in zip(
+                routine.placed,
+                routine_phases([p.session.week for p in routine.placed], len(steps), inputs.weeks),
+                strict=True,
+            )
         ]
         return ScheduleOutcome(
             sessions=placed,
@@ -204,6 +207,28 @@ def compute_schedule(
         latest_by=latest,
         ends_on=ends_on,
     )
+
+
+def routine_phases(weeks_of_sessions: list[int], phases: int, weeks: int) -> list[int]:
+    """Which step (0-based) each routine session belongs to: steps follow each other week by week, or
+    session by session when there are more steps than weeks (so no step is left without a session)."""
+    if phases <= weeks:
+        return [min(phases - 1, (week - 1) * phases // weeks) for week in weeks_of_sessions]
+    count = len(weeks_of_sessions)
+    return [index * phases // count for index in range(count)]
+
+
+def step_minutes(draft: dict[str, Any], outcome: ScheduleOutcome) -> dict[int, int]:
+    """{step position: minutes}. One source of truth for a plan's hours: in a routine the sessions ARE
+    the work, so a step lasts as long as its booked sessions (production, 12 Dec 2026: the plan page said
+    12 h while 5 h 45 min were booked). Other plans keep the step's own estimate."""
+    minutes = {s["position"]: s["est_minutes"] for s in draft["steps"]}
+    if draft["plan_shape"] != Shape.ROUTINE.value or draft.get("waits_for_clearance"):
+        return minutes
+    booked: dict[int, int] = {}
+    for position, block in outcome.sessions:
+        booked[position] = booked.get(position, 0) + block.minutes
+    return minutes | booked
 
 
 TRIP_DAY = (time(0, 0), time(23, 59))  # a trip day blocks the whole day, like "busy all day"
@@ -288,6 +313,7 @@ def build_preview(
     assert outcome.ends_on is not None
     feasibility = _feasibility(ctx, draft, outcome)
     day_photos = _day_photos(ctx, draft)
+    minutes = step_minutes(draft, outcome)
     return PlanPreviewOut(
         title=draft["title"],
         domain=draft["domain"],
@@ -298,7 +324,7 @@ def build_preview(
                 position=s["position"],
                 title=s["title"],
                 description=s["description"],
-                est_minutes=s["est_minutes"],
+                est_minutes=minutes[s["position"]],
                 optional=s["optional"],
                 source_ref=s["source_ref"],
                 latest_by=outcome.latest_by.get(s["position"]),
@@ -493,6 +519,7 @@ def approve_plan(
             if qid in labels
         ],
     )
+    minutes = step_minutes(draft, outcome)
     steps = step_repository.add_steps(
         ctx.db,
         [
@@ -502,7 +529,7 @@ def approve_plan(
                 title=s["title"][:300],
                 description=s["description"],
                 size=s["size"],
-                est_minutes=s["est_minutes"],
+                est_minutes=minutes[s["position"]],
                 prereq_step_ids=[],
                 source_ref=s["source_ref"],
             )

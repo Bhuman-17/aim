@@ -164,7 +164,7 @@ def parse_plan_inputs(shape: Shape, answers: dict[str, str], today: date) -> Pla
         raise MissingAnswersError(missing)
     values: dict[str, object] = {}
     if "level" in answers and answers["level"].strip():
-        values["level"] = _parse_level(answers["level"])
+        values["level"] = parse_level(answers["level"])
     for qid in ("deadline", "fixed_date"):
         if qid in REQUIRED_BY_SHAPE[shape]:
             values[qid] = _parse_future_date(qid, answers[qid], today)
@@ -190,7 +190,7 @@ LEVEL_WORDS: tuple[tuple[SkillLevel, re.Pattern[str]], ...] = (
 )
 
 
-def _parse_level(raw: str) -> SkillLevel:
+def parse_level(raw: str) -> SkillLevel:
     text = raw.strip().lower()
     try:
         return SkillLevel(text)

@@ -3,6 +3,7 @@
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from app.services import plan_service
 from app.services.plan_service import compute_schedule, options_when_short, plan_window
 from app.skills.effort_estimator import SkillLevel
 from app.skills.plan_inputs import PlanInputs, Shape
@@ -160,3 +161,21 @@ def test_trip_days_go_on_the_trip_dates_and_only_prep_work_becomes_sessions():
     assert out.trip_days == {2: start, 3: start + timedelta(days=1)}
     assert {pos for pos, _ in out.sessions} == {1}  # only the prep step (the visa/booking) is a session
     assert out.fits and out.needed_minutes == 60
+
+
+def test_a_routine_steps_hours_are_its_booked_sessions():
+    """Production, 12 Dec 2026: the plan page said 12 h while 5 h 45 min were booked."""
+    plan = draft("routine")
+    inputs = PlanInputs(Shape.ROUTINE, level=SkillLevel.BEGINNER, sessions_per_week=3, weeks=4)
+    out = compute_schedule(plan, inputs, evenings(28), FocusLevel.LOW, 2, NOW, TZ)
+    minutes = plan_service.step_minutes(plan, out)
+    assert sum(minutes.values()) == sum(block.minutes for _, block in out.sessions) == out.needed_minutes
+    effort = draft("effort")
+    assert plan_service.step_minutes(effort, out) == {
+        s["position"]: s["est_minutes"] for s in effort["steps"]
+    }
+
+
+def test_more_steps_than_weeks_still_gives_every_step_a_session():
+    assert plan_service.routine_phases([1, 1, 1, 2, 2, 2], 6, 2) == [0, 1, 2, 3, 4, 5]
+    assert plan_service.routine_phases([1, 2, 3, 4], 2, 4) == [0, 0, 1, 1]
