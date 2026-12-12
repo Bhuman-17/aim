@@ -23,6 +23,7 @@ from datetime import date, datetime, time, timedelta
 
 _HHMM = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 _PAST_MIDNIGHT = re.compile(r"^(2[4-9]|3\d|4[0-7]):([0-5]\d)$")  # "25:00": a clock past 23:59
+_PAST_59 = re.compile(r"^([01]?\d|2[0-3]):([6-9]\d)$")  # "19:75" ("7:75 pm"): minutes past 59
 ALL_DAY = (time(0, 0), time(23, 59))
 POINT_MINUTES = 30  # a busy time with only a start ("call at 9 pm")
 
@@ -42,6 +43,14 @@ def parse_hhmm(value: str | None, day: date | None = None) -> time | None:
         raise BusyTimeError(
             f"{value.strip()} isn't a real time. Did you mean {real:%H:%M}{when}, or something before "
             "midnight, like 23:00? Tell me the time and I'll add it."
+        )
+    over = _PAST_59.match(value.strip())
+    if over:
+        hours, minutes = int(over.group(1)), int(over.group(2))
+        total = hours * 60 + minutes
+        real = f"{total // 60 % 24:02d}:{total % 60:02d}"
+        raise BusyTimeError(
+            f"{value.strip()} isn't a real time. Did you mean {real}? Tell me the time and I'll add it."
         )
     if not match:
         raise BusyTimeError(f"I couldn't read the time “{value}”. Try something like “9 am to 7 pm”.")

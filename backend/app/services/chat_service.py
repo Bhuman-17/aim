@@ -400,8 +400,14 @@ def profile_note(ctx: UserContext, memory: dict[str, str] | None = None) -> str:
 def _first_name(ctx: UserContext) -> str:
     """What the user asked to be called, first word only (the voice uses it now and then)."""
     user = user_repository.get_user(ctx.db, ctx.user_id)
-    name = (user.display_name or "").strip() if user else ""
-    return name.split()[0][:40] if name else ""
+    return usable_first_name(user.display_name if user else None)
+
+
+def usable_first_name(display_name: str | None) -> str:
+    """The first word, unless it's only an initial ("A", "A."): AIm doesn't call anyone "A"."""
+    words = (display_name or "").split()
+    first = words[0].rstrip(".")[:40] if words else ""
+    return first if len(first) >= 2 else ""
 
 
 def picked_up(extracted: dict[str, Any]) -> list[dict[str, str]]:

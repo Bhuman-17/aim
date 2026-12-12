@@ -81,3 +81,13 @@ def test_a_fix_that_would_cross_midnight_or_hit_another_block_moves_on() -> None
     c = Block("C", day, time(10, 30), time(11))
     keep, moved = overlap_fixes([a, b, c])
     assert keep == [a, b] and moved[0][2] == Block("C", day, time(12), time(12, 30))
+
+
+def test_minutes_past_59_offer_the_real_time():
+    # R06: "7:75 pm" (19:75) got "I couldn't read 19:75" and no time offered
+    from app.skills.busy_time import BusyTimeError, parse_hhmm
+
+    with pytest.raises(BusyTimeError) as error:
+        parse_hhmm("19:75")
+    assert "19:75 isn't a real time" in str(error.value)
+    assert "20:15" in str(error.value)

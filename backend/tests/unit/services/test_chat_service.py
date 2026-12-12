@@ -391,3 +391,11 @@ def test_picked_up_chips_use_proper_case():
 
     chips = picked_up({"destination": "bangalore", "amenities": "luxury, wi-fi", "start_date": "2026-12-23"})
     assert [c["value"] for c in chips] == ["Bangalore", "Luxury, Wi-Fi", "Wed 23 Dec 2026"]
+
+
+def test_a_one_letter_or_initial_name_is_not_used_as_a_first_name():
+    from app.services.chat_service import usable_first_name
+
+    assert usable_first_name("Asha Rao") == "Asha"
+    assert usable_first_name("A") == "" and usable_first_name("A. Rao") == ""
+    assert usable_first_name("  ") == "" and usable_first_name("Jo") == "Jo"
