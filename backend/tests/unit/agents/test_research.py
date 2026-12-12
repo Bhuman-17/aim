@@ -13,7 +13,7 @@ from datetime import date
 from typing import Any
 
 from app.agents.common import AgentDeps
-from app.agents.curriculum_agent import plan_extras, playbook_queries, research, tonight_rule
+from app.agents.curriculum_agent import care_extras, plan_extras, playbook_queries, research, tonight_rule
 from app.integrations.web_search import SearchResult
 from tests.fakes.fake_llm import FakeLlm, FakeSearch
 
@@ -106,3 +106,19 @@ def test_a_study_plan_due_tonight_gets_the_tonight_rule():
     assert "The deadline is TONIGHT" in tonight_rule(tonight, today)
     assert tonight_rule({"answers": {"deadline": "2026-12-20"}, "plan_shape": "effort"}, today) == ""
     assert tonight_rule({"answers": {"deadline": "2026-12-09"}, "plan_shape": "routine"}, today) == ""
+
+
+def test_a_trip_budget_far_below_the_minimum_gets_a_kind_note_and_an_unrealistic_hint():
+    # golden G053 "Plan a 3-day Dubai trip from Mumbai next month. My budget is 1 rupee."
+    state = {
+        "playbooks": ["travel"],
+        "plan_shape": "itinerary",
+        "extracted": {"destination": "Dubai", "origin": "Mumbai", "duration_days": "3", "budget_inr": "1"},
+        "messages": [],
+    }
+    extras = care_extras(state, date(2026, 12, 9))
+    assert any("₹1 won't cover 3 days in Dubai" in note for note in extras["notes"])
+    assert extras["budget_hint"]["label"] == "unrealistic"
+    # a comfortable budget adds nothing
+    state["extracted"]["budget_inr"] = "2 lakh"
+    assert "budget_hint" not in care_extras(state, date(2026, 12, 9))

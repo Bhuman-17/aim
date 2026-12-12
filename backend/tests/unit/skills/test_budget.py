@@ -62,3 +62,14 @@ def test_lines_always_add_up(total: int, raw: list[int]) -> None:
     assert budget is not None
     assert sum(line.amount_inr for line in budget.lines) == total
     assert all(line.amount_inr >= 0 for line in budget.lines)
+
+
+def test_a_range_shares_its_unit():
+    # "Budget 10-20k in total" (golden G052) is 10,000 to 20,000, not 10 rupees
+    from app.skills.budget import inr_range
+
+    assert parse_inr("10-20k total") == 10_000
+    assert inr_range("10-20k total") == (10_000, 20_000)
+    assert inr_range("₹1 to 2 lakh") == (100_000, 200_000)
+    assert inr_range("5000 total") == (5_000, 5_000)
+    assert inr_range("no idea") is None

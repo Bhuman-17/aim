@@ -47,7 +47,7 @@ from app.schemas.chat_schemas import (
 from app.services import calendar_service
 from app.skills import life_areas
 from app.skills.backward_scheduler import CountdownTask, LeadTime, plan_countdown
-from app.skills.feasibility import Feasibility, assess
+from app.skills.feasibility import LABELS, Feasibility, assess
 from app.skills.photo_query import MAX_DAY_PHOTOS, day_photo_query
 from app.skills.plan_inputs import PlanInputs, Shape, parse_plan_inputs, scheduling_shape
 from app.skills.priority_score import Importance, Priority, calculate_priority_score
@@ -347,6 +347,9 @@ def _feasibility(ctx: UserContext, draft: dict[str, Any], outcome: ScheduleOutco
         day = block.start.astimezone(ctx.tz).date()
         busy[day] = busy.get(day, 0) + block.minutes
     hint = draft.get("feasibility_hint") or {}
+    money = draft.get("budget_hint") or {}  # a budget short of the trip's minimum (skills/trip_budget.py)
+    if LABELS.index(money.get("label") or "realistic") > LABELS.index(hint.get("label") or "realistic"):
+        hint = money
     return assess(
         outcome.needed_minutes,
         outcome.available_minutes,

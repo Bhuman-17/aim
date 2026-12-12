@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import quote, urlencode, urlsplit
 
 # City -> IATA airport code (main airport). Lower-case keys; aliases included.
@@ -203,6 +203,7 @@ class TripFacts:
     start: date | None = None
     end: date | None = None
     adults: int | None = None
+    nights: int | None = None  # "3 nights", or a "4-day" trip (3 nights)
 
 
 def iata(city: str | None) -> str | None:
@@ -254,10 +255,21 @@ def trip_facts(facts: Mapping[str, str]) -> TripFacts:
     return TripFacts(
         destination=_first(facts, "destination", "city"),
         origin=_first(facts, "origin", "departure_city", "from_city", "from"),
-        start=_date(_first(facts, "start_date", "date")) or _date(outbound),
-        end=_date(_first(facts, "end_date")) or _date(back),
-        adults=_adults(_first(facts, "party", "travellers", "travelers", "group")),
+        start=_date(_first(facts, "start_date", "date", "check_in", "checkin", "fixed_date"))
+        or _date(outbound),
+        end=_date(_first(facts, "end_date", "check_out", "checkout")) or _date(back),
+        adults=_adults(_first(facts, "party", "guests", "travellers", "travelers", "group")),
+        nights=_nights(facts),
     )
+
+
+def _nights(facts: Mapping[str, str]) -> int | None:
+    for key, less in (("nights", 0), ("duration_nights", 0), ("duration_days", 1)):
+        number = re.search(r"\d+", str(facts.get(key) or ""))
+        if number:
+            nights = int(number.group(0)) - less
+            return nights if 1 <= nights <= 60 else None
+    return None
 
 
 def flight_link(trip: TripFacts) -> Link | None:
@@ -275,15 +287,24 @@ def flight_link(trip: TripFacts) -> Link | None:
 
 
 def hotel_link(trip: TripFacts) -> Link | None:
-    if not trip.destination or not trip.start or not trip.end or trip.end <= trip.start:
+    """Booking.com on the real dates; with only a check-in day, the nights the user gave or 1 night,
+    and then the label says it was assumed (the user changes it on the booking page)."""
+    if not trip.destination or not trip.start:
+        return None
+    end, assumed = trip.end, False
+    if end is None:
+        end, assumed = trip.start + timedelta(days=trip.nights or 1), trip.nights is None
+    if end <= trip.start:
         return None
     params = {
         "ss": trip.destination.strip(),
         "checkin": trip.start.isoformat(),
-        "checkout": trip.end.isoformat(),
+        "checkout": end.isoformat(),
         "group_adults": str(trip.adults or 2),
     }
-    label = f"Stays in {trip.destination.strip().title()}, {trip.start:%d %b} - {trip.end:%d %b}"
+    label = f"Stays in {trip.destination.strip().title()}, {trip.start:%a %d %b} - {end:%a %d %b}"
+    if assumed:
+        label += " (1 night assumed: change the dates there)"
     return Link("hotel", label, f"{BOOKING}?{urlencode(params)}", "template")
 
 

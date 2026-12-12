@@ -47,7 +47,9 @@ def test_hotel_link_uses_checkin_and_checkout() -> None:
 
 def test_no_link_is_guessed_when_facts_are_missing() -> None:
     assert template_links(["flight", "hotel"], {"destination": "Atlantis"}) == []
-    assert template_links(["hotel"], {"destination": "Goa", "start_date": "2027-01-02"}) == []
+    # a check-in day alone: 1 night, said on the link (day run 12 Dec: real dates, shown as assumed)
+    (stay,) = template_links(["hotel"], {"destination": "Goa", "start_date": "2027-01-02"})
+    assert "1 night assumed" in stay.label
 
 
 def test_train_and_bus_only_for_indian_city_pairs() -> None:
@@ -157,3 +159,19 @@ def test_the_topics_own_site_is_official_and_comes_first():
     (link,) = search_links(results, topic="AWS Solutions Architect Associate")
     assert link.url == "https://aws.amazon.com/certification/x"
     assert link.label == "Official: AWS Certified Solutions Architect"
+
+
+def test_a_stay_with_only_a_check_in_day_assumes_one_night_and_says_so():
+    # golden G052 "hotel in Bangalore in 2 weeks for 2 guests": real dates, stated as an assumption
+    links = template_links(
+        ["hotel"], {"destination": "Bangalore", "start_date": "2026-12-23", "party": "2 guests"}
+    )
+    (hotel,) = links
+    assert "checkin=2026-12-23" in hotel.url and "checkout=2026-12-24" in hotel.url
+    assert "group_adults=2" in hotel.url
+    assert "1 night assumed" in hotel.label
+    # nights or a length the user gave are used instead of the assumption
+    links = template_links(["hotel"], {"city": "Goa", "start_date": "2026-12-23", "nights": "3"})
+    assert "checkout=2026-12-26" in links[0].url and "assumed" not in links[0].label
+    links = template_links(["hotel"], {"city": "Goa", "fixed_date": "2026-12-23", "duration_days": "4"})
+    assert "checkout=2026-12-26" in links[0].url  # a 4-day trip is 3 nights

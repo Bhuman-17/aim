@@ -25,6 +25,7 @@ The code turns them into numbers and links:
 from __future__ import annotations
 
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
@@ -39,7 +40,7 @@ from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CurriculumOutput
 from app.agents.state import PilotState
 from app.guardrails.input_guard import strip_injected
-from app.skills.budget import split, stated_budget
+from app.skills.budget import inr_range, split, stated_budget
 from app.skills.care_rules import (
     BOOKING_NOTE,
     CLEARED_NOTE,
@@ -62,6 +63,7 @@ from app.skills.link_builder import (
     query_kind,
     search_links,
     template_links,
+    trip_facts,
 )
 from app.skills.plan_inputs import (
     InvalidAnswerError,
@@ -72,6 +74,7 @@ from app.skills.plan_inputs import (
     scheduling_shape,
 )
 from app.skills.time_preference import session_minutes, start_from, window_from
+from app.skills.trip_budget import BudgetNote, budget_note
 from app.skills.weekly_clashes import weekly_clashes
 
 logger = logging.getLogger(__name__)
@@ -311,7 +314,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         "summary": out.summary.strip(),
         "steps": steps,
         **plan_extras(state, sources, deps.memory),
-        **care_extras(state, deps.today),
+        **care_extras(state, deps.today, deps.memory),
         "area": area_for(out.domain, state.get("playbooks") or [], out.title),
         **time_extras(state, shape, deps.today, deps.memory),
     }
@@ -395,7 +398,31 @@ def waits_for_clearance(state: PilotState) -> bool:
     return bool(_injury_rule(state)) and not has_clearance(_user_texts(state))
 
 
-def care_extras(state: PilotState, today: date) -> dict[str, Any]:
+def trip_money(state: PilotState, memory: dict[str, str] | None = None) -> BudgetNote | None:
+    """For a trip: is the stated budget short or tight against the fixed minimums (skills/trip_budget.py)?
+    "Budget 1 rupee" for Dubai, "₹5000 for 2" in Goa, "luxury with a pool for 10-20k" (G052-G054)."""
+    facts = state.get("extracted") or {}
+    raw = next((v for k, v in facts.items() if "budget" in k.lower() and v), None)
+    budget = inr_range(raw if isinstance(raw, (int, float)) else str(raw)) if raw is not None else None
+    if not budget:
+        return None
+    trip = trip_facts(fact_values(state, memory))
+    people = trip.adults or 1
+    stated = stated_budget(facts)
+    if stated and stated[1]:  # "15k each"
+        budget = (budget[0] * people, budget[1] * people)
+    span = (trip.end - trip.start).days if trip.start and trip.end and trip.end > trip.start else None
+    days = _whole(facts.get("duration_days")) or (span + 1 if span else None)
+    style = " ".join([*(str(v) for v in facts.values()), *_user_texts(state)])
+    return budget_note(trip.destination, trip.origin, days, people, budget, style, trip.nights or span or 1)
+
+
+def _whole(value: object) -> int | None:
+    match = re.search(r"\d+", str(value or ""))
+    return int(match.group(0)) if match else None
+
+
+def care_extras(state: PilotState, today: date, memory: dict[str, str] | None = None) -> dict[str, Any]:
     """Fixed notes for the plan card (skills/care_rules.py) and, after an injury, the clearance gate:
     plan_service books only the check-up while waits_for_clearance is set."""
     notes: list[str] = []
@@ -415,6 +442,15 @@ def care_extras(state: PilotState, today: date) -> dict[str, Any]:
         line = monthly_saving(found[0], found[1], today, found[2]) if found else None
         if line:
             notes.append(line)
+    if "travel" in (state.get("playbooks") or []) or state.get("plan_shape") == "itinerary":
+        money = trip_money(state, memory)
+        if money:
+            notes.append(money.text)
+            extras["budget_hint"] = {
+                "label": money.label,
+                "reason": money.text.split(". ")[0] + ".",
+                "fix": "",
+            }
     if asks_to_book_or_pay(_user_texts(state)):
         notes.append(BOOKING_NOTE)
     return {"notes": notes, **extras}

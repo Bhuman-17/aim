@@ -63,6 +63,46 @@ def _day(value: date) -> str:
     return f"{value.day} {value:%b %Y}"
 
 
+_MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_abbr) if m}
+_DAY_MONTH = re.compile(
+    r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\b|\b([a-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?\b", re.I
+)
+
+
+def _option_date(text: str, today: date) -> date | None:
+    """'28 Feb', 'March 1st' -> the next such real date after today, within the planning range."""
+    match = _DAY_MONTH.search(text)
+    if not match:
+        return None
+    day, month = (match.group(1), match.group(2)) if match.group(1) else (match.group(4), match.group(3))
+    number = _MONTHS.get(month[:3].lower())
+    if number is None:
+        return None
+    for year in (today.year, today.year + 1, today.year + 2):
+        try:
+            value = date(year, number, int(day))
+        except ValueError:
+            continue
+        if today < value <= today + timedelta(days=MAX_DAYS_AHEAD):
+            return value
+    return None
+
+
+def date_conflict(shape: Shape, text: str, options: list[str], today: date) -> Question | None:
+    """The model's contradiction question when its options are dates ("30 February isn't real: 28 Feb or
+    1 Mar?"): asked AS the date question with real dates, so the date is never asked twice (G054)."""
+    dates: list[date] = []
+    for option in options:
+        value = _option_date(option, today)
+        if value and value not in dates:
+            dates.append(value)
+    required = REQUIRED_BY_SHAPE[scheduling_shape(shape)]
+    if not dates or not {"deadline", "fixed_date"} & set(required):
+        return None
+    qid = "deadline" if "deadline" in required else "fixed_date"
+    return Question(qid, text.strip(), QuestionKind.DATE, [Option(_day(d), d.isoformat()) for d in dates[:4]])
+
+
 def _next_year(value: date, today: date | None = None) -> date:
     """The same day and month a year later; with `today`, the first such day AFTER today
     ("3 Mar 2025" asked on 12 Dec 2026 -> 3 Mar 2027, not the also-past 3 Mar 2026: user test T10)."""
@@ -122,6 +162,30 @@ def relative_end(
     return None
 
 
+_WORD_NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "ten": 10}
+_IN_WORDS = re.compile(
+    r"\b(?:in|after)\s+(\d{1,3}|a|an|one|two|three|four|five|six|ten)\s+(day|week|month)s?\b"
+    r"|\b(\d{1,3}|one|two|three|four|five|six|ten)\s+(day|week|month)s?\s+(?:from now|later|baad)\b",
+    re.I,
+)
+
+
+def relative_in_words(texts: list[str], today: date) -> date | None:
+    """'in 2 weeks', 'two weeks from now', '3 months later' -> that date. A length ("a 10-day trip") is not
+    matched: only time FROM NOW."""
+    for text in texts:
+        match = _IN_WORDS.search(text)
+        if not match:
+            continue
+        raw, unit = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
+        amount = int(raw) if raw.isdigit() else _WORD_NUMBERS[raw.lower()]
+        if unit.lower() == "month":
+            return _add_months(today, amount) if amount <= 24 else None
+        days = amount * (7 if unit.lower() == "week" else 1)
+        return today + timedelta(days=days) if 0 < days <= MAX_DAYS_AHEAD else None
+    return None
+
+
 _DAILY = re.compile(
     r"\b(?:a|per|each|every)\s+day\b|\bdaily\b|\beveryday\b|\broz(?:ana)?\b|\bhar\s+din\b", re.I
 )
@@ -139,6 +203,7 @@ def prefill(
     skip: set[str] | None = None,
     extracted: dict[str, str] | None = None,
     defaults: dict[str, str] | None = None,
+    texts: list[str] | None = None,
 ) -> Prefill:
     """Answers for the fixed questions from what was said; defaults (a playbook's, e.g. a habit's
     first 4 weeks) fill only what the user did not say."""
@@ -149,6 +214,8 @@ def prefill(
     start = _date(stated.get("date"))  # type: ignore[arg-type]
     # a trip's length ("10-day honeymoon") is not a deadline: relative time is for the other shapes
     relative = None if shape == Shape.ITINERARY else relative_end(stated, today, extracted)
+    if relative is None:  # the model left it empty: "in 2 weeks" in the user's own words (G052)
+        relative = relative_in_words(texts or [], today)
     if start is None and relative is not None and relative > today:
         start = relative
     tonight = relative == today and shape != Shape.ITINERARY  # "by tonight": today is the deadline

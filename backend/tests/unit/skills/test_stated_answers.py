@@ -5,7 +5,7 @@ skills/stated_answers.py: values the user already said become answers only when 
 from datetime import date
 
 from app.skills.plan_inputs import Shape
-from app.skills.stated_answers import prefill
+from app.skills.stated_answers import date_conflict, prefill
 
 TODAY = date(2026, 12, 9)
 
@@ -106,3 +106,29 @@ def test_by_tonight_is_a_deadline_today_not_a_past_date():
     # the model sometimes copies it as an extracted fact instead of the field
     out = prefill(Shape.EFFORT, {}, TODAY, extracted={"end_of": "day"})
     assert out.questions == [] and out.answers["deadline"] == TODAY.isoformat()
+
+
+def test_a_conflict_about_the_date_becomes_the_date_question():
+    # golden G054 "Goa trip on 30 February": one question with real dates, not two about the same date
+    q = date_conflict(
+        Shape.ITINERARY,
+        "30 February isn't a real date. Did you mean…",
+        ["28 Feb", "1 Mar", "Something else"],
+        TODAY,
+    )
+    assert q is not None and q.id == "fixed_date"
+    assert [o.value for o in q.options] == ["2027-02-28", "2027-03-01"]
+    assert q.options[0].label == "28 Feb 2027"
+    assert date_conflict(Shape.EFFORT, "Which one?", ["5 Jan", "February 3"], TODAY).id == "deadline"
+    # not about dates: the model's own question stays as it is
+    assert date_conflict(Shape.ITINERARY, "3 days or 5?", ["3 days", "5 days"], TODAY) is None
+
+
+def test_relative_time_in_the_users_words_is_read_when_the_model_left_it_empty():
+    # golden G052 "Find me a hotel in Bangalore in 2 weeks": the stay starts in 2 weeks, not asked again
+    said = ["Find me a hotel in Bangalore in 2 weeks for 2 guests, I live in Pune."]
+    out = prefill(Shape.COUNTDOWN, {}, TODAY, texts=said)
+    assert out.answers["fixed_date"] == "2026-12-23" and out.questions == []
+    trip = prefill(Shape.ITINERARY, {}, TODAY, texts=["a 10-day trip to Bali two weeks from now"])
+    assert trip.answers["fixed_date"] == "2026-12-23"  # the start, not the 10-day length
+    assert "fixed_date" not in prefill(Shape.ITINERARY, {}, TODAY, texts=["a 10-day trip to Bali"]).answers

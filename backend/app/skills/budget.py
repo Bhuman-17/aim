@@ -51,13 +51,38 @@ class Budget:
         }
 
 
+_RANGE = re.compile(
+    r"(\d+(?:[.,]\d+)*)\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)*)\s*(k|thousand|lakhs?|lac|l|crore|cr)\b",
+    re.IGNORECASE,
+)
+
+
+def _clean(text: str) -> str:
+    return text.replace("₹", " ").replace("Rs.", " ").replace("Rs", " ")
+
+
+def inr_range(text: str | int | float | None) -> tuple[int, int] | None:
+    """'10-20k' -> (10000, 20000): a unit after a range counts for both ends; one amount -> (n, n)."""
+    if isinstance(text, str):
+        both = _RANGE.search(_clean(text))
+        if both:
+            unit = UNITS[both.group(3).lower()]
+            low, high = (int(round(float(g.replace(",", "")) * unit)) for g in both.group(1, 2))
+            return (min(low, high), max(low, high)) if low > 0 else None
+    one = parse_inr(text)
+    return (one, one) if one else None
+
+
 def parse_inr(text: str | int | float | None) -> int | None:
-    """'₹3 lakh' -> 300000, '15k' -> 15000, '2,50,000' -> 250000, 300000 -> 300000."""
+    """'₹3 lakh' -> 300000, '15k' -> 15000, '2,50,000' -> 250000, 300000 -> 300000; '10-20k' -> 10000."""
     if text is None or isinstance(text, bool):
         return None
     if isinstance(text, (int, float)):
         return int(text) if text > 0 else None
-    match = _AMOUNT.search(text.replace("₹", " ").replace("Rs.", " ").replace("Rs", " "))
+    both = _RANGE.search(_clean(text))
+    if both:
+        return inr_range(text)[0]  # type: ignore[index]
+    match = _AMOUNT.search(_clean(text))
     if not match:
         return None
     number, unit = match.group(1), (match.group(2) or "").lower()

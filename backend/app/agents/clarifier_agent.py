@@ -49,7 +49,7 @@ from app.skills import assumptions
 from app.skills.memory_rules import already_known, remembered_facts
 from app.skills.plan_inputs import QuestionKind, Shape, required_questions
 from app.skills.question_filter import asks_known, question_cap
-from app.skills.stated_answers import prefill
+from app.skills.stated_answers import date_conflict, prefill
 
 
 def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
@@ -88,6 +88,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             skipped_fixed(playbooks),
             extracted,
             fixed_defaults(playbooks),
+            [str(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)],
         )
         for key, value in filled.answers.items():  # never overwrite what the user answered
             answers.setdefault(key, value)
@@ -99,7 +100,13 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         }
         first = [question_dict(q) for q in filled.questions]
         if out.conflict is not None and len(out.conflict.options) >= 2:
-            first.insert(0, _model_question(out.conflict, rounds, "conflict"))
+            options = tap_options(out.conflict.options)
+            as_date = date_conflict(shape, out.conflict.text, options, deps.today)
+            if as_date is not None:  # "30 Feb isn't real: 28 Feb or 1 Mar?" IS the date question (G054)
+                first = [q for q in first if q["id"] != as_date.id]
+                first.insert(0, question_dict(as_date))
+            else:
+                first.insert(0, _model_question(out.conflict, rounds, "conflict"))
         update.update(
             goal_title=out.goal_title.strip(),
             domain=out.domain.strip(),

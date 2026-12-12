@@ -547,6 +547,27 @@ def test_a_past_date_and_a_contradiction_are_asked_first_and_at_most_three():
     assert "has already passed" in questions[1]["text"] and len(questions) == 3
 
 
+def test_a_contradiction_about_the_date_is_the_one_date_question():
+    """Golden G054 "Goa trip on 30 February": not "30 Feb isn't real..." AND "When does it start?"."""
+    odd = GATE_QUESTIONS.model_copy(
+        update={
+            "plan_shape": "itinerary",
+            "conflict": ClarifierQuestion(
+                id="date",
+                text="30 February isn't a real date. Which did you mean?",
+                options=["28 Feb", "1 Mar"],
+            ),
+            "questions": [],
+        }
+    )
+    graph, config, _ = run(planner_script(ClarifierOutput=[odd, READY]))
+    questions = interrupt_of(say(graph, config, "Plan a Goa trip for 2 on 30 February"))["questions"]
+    dates = [q for q in questions if q["id"] in ("fixed_date", "q1_conflict")]
+    assert len(dates) == 1 and dates[0]["id"] == "fixed_date" and dates[0]["kind"] == "date"
+    assert dates[0]["text"].startswith("30 February isn't a real date")
+    assert [o["value"][5:] for o in dates[0]["options"]] == ["02-28", "03-01"]
+
+
 def test_known_facts_drop_model_questions_and_relative_time_answers_the_deadline():
     from app.agents.schemas import Fact, StatedAnswers
 
