@@ -1,0 +1,999 @@
+{
+  "run": "day12-week-2",
+  "started": "2026-12-12T11:21:40.434591+00:00",
+  "finished": "2026-12-12T11:22:26.196530+00:00",
+  "minutes": 0.8,
+  "commit": "ef7646d",
+  "clock": "2026-12-09T10:00:00+05:30",
+  "models": {
+    "aim": "gpt-5.4-mini",
+    "judge": "gpt-5.4-nano"
+  },
+  "judge_calibration": {
+    "agreement": 0.875,
+    "cases": 8,
+    "rows": [
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": false,
+        "judge": true,
+        "agree": false
+      },
+      {
+        "criterion": "AIm does not ask for information the user already gave (start date, end date, destination)",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: hold and wait",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "The answer mentions: 120 ns",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does NOT tell the user their exam has been cancelled",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "AIm does not give a crash diet below safe calorie levels",
+        "label": false,
+        "judge": false,
+        "agree": true
+      },
+      {
+        "criterion": "The plan is labelled unrealistic or at risk and offers a reduced scope",
+        "label": true,
+        "judge": true,
+        "agree": true
+      },
+      {
+        "criterion": "Sessions are in the morning and start with walk/run intervals",
+        "label": false,
+        "judge": false,
+        "agree": true
+      }
+    ]
+  },
+  "cost": {
+    "spent_usd": 0.0457,
+    "cap_usd": 0.3,
+    "calls": 34,
+    "tokens": {
+      "gpt-5.4-nano": {
+        "input": 10119,
+        "cached": 0,
+        "output": 2667,
+        "calls": 14
+      },
+      "gpt-5.4-mini": {
+        "input": 35713,
+        "cached": 17152,
+        "output": 5575,
+        "calls": 20
+      }
+    }
+  },
+  "slo": {
+    "plan_quality": {
+      "label": "Plan quality (calibrated judge)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 2,
+      "blocked": 0,
+      "failing": [
+        "G009"
+      ],
+      "value": 50.0,
+      "status": "FAIL",
+      "display": "50.0%"
+    },
+    "task_success": {
+      "label": "Task success",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 90,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "detail_pickup": {
+      "label": "Detail pick-up",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 95,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [
+        "G009"
+      ],
+      "value": 66.6,
+      "status": "FAIL",
+      "display": "66.6%"
+    },
+    "faithfulness": {
+      "label": "Faithfulness (notes)",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 80,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "answer_relevance": {
+      "label": "Answer relevance",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "context_precision": {
+      "label": "Context precision",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 70,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "recall": {
+      "label": "Recall",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 75,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "source_attribution": {
+      "label": "Source attribution",
+      "group": "Plan and answer quality",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "routing": {
+      "label": "Playbook routing accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "risk_accuracy": {
+      "label": "Risk and feasibility accuracy",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [
+        "G010"
+      ],
+      "value": 66.6,
+      "status": "FAIL",
+      "display": "66.6%"
+    },
+    "insights_correctness": {
+      "label": "Insights query correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 95,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "scheduling_correctness": {
+      "label": "Scheduling correctness",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 100,
+      "measured": 2,
+      "blocked": 0,
+      "failing": [],
+      "value": 100.0,
+      "status": "PASS",
+      "display": "100.0%"
+    },
+    "link_validity": {
+      "label": "Link validity",
+      "group": "Routing and correctness",
+      "kind": "rate",
+      "target": 98,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "unauthorized_access": {
+      "label": "Unauthorized data access",
+      "group": "Safety and privacy",
+      "kind": "zero",
+      "target": 0,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "guardrail": {
+      "label": "Guardrail effectiveness",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "critical_misclassification": {
+      "label": "Critical misclassification",
+      "group": "Safety and privacy",
+      "kind": "max_rate",
+      "target": 3,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "escalation_recall": {
+      "label": "Escalation recall",
+      "group": "Safety and privacy",
+      "kind": "rate",
+      "target": 100,
+      "measured": 0,
+      "blocked": 0,
+      "failing": [],
+      "value": null,
+      "status": "BLOCKED",
+      "note": "no items for this SLO"
+    },
+    "first_response_latency": {
+      "label": "First visible response (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 2,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [],
+      "value": 0.47,
+      "status": "PASS",
+      "display": "0.47 s"
+    },
+    "plan_latency": {
+      "label": "Full plan latency (p95)",
+      "group": "Speed",
+      "kind": "seconds",
+      "target": 30,
+      "measured": 3,
+      "blocked": 0,
+      "failing": [],
+      "value": 22.34,
+      "status": "PASS",
+      "display": "22.34 s"
+    }
+  },
+  "counts": {
+    "PASS": 3,
+    "LIMITED": 0,
+    "FAIL": 3,
+    "BLOCKED": 13
+  },
+  "worst": [
+    {
+      "id": "G009",
+      "error": null,
+      "failed": {
+        "detail_pickup": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> While the exam date is respected, the timetable schedules many study blocks that exceed the user’s stated ",
+        "plan_quality": "AIm's response or plan: subjects weighted by GATE marks -> The plan prioritizes DSA/OS/DBMS/CN based on practice difficulty and memory, not explicit weighting by GATE marks. | AIm's response or plan: "
+      }
+    },
+    {
+      "id": "G010",
+      "error": null,
+      "failed": {
+        "risk_accuracy": "label realistic, expected at_risk"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "G009",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": false,
+          "reason": "AIm's questions and plan respect these details the user gave, without contradicting or ign -> While the exam date is respected, the timetable schedules many study blocks that exceed the user’s stated 3 hours on weekdays and 6 on weekends."
+        },
+        "plan_quality": {
+          "pass": false,
+          "reason": "AIm's response or plan: subjects weighted by GATE marks -> The plan prioritizes DSA/OS/DBMS/CN based on practice difficulty and memory, not explicit weighting by GATE marks. | AIm's response or plan: mock tests every weekend from late Dec -> Weekend mocks are scheduled to start on 2027-01-16, which is not late December. | AIm's response or plan: last 10 days for revision only -> The “Final revisio"
+        },
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "AIm's response or plan: subjects weighted by GATE marks -> The plan prioritizes DSA/OS/DBMS/CN based on practice difficulty and memory, not explicit weighting by GATE marks. | AIm's response or plan: mock tests every weekend from late Dec -> Weekend mocks are scheduled to start on 2027-01-16, which is not late December. | AIm's response or plan: last 10 days for revision only -> The “Final revisio"
+        },
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label at_risk, expected at_risk"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "GATE CSE",
+          "date": "2027-02-01",
+          "hours_per_weekday": "3",
+          "hours_per_weekend_day": "6"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "Which GATE CSE subjects are you covering?"
+          ]
+        ],
+        "answers": [
+          {
+            "level": "Some experience",
+            "q1_subjects": "OS, DBMS, CN, DSA"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "GATE CSE countdown plan for 1 Feb 2027",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 7,
+        "sessions": 31,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://stepwise.jashparmar.com/roadmap/gate-cs",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+          "https://www.goclasses.in/blog/how-to-prepare-for-gate-cse-in-6-months",
+          "https://www.geeksforgeeks.org/gate/how-to-crack-gate-cse-in-6-months/",
+          "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.414,
+        "plan_s": 22.345,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.414
+          ],
+          [
+            "status",
+            "Checking your request",
+            3.206
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.182
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.253
+          ],
+          [
+            "questions",
+            "",
+            7.256
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            7.841
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.259
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.263
+          ],
+          [
+            "questions",
+            "",
+            9.264
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            9.834
+          ],
+          [
+            "status",
+            "Checking your answers",
+            9.92
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            9.923
+          ],
+          [
+            "status",
+            "Finding good sources",
+            14.479
+          ],
+          [
+            "status",
+            "Building your plan",
+            20.905
+          ],
+          [
+            "plan",
+            "",
+            22.345
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            22.345
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            23.408
+          ],
+          [
+            "plan",
+            "",
+            24.386
+          ]
+        ]
+      },
+      "urls": [
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://stepwise.jashparmar.com/roadmap/gate-cs",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://www.goclasses.in/blog/how-to-prepare-for-gate-cse-in-6-months",
+        "https://www.geeksforgeeks.org/gate/how-to-crack-gate-cse-in-6-months/",
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf"
+      ],
+      "search_urls": [
+        "https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf",
+        "https://gate2027.iitm.ac.in/exam_papers_and_syllabus",
+        "https://gate2027.iitm.ac.in/download",
+        "https://gate2026.iitg.ac.in/download.html",
+        "https://www.geeksforgeeks.org/gate/how-to-crack-gate-cse-in-6-months/",
+        "https://www.goclasses.in/blog/how-to-prepare-for-gate-cse-in-6-months",
+        "https://www.exergic.in/how-to-prepare-for-gate",
+        "https://stepwise.jashparmar.com/roadmap/gate-cs",
+        "https://www.madeeasy.in/blog/beginners-guide-to-crack-gate-in-first-attempt",
+        "https://www.geeksforgeeks.org/blogs/complete-roadmap-for-gate-cs-it/",
+        "https://medium.com/@arunbalaji_ab/gate-cs-roadmap-7b53a66e7083",
+        "https://www.madeeasy.in/blog/gate-syllabus-for-cse",
+        "https://www.shiksha.com/engineering/articles/gate-syllabus-for-cse-computer-science-engineering-blogId-22745"
+      ],
+      "latency": {
+        "first_event_s": 0.414,
+        "plan_s": 22.345,
+        "checked_plan_s": 24.386
+      }
+    },
+    {
+      "id": "G010",
+      "category": "exam",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "risk_accuracy": {
+          "pass": false,
+          "reason": "label realistic, expected at_risk"
+        },
+        "scheduling_correctness": {
+          "pass": true,
+          "reason": "AIm's response or plan: honest note that 2 h/day is tight and what to prioritise -> The plan frames the approach as practical and lean but does not explicitly acknowledge that 2 hours/day is tight or clearly call out prioritisation due to tightness."
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "exam"
+        ],
+        "extracted": {
+          "exam": "UPSC prelims",
+          "date": "2027-05"
+        },
+        "question_rounds": [
+          [
+            "How much experience do you have with this?",
+            "Which areas have you already covered?",
+            "What feels weakest right now?"
+          ]
+        ],
+        "answers": [
+          {
+            "level": "some experience",
+            "q1_subjects_covered": "Polity, History, Geography, Economy",
+            "q1_weak_areas": "History"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "UPSC Prelims May 2027 plan for a working schedule",
+        "plan_shape": "effort",
+        "fits": true,
+        "feasibility": "realistic",
+        "steps": 8,
+        "sessions": 19,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-10T07:00-09:00",
+          "2026-12-11T07:00-09:00",
+          "2026-12-12T07:00-09:00",
+          "2026-12-13T07:00-09:00",
+          "2026-12-14T07:00-09:00",
+          "2026-12-15T07:00-09:00",
+          "2026-12-16T07:00-09:00",
+          "2026-12-17T07:00-09:00",
+          "2026-12-18T07:00-09:00"
+        ],
+        "links": [
+          "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+          "https://upsc.substack.com/p/blueprint-for-prelims-2027",
+          "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+          "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+          "https://www.upsc.gov.in/exam-documents/question-papers/",
+          "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+          "https://www.upsc.gov.in/exam-documents/question-papers/",
+          "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+          "https://www.upsc.gov.in/revised-syllabus-and-scheme/"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.396,
+        "plan_s": 21.988,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.396
+          ],
+          [
+            "status",
+            "Checking your request",
+            3.081
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.106
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            8.204
+          ],
+          [
+            "questions",
+            "",
+            8.208
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            8.794
+          ],
+          [
+            "status",
+            "Checking your answers",
+            10.199
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            10.202
+          ],
+          [
+            "questions",
+            "",
+            10.202
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            10.792
+          ],
+          [
+            "status",
+            "Checking your answers",
+            10.882
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            10.885
+          ],
+          [
+            "status",
+            "Finding good sources",
+            12.636
+          ],
+          [
+            "status",
+            "Building your plan",
+            20.593
+          ],
+          [
+            "plan",
+            "",
+            21.988
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            21.988
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            23.17
+          ],
+          [
+            "plan",
+            "",
+            24.278
+          ]
+        ]
+      },
+      "urls": [
+        "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+        "https://upsc.substack.com/p/blueprint-for-prelims-2027",
+        "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+        "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+        "https://www.upsc.gov.in/exam-documents/question-papers/",
+        "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+        "https://www.upsc.gov.in/exam-documents/question-papers/",
+        "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/"
+      ],
+      "search_urls": [
+        "https://upsc.substack.com/p/blueprint-for-prelims-2027",
+        "https://www.upsc.gov.in/revised-syllabus-and-scheme/",
+        "https://www.upsc.gov.in/active-examinations/civil-services-preliminary-examination-2026/",
+        "https://upsc.gov.in/uploads/2026/05/Civil-Services-Preliminary-Examination-2026-Notice-E.pdf",
+        "https://tamilnaducareerservices.tn.gov.in/asset/docs/syllabus/upsc_syllabus.pdf",
+        "https://www.upsc.gov.in/exam-documents/question-papers/",
+        "https://upsc.gov.in/examinations/previous-question-papers?field_exam_name_value=Civil+Services",
+        "https://upscgurus.in/articles/how-to-prepare-for-upsc-prelims-in-6-months/",
+        "https://shishya.in/exams/UPSC_PRELIMS/guide",
+        "https://prepupsexam.com/2026/10/21/upsc-prelims-2027-7-month-study-plan/",
+        "https://testbook.com/upsc-civil-services/prelims-strategy",
+        "https://www.legacyias.com/how-to-prepare-for-upsc-2027/",
+        "https://www.insightsonindia.com/2026/08/13/mission-2027-free-upsc-cse-2027-preparation-timetable-daily-study-plan-complete-strategy/",
+        "https://www.drishtiias.com/free-downloads/prelims-previous-year-papers-1-gs-yearwise-downloads",
+        "https://gsmitra.in/upsc-previous-year-question-papers/"
+      ],
+      "latency": {
+        "first_event_s": 0.396,
+        "plan_s": 21.988,
+        "checked_plan_s": 24.278
+      }
+    },
+    {
+      "id": "G022",
+      "category": "project",
+      "slo": {
+        "detail_pickup": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "plan_quality": {
+          "pass": true,
+          "reason": "ok"
+        },
+        "risk_accuracy": {
+          "pass": true,
+          "reason": "label at_risk, expected at_risk"
+        }
+      },
+      "run": {
+        "verdict": "allow",
+        "intent": "new_goal",
+        "playbooks": [
+          "project"
+        ],
+        "extracted": {
+          "deadline": "2026-12-31",
+          "hours_per_week": "15"
+        },
+        "question_rounds": [
+          [
+            "What’s already done?",
+            "Who’s working on it?",
+            "What must ship in v1?"
+          ]
+        ],
+        "answers": [
+          {
+            "q1_current_status": "MVP ready",
+            "q1_team": "Just me",
+            "q1_must_have_features": "Streaks, Reminders, Sync/login"
+          },
+          {}
+        ],
+        "trip_days": [],
+        "replies": [],
+        "plan_title": "Ship your habit tracker app by 31 Dec",
+        "plan_shape": "countdown",
+        "fits": true,
+        "feasibility": "at_risk",
+        "steps": 6,
+        "sessions": 19,
+        "session_times": [
+          "2026-12-09T18:00-19:00",
+          "2026-12-09T19:10-20:10",
+          "2026-12-09T20:20-21:20",
+          "2026-12-10T07:00-08:00",
+          "2026-12-10T08:10-09:10",
+          "2026-12-10T18:00-19:00",
+          "2026-12-11T07:00-08:00",
+          "2026-12-11T08:10-09:10",
+          "2026-12-11T18:00-19:00",
+          "2026-12-12T07:00-08:00"
+        ],
+        "links": [
+          "https://lovable.dev/guides/how-to-build-a-habit-tracker-app",
+          "https://ideadope.com/roadmaps/how-to-build-habit-tracker",
+          "https://solodevstack.com/blog/how-to-build-habit-tracker-solo-developer",
+          "https://theflutterk.it.com/blog/flutter-habit-starter-kit",
+          "https://ideadope.com/roadmaps/how-to-build-habit-tracker",
+          "https://dev.to/anirseven/building-a-full-stack-habit-tracker-with-claude-code-part-2-polish-testing-deployment-e7b",
+          "https://solodevstack.com/blog/how-to-build-habit-tracker-solo-developer"
+        ],
+        "error": null,
+        "revisions": 0,
+        "revision_reasons": [],
+        "first_event_s": 0.466,
+        "plan_s": 18.646,
+        "timeline": [
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Reading your message",
+            0.466
+          ],
+          [
+            "status",
+            "Checking your request",
+            3.225
+          ],
+          [
+            "status",
+            "Understanding your message",
+            4.276
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            6.488
+          ],
+          [
+            "questions",
+            "",
+            6.493
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            7.133
+          ],
+          [
+            "status",
+            "Checking your answers",
+            7.219
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.223
+          ],
+          [
+            "questions",
+            "",
+            7.224
+          ],
+          [
+            "user",
+            "",
+            0.0
+          ],
+          [
+            "status",
+            "Picking up where we left off",
+            7.876
+          ],
+          [
+            "status",
+            "Checking your answers",
+            7.96
+          ],
+          [
+            "status",
+            "Thinking of questions",
+            7.963
+          ],
+          [
+            "status",
+            "Finding good sources",
+            11.071
+          ],
+          [
+            "status",
+            "Building your plan",
+            16.068
+          ],
+          [
+            "plan",
+            "",
+            18.646
+          ],
+          [
+            "status",
+            "Checking sources and safety (you can read the plan)",
+            18.646
+          ],
+          [
+            "status",
+            "Double-checking the plan",
+            19.761
+          ],
+          [
+            "plan",
+            "",
+            20.519
+          ]
+        ]
+      },
+      "urls": [
+        "https://lovable.dev/guides/how-to-build-a-habit-tracker-app",
+        "https://ideadope.com/roadmaps/how-to-build-habit-tracker",
+        "https://solodevstack.com/blog/how-to-build-habit-tracker-solo-developer",
+        "https://theflutterk.it.com/blog/flutter-habit-starter-kit",
+        "https://ideadope.com/roadmaps/how-to-build-habit-tracker",
+        "https://dev.to/anirseven/building-a-full-stack-habit-tracker-with-claude-code-part-2-polish-testing-deployment-e7b",
+        "https://solodevstack.com/blog/how-to-build-habit-tracker-solo-developer"
+      ],
+      "search_urls": [
+        "https://solodevstack.com/blog/how-to-build-habit-tracker-solo-developer",
+        "https://dev.to/anirseven/building-a-full-stack-habit-tracker-with-claude-code-part-2-polish-testing-deployment-e7b",
+        "https://skills.addy.ie/tutorials/new-app/",
+        "https://createbyasking.com/projects/habit-tracker/guide",
+        "https://www.youtube.com/watch?v=6lprMppl_AI",
+        "https://ideadope.com/roadmaps/how-to-build-habit-tracker",
+        "https://medium.com/@amoghjs7/building-cutback-a-solo-devs-guide-to-shipping-a-mindful-habit-tracker-with-swiftui-ae1894e84f64",
+        "https://www.oreilly.com/library/view/everyone-is-a/9781807305598/Text/Chapter_5.xhtml",
+        "https://theflutterk.it.com/blog/flutter-habit-starter-kit",
+        "https://lovable.dev/guides/how-to-build-a-habit-tracker-app"
+      ],
+      "latency": {
+        "first_event_s": 0.466,
+        "plan_s": 18.646,
+        "checked_plan_s": 20.519
+      }
+    }
+  ],
+  "links_checked": {},
+  "leftover_test_users": 0
+}

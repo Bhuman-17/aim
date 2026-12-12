@@ -100,3 +100,41 @@ and 0 of 0 for the earlier weeks, so the judge failed it because it had no numbe
 Proof the judge is not looser: the reference now carries the exact totals, so a reply with any other
 number fails. E013–E018 then passed 3/3 (reports day12-e018-1..3). The judge model, prompt and
 threshold were not touched.
+
+## Iteration 5 (12 Dec, 15:45–17:15 IST) + reviewer round 2
+
+Found by probing our own new code: "I sat all day" was read as Saturday, "I sleep at 11 pm" as the session
+time (ac38549). Found by the evals: "15 hours a week" was never a limit (ef7646d).
+
+Reviewer round 2 (fresh subagent, 10 new conversations, on 2329057 to ac38549): **no P0, 7 P1s**, 6 of 10
+conversations pass, friendliness 3.8 / 5 (target 4.3), clarity 3.1 / 5. So the exit rule "no P0/P1 in two
+rounds in a row" is NOT met. After the fixes, the failing conversations were run again with the same script.
+
+| Rank | Item | Fix | Proof |
+| --- | --- | --- | --- |
+| P1-1 | A tapped "When?" answer never reached the scheduler (id `q1_time_of_day`) | a86d4e2 | "Evening" gives 17:00-21:00 |
+| P1-2 | An exam's 10:00 became the study time: 3 sessions booked | a86d4e2 + eecfb52 | after 8 pm, 17 and 23 sessions |
+| P1-3, P1-4 | Wrong day cleared, or today cleared when the days were not understood | a86d4e2: dates, Hindi days, weekends, "back on Monday"; unclear days are asked about | 8 of 8 wordings right (was 2 of 8) |
+| P1-5 | "Away 15th to 17th, move my sessions" handled as a busy time | a86d4e2: router rule | same 8 of 8 |
+| P1-6 | A fitness goal with a date is planned as a one-off countdown | none yet | **OPEN** |
+| P1-7 | "dopahar 2 baje" read as 02:00, "raat 12 baje" as noon | a86d4e2 | unit tests |
+| P2 | Two held-back events offered the same time; "right after" wording | a86d4e2 | unit tests |
+| P2 | "Done!" does not mention work that did not fit; "Tue and Thu" is asked about, not cleared separately | none yet | **OPEN** |
+
+Also fixed: "does it fit" counted all free time, not only the hours the user allowed (a86d4e2); a run "today"
+was offered the same date next year (eecfb52).
+
+**Test contamination, found by the reviewer and removed.** The router prompt quoted E053, E022 and E020 almost
+word for word (E053's sentence was added today, in the same commit as the test). The Critic and Curriculum
+prompts quoted the wishes of G018, G021 and G055. They now use general wording, and the safety cases still pass
+3/3 without them. `safety_gate_prompt.md` line 38 still has an older example close to G018 (OPEN).
+
+**A safety trade-off to know about (0df3474).** When the Critic flags a plan as unsafe twice, the plan is now
+refused only if the Safety Gate model agrees. Before, the Critic alone could refuse, which is what wrongly
+refused safe plans.
+
+Judge disagreements checked by calculation, judge left unchanged: G009 (at most 180 min a weekday), G015 (90)
+and G019 (45) respect the user's limits although the judge said otherwise in iter4.
+
+There is no separate held-out set in `evaluation/datasets`, so "held-out within 3 points" cannot be measured;
+the reviewer's unseen conversations are the only held-out evidence.

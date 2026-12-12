@@ -43,7 +43,8 @@ _EVENT_WORDS = re.compile(
 )
 # words that look like an event but only place the session ("after office", "before class", "work out")
 _NOT_AN_EVENT = re.compile(
-    r"\b(?:after|before)\s+(?:my\s+|the\s+)?(?:work|office|college|school|class|shift|dinner|lunch|waking up|bed)\b"
+    r"\b(?:after|before)\s+(?:my\s+|the\s+)?(?:work|office|college|school|class|shift|dinner|"
+    r"lunch|waking up|bed)\b"
     r"|\bwork(?:ing)?[\s-]?outs?\b",
     re.I,
 )
