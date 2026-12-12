@@ -26,14 +26,22 @@ data, and a "Done!" reply that says what was booked and what did not fit.
 The full eval was not run again after its last fixes (60fd3a7, 4c4bf31, e01e6c1), to stay inside the $15 cap
 (about $12 used, estimated).
 
+### Owner's decisions, 12 Dec evening
+1. **Merge:** yes, after the safety guarantee below.
+2. **Safety rule (0df3474) kept, made strict:** a step the Critic flags is rewritten once; flagged again or left
+   unchanged, it is removed, whatever the Safety Gate says. The plan is refused when the Gate agrees, the Critic
+   can't name the steps, or nothing is left. The early preview leaves the screen as soon as a step is flagged.
+   Code: `agents/critic_agent.py` `review()`. Live: G021, G045, G046, G051, G055 3/3; G018 10 of 11 (once refused
+   although its plan was safe: the cautious side).
+3. **Photo reading (OCR):** after launch, OPEN.
+4. **Showcase data on production:** not yet, needs the owner's separate approval.
+
 ### Waiting for you
-1. **Merge or not.** No new migration, env variable or dependency, so Render needs no settings change.
-2. **A safety trade-off (0df3474):** a plan the Critic flags as unsafe twice is now refused only if the Safety
-   Gate model agrees. Before, the Critic alone could refuse. Keep it, or go back to the stricter rule?
-3. **Tavily** searches fail here and Exa takes over: check the key or the quota. Unsplash photos fail too.
-4. **Photo reading (OCR)** for conversation 11: build it or leave it out of the beta?
+**Tavily** searches fail here and Exa takes over: check the key or the quota. Unsplash photos fail too.
 
 ### Known issues (OPEN)
+- Photo reading (OCR), test conversation 11: after launch.
+- The early preview is screened by moderation only until the Critic answers (Approve is off until then).
 - A fitness goal with a date is planned as a one-off countdown (reviewer P1-6).
 - Hinglish users get the fixed questions in English (G060); the number of sessions varies for a routine (G063).
 - "By tonight": the longer plan is sometimes only mentioned (G056). Low end of a budget range is used (G052).

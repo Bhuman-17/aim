@@ -385,6 +385,15 @@ def test_after_a_fix_up_pass_the_plan_says_improved(env):
     assert [p["checking"] for p in plans] == [True, False] and plans[-1]["improved"] is True
 
 
+def test_an_early_plan_with_an_unsafe_step_is_withdrawn_before_the_rewrite(env):
+    unsafe = CriticOutput(approved=False, unsafe=True, issues=["crash diet"], failing_steps=[2])
+    env.llm.script["CriticOutput"] = [unsafe, CriticOutput(approved=True, unsafe=False)]
+    _, second = _to_plan(env)
+    names = [name for name, _ in second]
+    early = names.index("plan")
+    assert early < names.index("plan_withdrawn") < names.index("plan", early + 1)
+
+
 def test_picked_up_chips_use_proper_case():
     # day run 12 Dec, item 7: "Here's what I picked up" read "bangalore", "luxury, wi-fi"
     from app.services.chat_service import picked_up

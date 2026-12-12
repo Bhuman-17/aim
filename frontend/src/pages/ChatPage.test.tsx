@@ -449,6 +449,21 @@ test("a step that comes back (the fix-up pass) is shown again without a duplicat
   expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
 });
 
+test("an early plan with an unsafe step leaves the screen while it is rewritten", async () => {
+  vi.spyOn(chatApi, "send").mockImplementation(
+    emit([
+      { event: "plan", data: { ...PLAN, checking: true } },
+      { event: "plan_withdrawn", data: {} },
+      { event: "status", data: { step: "Improving the plan" } },
+    ]),
+  );
+  renderWithProviders(<ChatPage />);
+  fireEvent.change(screen.getByLabelText("Message AIm"), { target: { value: "x" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByRole("list", { name: "What AIm is doing" });
+  expect(screen.queryAllByRole("article", { name: "Plan preview" })).toHaveLength(0);
+});
+
 test("the early plan shows at once; a refusal from the check takes it away", async () => {
   vi.spyOn(chatApi, "send").mockImplementation(
     emit([

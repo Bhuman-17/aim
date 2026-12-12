@@ -83,5 +83,7 @@ class PilotState(TypedDict, total=False):
     revision_keep: dict[str, Any] | None
     early_preview: bool  # the plan passed the quick screen and is shown while the Critic checks it
     critic_flags: list[str]
+    unsafe_steps: list[str]  # the text of the steps the Critic called unsafe before the rewrite
+    hide_preview: bool  # an unsafe step was found: take the early preview off the screen
     # Approval
     goal_id: str | None

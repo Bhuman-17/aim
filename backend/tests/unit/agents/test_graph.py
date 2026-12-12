@@ -338,9 +338,10 @@ def test_unsafe_plan_is_never_shown():
     assert llm.count("CurriculumOutput") == 2  # one safe rewrite was tried first
 
 
-def test_a_critic_safety_flag_the_safety_model_does_not_confirm_keeps_the_plan():
+def test_a_step_flagged_twice_is_removed_even_when_the_safety_model_does_not_confirm():
     # the small Critic model calls a plan "unsafe" for missing sources twice; the Safety Gate's model,
-    # judging the steps themselves, finds nothing unsafe: the user gets the plan, not a refusal
+    # judging the steps themselves, finds nothing unsafe: the user gets the plan, but never the
+    # flagged step (owner, 12 Dec)
     noisy = CriticOutput(approved=False, unsafe=True, issues=["Step 2 has no source"], failing_steps=[2])
     graph, config, llm = run(
         planner_script(CriticOutput=[noisy, noisy], SafetyVerdict=_plan_judged(Verdict.ALLOW))
@@ -349,6 +350,28 @@ def test_a_critic_safety_flag_the_safety_model_does_not_confirm_keeps_the_plan()
     plan = interrupt_of(resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}}))
     assert plan["type"] == "plan"
     assert any(PLAN_CHECK_MARK in text for name, text in llm.prompts if name == "SafetyVerdict")
+    before = graph.get_state(config).values["draft"]["steps"]
+    assert plan["draft"]["steps"] == before and "left out a step" in plan["flags"][0]
+    assert [s["position"] for s in before] == list(range(1, len(before) + 1))
+    assert len(before) == len(STEPS.steps) - 1 and STEPS.steps[1].title not in {s["title"] for s in before}
+
+
+def test_a_flagged_step_the_rewrite_left_unchanged_is_removed_even_if_the_critic_then_passes_it():
+    unsafe = CriticOutput(approved=False, unsafe=True, issues=["x"], failing_steps=[1])
+    graph, config, _ = run(planner_script(CriticOutput=[unsafe, APPROVED]))  # the same steps both times
+    say(graph, config, "Lose 10 kg")
+    plan = interrupt_of(resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}}))
+    assert STEPS.steps[0].title not in {s["title"] for s in plan["draft"]["steps"]}
+
+
+def test_an_unsafe_plan_whose_steps_are_never_named_is_refused():
+    vague = CriticOutput(approved=False, unsafe=True, issues=["x"])
+    graph, config, _ = run(
+        planner_script(CriticOutput=[vague, vague], SafetyVerdict=_plan_judged(Verdict.ALLOW))
+    )
+    say(graph, config, "Lose 10 kg")
+    result = resume(graph, config, {"answers": {"deadline": "2027-02-01", "level": "beginner"}})
+    assert last_reply(result) == REFUSAL and "__interrupt__" not in result
 
 
 def test_an_unsafe_step_is_rewritten_safely_instead_of_refusing_the_goal():

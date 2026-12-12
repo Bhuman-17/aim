@@ -486,6 +486,7 @@ export type ChatEvent =
   | { event: "message"; data: { text: string } }
   | { event: "questions"; data: { questions: Question[]; round: number; assumed?: AssumedChip[]; optional?: boolean } }
   | { event: "plan"; data: PlanPreview }
+  | { event: "plan_withdrawn"; data: Record<string, never> } // the safety check found something: hide the early plan
   | { event: "picked_up"; data: { facts: PickedUpFact[] } }
   | { event: "plan_change"; data: PlanChange }
   | { event: "done"; data: { thread_id: string; goal_id: string | null } }

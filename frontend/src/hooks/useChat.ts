@@ -127,6 +127,9 @@ export function useChat(options: ChatOptions = {}) {
         case "plan":
           setPlan(e.data);
           break;
+        case "plan_withdrawn":
+          setPlan((current) => (current?.checking ? null : current)); // its unsafe step is being rewritten
+          break;
         case "plan_change":
           setReplan(e.data);
           setEntries((current) => [...current, { id: nextId.current++, type: "replan", change: e.data }]);

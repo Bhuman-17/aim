@@ -9,7 +9,11 @@ Checks, in order:
   1. Code: every step has a source (no model needed for that).
   2. Model: the same safety rules as the Safety Gate, sensible sizes and order.
 An unsafe step gets ONE safe rewrite of just that step (the Safety Gate already allowed the goal or
-its safe version); a plan still unsafe after it is never shown: the user gets the refusal text instead.
+its safe version), and the early preview is taken off the screen meanwhile. A step flagged again, or
+left unchanged by the rewrite, is REMOVED before the plan is shown, whatever the Safety Gate's second
+opinion says; when that opinion is "unsafe", or the Critic can't name the steps, or nothing is left,
+the user gets the refusal text instead. So a step the Critic flagged is never offered for approval.
+(The doctor check-up that code adds itself, skills/care_rules.py, is AIm's own fixed text and stays.)
 A MAJOR problem (must_revise: an essential step missing, a step that ignores what the user asked)
 or a step without a source when sources exist gets ONE revision by the Curriculum agent; minor notes
 don't (a revision costs the user ~15 s of waiting). The plan card then flags only steps that
@@ -22,6 +26,7 @@ so nothing is ever booked without the user's tap (approval_mode "ask").
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
@@ -35,13 +40,16 @@ from app.agents.curriculum_agent import revision_request
 from app.agents.llm import Tier
 from app.agents.playbook_library import chosen, rules_text
 from app.agents.schemas import CriticOutput, SafetyVerdict, Verdict
-from app.agents.state import PilotState
+from app.agents.state import PilotState, PlanStep
 from app.core.disclaimers import REFUSAL
+
+logger = logging.getLogger(__name__)
 
 MAX_REVISIONS = 1
 # Marks the Safety Gate model's second opinion on a finished plan (tests look for it).
 PLAN_CHECK_MARK = "JUDGE THIS GENERATED PLAN"
 UNSAFE_VERDICTS = {Verdict.REFUSE, Verdict.SUPPORT}
+REMOVED_NOTE = "I left out {what} that didn't pass my safety check."
 DONE_MESSAGE = "Done! Your plan is in your calendar. You can move any session there, and I'll keep the order."
 
 
@@ -93,15 +101,35 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     revisions = state.get("revisions", 0)
     # The Safety Gate already allowed the goal (or its safe version); an unsafe step gets ONE safe
     # rewrite of just that step. Still unsafe after it: the Safety Gate's own (SMART) model judges the
-    # steps, and when it agrees the user gets the refusal, never the plan. When it doesn't (the small
-    # Critic model mistook a missing source or vague wording for a safety problem), the plan is shown.
-    if out.unsafe and revisions >= MAX_REVISIONS and _confirmed_unsafe(deps, prompt):
-        return {
-            "verdict": Verdict.REFUSE.value,
-            "draft": None,
-            "messages": [AIMessage(REFUSAL)],
-            "phase": "done",
-        }
+    # steps, and when it agrees the user gets the refusal, never the plan. When it doesn't, the plan is
+    # shown WITHOUT the flagged steps.
+    if revisions >= MAX_REVISIONS:
+        flagged = _flagged_steps(draft, out, state.get("unsafe_steps") or [])
+        left = [s for s in draft["steps"] if s["position"] not in flagged]
+        reason = ""
+        if out.unsafe and not _names_steps(draft, out):
+            reason = "the unsafe steps were not named"
+        elif out.unsafe and _confirmed_unsafe(deps, prompt):
+            reason = "the safety model agreed"
+        elif not left:
+            reason = "every step was flagged"
+        if reason:
+            logger.warning("Plan refused after its safe rewrite: %s", reason)  # category only, no content
+            return {
+                "verdict": Verdict.REFUSE.value,
+                "draft": None,
+                "messages": [AIMessage(REFUSAL)],
+                "phase": "done",
+                "unsafe_steps": [],
+            }
+        if flagged:
+            logger.warning("Removed %d of %d steps flagged unsafe", len(flagged), len(draft["steps"]))
+            reviewed["steps"] = renumbered(left)
+            what = "a step" if len(flagged) == 1 else f"{len(flagged)} steps"
+            no_source = [
+                f"Step {s['position']} has no source." for s in reviewed["steps"] if not s["source_ref"]
+            ]
+            no_source.insert(0, REMOVED_NOTE.format(what=what))
     if out.unsafe and revisions < MAX_REVISIONS:
         fix = fix_only(draft, out)
         note = "\n".join(
@@ -122,6 +150,10 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             "revision_reasons": [*state.get("revision_reasons", []), f"unsafe: {note}"[:400]],
             "phase": "revise",
             "draft": reviewed,
+            "unsafe_steps": [
+                _text(s) for s in draft["steps"] if s["position"] in _flagged_steps(draft, out, [])
+            ],
+            "hide_preview": True,
         }
 
     can_improve = (not out.approved and out.must_revise) or (no_source and state.get("sources"))
@@ -141,10 +173,45 @@ def review(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             "revision_reasons": [*state.get("revision_reasons", []), f"{reason}: {note}"[:400]],
             "phase": "revise",
             "draft": reviewed,
+            "unsafe_steps": [],
+            "hide_preview": False,
         }
 
-    # The user sees only the missing-source flags; the Critic's other notes were used for the revision.
-    return {"critic_flags": no_source, "phase": "approval", "draft": reviewed}
+    # The user sees only the missing-source flags and a removed step; the Critic's other notes were used
+    # for the revision.
+    return {"critic_flags": no_source, "phase": "approval", "draft": reviewed, "unsafe_steps": []}
+
+
+def _text(step: Mapping[str, Any]) -> str:
+    return " ".join(f"{step['title']} {step['description']}".lower().split())
+
+
+def _names_steps(draft: Mapping[str, Any], out: CriticOutput) -> bool:
+    return bool({s["position"] for s in draft["steps"]} & set(out.failing_steps))
+
+
+def _flagged_steps(draft: Mapping[str, Any], out: CriticOutput, before: list[str]) -> set[int]:
+    """Positions of the steps the Critic calls unsafe now, or called unsafe before the rewrite and
+    which the rewrite left word for word (`before`). Never the fixed check-up step that code adds."""
+    now = set(out.failing_steps) if out.unsafe else set()
+    return {
+        s["position"]
+        for s in draft["steps"]
+        if not s.get("fixed") and (s["position"] in now or _text(s) in before)
+    }
+
+
+def renumbered(steps: list[PlanStep]) -> list[PlanStep]:
+    """The steps left after a removal, numbered 1..n again, with prerequisites on removed steps dropped."""
+    new = {s["position"]: i for i, s in enumerate(steps, start=1)}
+    return [
+        {
+            **s,
+            "position": new[s["position"]],
+            "prereq_positions": [new[p] for p in s["prereq_positions"] if p in new],
+        }
+        for s in steps
+    ]
 
 
 def _confirmed_unsafe(deps: Any, plan_prompt: str) -> bool:
@@ -194,8 +261,8 @@ def fix_only(draft: Mapping[str, Any], out: CriticOutput) -> list[int]:
     means the whole plan (an essential step missing, broken order): then everything may change."""
     positions = {s["position"] for s in draft["steps"]}
     failing = {p for p in out.failing_steps if p in positions}
-    if out.must_revise and not out.approved and not failing:
-        return []
+    if (out.unsafe or (out.must_revise and not out.approved)) and not failing:
+        return []  # an unsafe plan whose steps aren't named is rewritten as a whole
     failing |= {s["position"] for s in draft["steps"] if not s["source_ref"]}
     return sorted(failing) if failing and failing != positions else []
 

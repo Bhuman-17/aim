@@ -504,6 +504,8 @@ def _stream(open_ctx: OpenContext, graph: Any, graph_input: Any, config: dict[st
                 yield "status", {"step": CHECKING_LABEL}
                 continue
             if node == "critic" and (update or {}).get("phase") == "revise":
+                if update.get("hide_preview"):
+                    yield "plan_withdrawn", {}  # a flagged step never stays on screen while it is rewritten
                 yield "status", {"step": fixing_label((update or {}).get("revision_note", ""))}
             elif node in NODE_LABELS:
                 yield "status", {"step": NODE_LABELS[node]}
