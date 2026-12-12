@@ -22,6 +22,7 @@ import {
   stats,
   type Tone,
 } from "../utils/briefing";
+import { ListSkeleton } from "../components/common/Skeleton";
 
 const TONE_TEXT: Record<Tone, string> = {
   neutral: "text-muted",
@@ -116,9 +117,9 @@ export function HomePage() {
             </Link>
           </div>
           {items.isLoading ? (
-            <p role="status" className="mt-3 text-sm text-muted">
-              Loading your day…
-            </p>
+            <div className="mt-3">
+              <ListSkeleton rows={3} />
+            </div>
           ) : day.length === 0 ? (
             <p className="mt-3 text-sm text-muted">
               Nothing on the calendar today.

@@ -94,3 +94,11 @@ test("the composer hands the message to the chat; Talk to AIm shows when voice i
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/plans\/new\?new=/), { state: { message: "Run 5 km by March" } });
 });
+
+test("while the day loads, a skeleton holds its place (no bare 'Loading…' text)", async () => {
+  vi.spyOn(meApi, "get").mockResolvedValue(me(false));
+  vi.spyOn(calendarApi, "items").mockReturnValue(new Promise(() => {})); // still loading
+  renderWithProviders(<HomePage />);
+  expect(await screen.findByRole("status", { name: "Loading…" })).toBeInTheDocument();
+  expect(screen.queryByText("Loading your day…")).not.toBeInTheDocument();
+});

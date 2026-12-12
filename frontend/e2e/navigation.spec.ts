@@ -85,3 +85,39 @@ for (const [from, to] of OLD_ADDRESSES) {
     }).toBe(to);
   });
 }
+
+test("switching between the main tabs takes under 300 ms once each has been opened", async ({ page }) => {
+  // UI must-have (12 Dec): measured in the page, from the click to the new page's heading on screen
+  await installFakeApi(page);
+  await page.goto("/");
+  const laptop = (page.viewportSize()?.width ?? 0) >= 1024;
+  const links = page.getByRole("navigation", { name: laptop ? "Main" : "Tabs" }).getByRole("link");
+  const count = await links.count();
+  const heading = () => page.evaluate(() => document.querySelector("main h1")?.textContent ?? "");
+  for (let i = 0; i < count; i++) {
+    await links.nth(i).click(); // first visit: loads the page's code and data
+    await expect(page.locator("main h1")).toBeVisible({ timeout: 30_000 });
+  }
+  const slow: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const before = await heading();
+    const start = await page.evaluate(() => performance.now());
+    await links.nth(i).click();
+    const ms = await page.evaluate(
+      async ({ before, start }) => {
+        await new Promise<void>((done) => {
+          const check = () => {
+            const h = document.querySelector("main h1")?.textContent ?? "";
+            if (h && h !== before) done();
+            else requestAnimationFrame(check);
+          };
+          check();
+        });
+        return performance.now() - start;
+      },
+      { before, start },
+    );
+    if (ms > 300) slow.push(`${await links.nth(i).getAttribute("href")}: ${Math.round(ms)} ms`);
+  }
+  expect(slow).toEqual([]);
+});

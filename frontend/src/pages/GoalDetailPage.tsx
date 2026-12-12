@@ -32,6 +32,7 @@ import { useProgress } from "../hooks/useProgress";
 import type { CalendarItem, Goal, GoalStep } from "../types/api";
 import { addDays, formatDay, formatTime } from "../utils/time";
 import { SHAPE_TEXT, STATUS_TEXT, statusTone } from "./goalText";
+import { ListSkeleton, PageSkeleton } from "../components/common/Skeleton";
 
 /** How far ahead "upcoming sessions" looks, and how many it lists. */
 export const UPCOMING_DAYS = 28;
@@ -67,11 +68,7 @@ export function GoalDetailPage() {
     );
   }
   if (!goal.data) {
-    return (
-      <p role="status" className="text-muted">
-        Loading…
-      </p>
-    );
+    return <PageSkeleton cards={2} />;
   }
 
   const g = goal.data;
@@ -179,11 +176,7 @@ export function GoalDetailPage() {
         </ErrorBoundary>
       )}
 
-      {progress.isPending && (
-        <p role="status" className="text-muted">
-          Loading progress…
-        </p>
-      )}
+      {progress.isPending && <ListSkeleton rows={2} />}
       {progress.error && (
         <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">Couldn't load the progress. Please refresh.</p>
       )}
@@ -242,11 +235,7 @@ export function GoalDetailPage() {
           </Link>
         </div>
         {items.error && <p className="text-sm text-care-ink">Couldn't load your sessions. Please refresh.</p>}
-        {items.isPending && (
-          <p role="status" className="text-sm text-muted">
-            Loading…
-          </p>
-        )}
+        {items.isPending && <ListSkeleton rows={3} />}
         {items.data && upcoming.length === 0 && (
           <p className="text-sm text-muted">No sessions booked in the next {UPCOMING_DAYS} days.</p>
         )}

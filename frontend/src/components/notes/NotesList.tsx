@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useDeleteDocument, useDocuments } from "../../hooks/useDocuments";
 import { NoteCitation } from "./NoteCitation";
 import { EmptyState } from "../common/EmptyState";
+import { ListSkeleton } from "../common/Skeleton";
 
 export function NotesList() {
   const documents = useDocuments();
@@ -19,7 +20,7 @@ export function NotesList() {
         <h2 id="notes-heading" className="font-semibold">Your notes</h2>
         <p className="text-sm text-muted">PDFs you attached in the chat. Only you can see them.</p>
       </div>
-      {documents.isLoading && <p className="text-sm text-muted">Loading…</p>}
+      {documents.isLoading && <ListSkeleton rows={3} />}
       {documents.isSuccess && all.length === 0 && (
         <EmptyState title="No notes yet" action={{ to: "/plans/new", label: "Open the Chat" }}>
           Attach a PDF in the chat with the Notes button. AIm then cites its pages in your plan.
