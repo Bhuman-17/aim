@@ -155,3 +155,24 @@ def test_a_time_the_extractor_dropped_is_read_from_the_users_own_words():
     # a deadline's or an event's time is never the session time
     assert window_from({}, {}, ["GATE exam on 7 Feb at 9:30 am, help me plan"]) is None
     assert window_from({}, {}, ["my flight is at 6 am on the 20th"]) is None
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "I want to run, I wake up at 7 am",
+        "my gym closes at 9 pm, plan workouts",
+        "I sleep at 11 pm and want to learn guitar",
+        "I have college from 9 am to 4 pm, plan my gym",
+        "college hai, subah 9 baje, gym plan karo",
+        "kids go to school at 8 am, i want yoga",
+        "good morning, plan my guitar practice",
+    ],
+)
+def test_a_time_about_something_else_is_never_the_session_time(said):
+    assert window_from({}, {}, [said]) is None
+
+
+@pytest.mark.parametrize("said", ["gym 3 days a week, at 6 am", "start yoga, 6:00 am daily please"])
+def test_a_clause_that_is_only_a_time_is_the_session_time(said):
+    assert window_from({}, {}, [said]).start == time(6)

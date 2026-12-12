@@ -46,3 +46,33 @@ def test_no_day_named_or_too_long_gives_none():
     assert days_off("cancel the rest", WED) is None
     assert days_off("I'm ill", WED) is None  # no stray match inside other words
     assert days_off("my monitor broke", WED) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("I'm sick and have a test on Monday, clear today", (WED, WED)),
+        ("sick since Monday, clear today", (WED, WED)),
+        ("I have fever. Move everything to Sunday", None),
+        ("I sat all day, sick, clear everything", None),
+        ("I've been sick for 3 days, clear everything", None),
+    ],
+)
+def test_a_day_about_something_else_is_not_a_day_off(text, expected):
+    assert days_off(text, WED) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "first", "last"),
+    [
+        ("sick for the next 3 days", WED, date(2026, 12, 11)),
+        ("I'm away for two days", WED, date(2026, 12, 10)),
+        ("I'm sick this week", WED, date(2026, 12, 13)),
+        ("travelling next week, clear it", date(2026, 12, 14), date(2026, 12, 20)),
+        ("off Tue, Wed and Thu", date(2026, 12, 15), date(2026, 12, 17)),
+        ("clear my classes on Tuesday", date(2026, 12, 15), date(2026, 12, 15)),
+        ("I'm off on Sat", date(2026, 12, 12), date(2026, 12, 12)),
+    ],
+)
+def test_spans_lists_and_weeks(text, first, last):
+    assert days_off(text, WED) == (first, last)

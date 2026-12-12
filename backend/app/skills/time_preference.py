@@ -33,10 +33,17 @@ FACT_KEYS = ("time_of_day", "preferred_time", "time", "session_time", "timing", 
 MEMORY_HINTS = ("time", "prefer", "morning", "evening", "routine", "schedule")
 TOMORROW = re.compile(r"\b(from tomorrow|starting tomorrow|tomorrow onwards|kal se)\b", re.I)
 _CLAUSE = re.compile(r"[,;!?\n]|\.(?!\d)|\b(?:and|aur|but|par)\b", re.I)
-# a clause about a fixed event or deadline: its time is that event's, not when to do the sessions
+# a message about a fixed event or a daily habit: a time in it may belong to that, not to the sessions
 _EVENT_WORDS = re.compile(
     r"\b(exam|test|paper|deadline|due|flight|train|bus|interview|meeting|wedding|shaadi|appointment|"
-    r"class|lecture|office|work|shift|party|function|event)s?\b",
+    r"class|classe|lecture|college|school|office|work|shift|job|party|function|event|doctor|wake|sleep|"
+    r"bed|close|open)s?\b",
+    re.I,
+)
+# what may stand beside a time in a clause that is only a time ("at 6 am daily please")
+_TIME_FILLER = re.compile(
+    r"\b(at|around|about|by|from|in|the|every|each|day|daily|roz|har|din|morning|evening|afternoon|night|"
+    r"mornings|evenings|subah|shaam|sham|raat|dopahar|ko|please|only|weekdays|weekends)\b",
     re.I,
 )
 _CLOCK = re.compile(r"\b(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?P<ampm>a\.?m\.?|p\.?m\.?|baje)?\b", re.I)
@@ -104,22 +111,32 @@ def _clock_time(low: str) -> time | None:
     return None
 
 
+def _only_a_time(clause: str) -> bool:
+    """One clock time and filler words, nothing else."""
+    if _clock_time(f" {clause.lower()} ") is None:
+        return False
+    rest = _TIME_FILLER.sub(" ", _CLOCK.sub(" ", clause, count=1))
+    return not re.search(r"\w", rest)
+
+
 def window_from(
     facts: dict[str, str], memory: dict[str, str] | None = None, texts: list[str] | None = None
 ) -> TimeWindow | None:
     """The user's words in this chat win; a saved preference ("prefers mornings") is the fallback.
-    `texts` (the user's own messages) cover a time the extractor dropped ("subah 6 baje", G060), read
-    only from a clause that names no fixed event: "exam at 9:30 am" is not a session time."""
+    `texts` (the user's own messages) cover a time the extractor dropped ("subah 6 baje", G060). Only a
+    clause that is nothing but ONE clock time counts, in a message about no fixed event or habit: "I
+    sleep at 11 pm" or "college 9 am to 4 pm" never becomes the session time."""
     for key in FACT_KEYS:
         if facts.get(key):
             found = parse_window(str(facts[key]))
             if found:
                 return found
-    for clause in (c for t in texts or [] for c in _CLAUSE.split(t)):
-        if not _EVENT_WORDS.search(clause):
-            found = parse_window(clause)
-            if found:
-                return found
+    for text in texts or []:
+        if _EVENT_WORDS.search(text):
+            continue
+        for clause in _CLAUSE.split(text):
+            if _only_a_time(clause):
+                return parse_window(clause)
     for key, value in (memory or {}).items():
         if any(h in f"{key} {value}".lower() for h in MEMORY_HINTS):
             found = parse_window(str(value))
