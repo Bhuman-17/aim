@@ -9,7 +9,8 @@ Rules:
 - Keys are short snake_case names. Reuse a key from the list below when the fact updates it
   (e.g. "I've moved to Bangalore" updates home_city).
 - Common keys: home_city, wake_time, sleep_time, office_hours, work_days, diet, family,
-  job, course, preferred_transport.
+  job, course, preferred_transport, preferred_time ("remember I prefer mornings" -> preferred_time:
+  mornings; "I study best after 9 pm" -> preferred_time: after 9 pm).
 - Health: do NOT return health conditions, medicines, diagnoses, injuries or mental-health details
   unless the user explicitly asks you to remember them. If they ask, use category "health".
 - If the user asks AIm to forget something ("forget where I live"), put its key in `forget`.
