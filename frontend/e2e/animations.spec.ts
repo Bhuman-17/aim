@@ -1,7 +1,7 @@
 // animations.spec.ts — The Lottie animations really play in a browser, and with "reduce motion" they
 // stand still (the first frame as a picture). Checked on the Home page's runner.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts (no real backend).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { installFakeApi } from "./fakeApi";
 
 async function frames(page: Page) {

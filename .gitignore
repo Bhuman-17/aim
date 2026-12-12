@@ -16,6 +16,7 @@ htmlcov/
 # Node
 node_modules/
 dist/
+dist-e2e/
 .vite/
 
 # Logs and local data

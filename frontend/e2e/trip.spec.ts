@@ -3,7 +3,7 @@
 // the money line shows the rate's date; at 375 px it passes the phone checks (sizes, tap targets, axe).
 // Map tiles are answered by a blank image here, so nothing reaches tile.openstreetmap.org.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, e2e/phoneChecks.ts.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import type { Goal, Trip } from "../src/types/api";
 import { installFakeApi } from "./fakeApi";
 import { checkPhonePage } from "./phoneChecks";

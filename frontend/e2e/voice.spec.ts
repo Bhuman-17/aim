@@ -1,7 +1,7 @@
 // voice.spec.ts — The "Talk to AIm" microphone shows only when the backend says voice is on
 // (ELEVENLABS_ENABLED), is a 44 px target next to Send, and keeps the composer on one line at phone width.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts (no real backend or ElevenLabs).
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { installFakeApi } from "./fakeApi";
 
 test("no microphone when voice is off", async ({ page }) => {

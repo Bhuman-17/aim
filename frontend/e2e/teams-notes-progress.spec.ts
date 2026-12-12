@@ -4,7 +4,7 @@
 //   2. upload a PDF in the chat, ask about it, see a [p. N] citation in the answer;
 //   3. the Progress page loads with its charts (and each chart's table for screen readers).
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import type { Goal, GoalProgress, NoteDocument, TeamDetail } from "../src/types/api";
 import { installFakeApi, type FakeApi } from "./fakeApi";
 

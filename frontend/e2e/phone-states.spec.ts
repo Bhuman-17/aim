@@ -3,7 +3,7 @@
 // a picture and 👍/👎 (and the 👎 form open), a goal saved with links and budget, the reviewer queue with long
 // items, Settings with quiet hours on, the first-run welcome and tour, and a plan shown while it is checked.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, e2e/phoneChecks.ts.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import type { AppNotification, Goal, ReviewItem } from "../src/types/api";
 import { installFakeApi, type ExtraHandler, type FakeOptions } from "./fakeApi";
 import { checkPhonePage } from "./phoneChecks";

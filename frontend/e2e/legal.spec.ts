@@ -1,7 +1,7 @@
 // legal.spec.ts — The four legal pages open without signing in, say they are a template, name every
 // provider, pass the phone checks at 375 px, and are linked from the You page and the consent screen.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, e2e/phoneChecks.ts.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { installFakeApi } from "./fakeApi";
 import { checkPhonePage } from "./phoneChecks";
 

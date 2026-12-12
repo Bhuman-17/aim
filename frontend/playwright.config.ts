@@ -1,5 +1,6 @@
 // playwright.config.ts — End-to-end tests (e2e/*.spec.ts) in desktop Chromium (1280 px) and WebKit iPhone.
-// Run: npm run e2e (also part of scripts/qa.sh).  Starts its own Vite on port 5180 with local sign-in and
+// Run: npm run e2e (also part of scripts/qa.sh).  Builds the app (dist-e2e/) and serves it with
+// `vite preview` on port 5180, with local sign-in and
 // an API address that does not exist (http://api.e2e.test): every API call is answered by e2e/fakeApi.ts,
 // so no real backend, database or model is touched and nothing costs money.
 import { defineConfig, devices } from "@playwright/test";
@@ -10,21 +11,28 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
   fullyParallel: true,
-  // Two at a time: dev-mode Vite compiles each lazy page (Calendar, Progress, Team) on first visit, and
-  // more browsers at once made those first visits slower than the waits on an ordinary laptop.
+  // A production build, not dev-mode Vite: dev mode compiled each lazy page on its first visit, and under
+  // load those first visits outlasted the waits (one random failure per full run, 11-12 Dec).
   workers: 2,
-  retries: 0,
+  // One retry, and the list reporter prints it as "flaky": a retried pass is reported, never hidden.
+  retries: 1,
   reporter: [["list"]],
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", reducedMotion: "reduce" },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: "retain-on-failure",
+    reducedMotion: "reduce",
+    // the built app registers sw.js; blocked so e2e/fakeApi.ts answers every request
+    serviceWorkers: "block",
+  },
   projects: [
     { name: "laptop-chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } } },
     { name: "iphone-webkit", use: { ...devices["iPhone 13"] } },
   ],
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
+    command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: 240_000,
     env: { VITE_AUTH_MODE: "local", VITE_API_URL: "http://api.e2e.test/api/v1" },
   },
 });

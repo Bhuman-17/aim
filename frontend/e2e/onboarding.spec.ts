@@ -1,7 +1,7 @@
 // onboarding.spec.ts — First run on a phone (390 px) and a laptop (1280 px): the welcome with example goals,
 // the 3-step tour, an example goal going straight into the Chat, and the friendly empty Goals screen.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts (no real backend or model).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { installFakeApi } from "./fakeApi";
 
 async function noSidewaysScroll(page: Page) {

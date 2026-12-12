@@ -2,7 +2,7 @@
 // offline page is self-contained and phone-ready, share previews carry an absolute image URL, and
 // every page names itself in the tab.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, e2e/phoneChecks.ts.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { installFakeApi } from "./fakeApi";
 import { checkPhonePage } from "./phoneChecks";
 

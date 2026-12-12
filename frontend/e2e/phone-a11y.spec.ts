@@ -6,7 +6,7 @@
 //     printed so they can be looked at, but don't fail the run.
 // The checks themselves live in e2e/phoneChecks.ts; e2e/phone-states.spec.ts runs them on opened states.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, e2e/phoneChecks.ts.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import type { Goal, GoalProgress, TeamDetail } from "../src/types/api";
 import { installFakeApi } from "./fakeApi";
 import { checkPhonePage } from "./phoneChecks";

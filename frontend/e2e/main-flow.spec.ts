@@ -2,7 +2,7 @@
 // plan a goal in the chat → answer a question → plan preview (disclaimer above the button) → add to
 // calendar → the session shows in the calendar → "Busy now" clashes with it → "Move them" → Undo.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts (no real backend or model).
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { PLAN_PREVIEW_LINE } from "../src/content/disclaimers";
 import { installFakeApi } from "./fakeApi";
 
