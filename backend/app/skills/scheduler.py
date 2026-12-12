@@ -15,6 +15,8 @@ Rules it guarantees (each one has a test):
      never more than that on that weekday; the last session of a day may be shorter to fill it.
   6. If the plan doesn't fit, it says exactly how many minutes are left over instead of failing silently.
   7. A step with `latest_end` (countdown plans) is never booked after that moment.
+  8. With `weekly_minutes` ("about 15 hours a week"), never more than that in one calendar week
+     (Monday to Sunday); the last session of a week may be shorter to fill it.
 """
 
 from __future__ import annotations
@@ -55,6 +57,7 @@ class SchedulingRules:
     max_sessions_per_day: int = 2
     break_minutes: int = 10
     daily_minutes: Mapping[int, int] | None = None  # weekday -> the most minutes that day (rule 6)
+    weekly_minutes: int | None = None  # the most minutes in one Monday-to-Sunday week (rule 8)
 
 
 @dataclass(frozen=True)
@@ -151,9 +154,11 @@ def _place_one_session(
             length = wanted
             cap = (rules.daily_minutes or {}).get(start.weekday())
             if cap is not None:
-                length = min(wanted, cap - used.get(start.date(), 0))
-                if length < shortest:
-                    continue
+                length = min(length, cap - used.get(start.date(), 0))
+            if rules.weekly_minutes is not None:
+                length = min(length, rules.weekly_minutes - _used_that_week(used, start.date()))
+            if length < min(shortest, wanted):
+                continue
             end = start + timedelta(minutes=length)
             if end > slot.end or end > deadline:
                 continue
@@ -163,6 +168,11 @@ def _place_one_session(
             used[start.date()] = used.get(start.date(), 0) + length
             return booked
     return None
+
+
+def _used_that_week(used: Mapping[date, int], day: date) -> int:
+    monday = day - timedelta(days=day.weekday())
+    return sum(used.get(monday + timedelta(days=d), 0) for d in range(7))
 
 
 def _lengths_to_try(remaining: int, rules: SchedulingRules) -> list[int]:

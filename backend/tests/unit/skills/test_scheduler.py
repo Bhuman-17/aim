@@ -139,3 +139,18 @@ def test_a_day_without_a_cap_is_free_to_fill():
     steps = [StepToSchedule("a", "Mocks", 180)]
     result = schedule_steps(steps, [evening(5)], rules, MONDAY + timedelta(days=7))
     assert sum(s.block.minutes for s in result.sessions) == 180
+
+
+def test_a_weekly_minutes_cap_is_never_exceeded_and_the_rest_goes_to_the_next_week():
+    """Golden G022: "About 15 hours a week"."""
+    monday = datetime(2026, 12, 14, 9, 0)
+    slots = [TimeBlock(monday + timedelta(days=d), monday + timedelta(days=d, hours=8)) for d in range(14)]
+    rules = SchedulingRules(session_minutes=60, max_sessions_per_day=3, weekly_minutes=270)
+    result = schedule_steps(
+        [StepToSchedule("1", "Build", 500)], slots, rules, deadline=monday + timedelta(days=14)
+    )
+    weeks: dict[int, int] = {}
+    for s in result.sessions:
+        week = s.block.start.isocalendar().week
+        weeks[week] = weeks.get(week, 0) + s.block.minutes
+    assert list(weeks.values()) == [270, 230] and result.fits  # the last session of week 1 is 30 min

@@ -176,3 +176,21 @@ def test_a_time_about_something_else_is_never_the_session_time(said):
 @pytest.mark.parametrize("said", ["gym 3 days a week, at 6 am", "start yoga, 6:00 am daily please"])
 def test_a_clause_that_is_only_a_time_is_the_session_time(said):
     assert window_from({}, {}, [said]).start == time(6)
+
+
+@pytest.mark.parametrize(
+    ("facts", "said", "expected"),
+    [
+        ({}, "Ship my side project by 31 Dec. About 15 hours a week.", 900),
+        ({"hours_per_week": "10"}, "", 600),
+        ({}, "I can give 7.5 hrs per week", 450),
+        ({}, "8 hours every week", 480),
+        ({}, "gym 3 times a week, 45 minutes", None),
+        ({"sessions_per_week": "3"}, "2 hours a day", None),
+        ({}, "I work 40 hours a week and want to learn Rust", None),
+    ],
+)
+def test_hours_a_week_are_read_as_a_weekly_limit(facts, said, expected):
+    from app.skills.time_preference import weekly_minutes
+
+    assert weekly_minutes(facts, [said]) == expected

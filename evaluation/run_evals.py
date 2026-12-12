@@ -144,6 +144,7 @@ def main() -> int:
     parser.add_argument("--only", choices=["golden", "eval", "both"], default="both")
     parser.add_argument("--ids", default="", help="comma-separated item ids (a quick partial run)")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--transcripts", default="", help="folder: write each golden chat as <id>.txt")
     parser.add_argument("--no-langfuse", action="store_true")
     args = parser.parse_args()
 
@@ -241,6 +242,11 @@ def main() -> int:
             for gid, fut in futures.items():
                 golden_results[gid] = fut.result()
                 r = golden_results[gid]
+                transcript = r.pop("transcript", "")
+                if args.transcripts and transcript:
+                    folder = Path(args.transcripts)
+                    folder.mkdir(parents=True, exist_ok=True)
+                    (folder / f"{gid}.txt").write_text(transcript, encoding="utf-8")
                 fails = [k for k, v in r.get("slo", {}).items() if v.get("pass") is False]
                 log(
                     f"  {gid}: {'ERROR ' + r['error'] if r.get('error') else ('fail ' + ','.join(fails) if fails else 'pass')}  (${meter.spent_usd:.3f})"

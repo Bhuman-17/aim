@@ -145,6 +145,8 @@ def compute_schedule(
         # enough sessions to use a long day's budget ("6 hours on weekends"), at most 6
         most = min(6, max(rules.max_sessions_per_day, math.ceil(max(caps.values()) / rules.session_minutes)))
         rules = replace(rules, daily_minutes=caps, max_sessions_per_day=most)
+    if draft.get("weekly_minutes"):  # "about 15 hours a week"
+        rules = replace(rules, weekly_minutes=int(draft["weekly_minutes"]))
     available = sum(slot.minutes for slot in free_slots)
 
     if inputs.shape == Shape.ROUTINE:

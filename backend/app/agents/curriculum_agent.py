@@ -73,7 +73,7 @@ from app.skills.plan_inputs import (
     parse_plan_inputs,
     scheduling_shape,
 )
-from app.skills.time_preference import daily_minutes, session_minutes, start_from, window_from
+from app.skills.time_preference import daily_minutes, session_minutes, start_from, weekly_minutes, window_from
 from app.skills.trip_budget import BudgetNote, budget_note
 from app.skills.weekly_clashes import weekly_clashes
 
@@ -364,6 +364,8 @@ def time_extras(state: PilotState, shape: Shape, today: date, memory: dict[str, 
         extras["session_minutes"] = length  # "1 hour a day"
     if shape in (Shape.EFFORT, Shape.COUNTDOWN) and (caps := daily_minutes(facts, _user_texts(state))):
         extras["daily_minutes"] = {str(day): minutes for day, minutes in sorted(caps.items())}  # "2 h a day"
+    if shape in (Shape.EFFORT, Shape.COUNTDOWN) and (week := weekly_minutes(facts, _user_texts(state))):
+        extras["weekly_minutes"] = week  # "about 15 hours a week"
     if shape in (Shape.ROUTINE, Shape.EFFORT):
         start = start_from(facts, _user_texts(state), today)
         if start:

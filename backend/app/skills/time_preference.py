@@ -49,6 +49,13 @@ _TIME_FILLER = re.compile(
 _CLOCK = re.compile(r"\b(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?P<ampm>a\.?m\.?|p\.?m\.?|baje)?\b", re.I)
 
 
+_PER_WEEK = re.compile(
+    r"\b(?P<n>\d+(?:\.\d+)?)\s*(?P<unit>hours?|hrs?|h)\s*(?:(?:a|per|each|every)\s+week\b|/\s*week\b|weekly\b)",
+    re.I,
+)
+_JOB = re.compile(r"\b(?:work|working|job|shifts?|office)\b[^,.;]*$", re.I)
+
+
 @dataclass(frozen=True)
 class TimeWindow:
     """Sessions go between `start` and `end` each day; `exact` means they start at `start`."""
@@ -238,6 +245,18 @@ def _minutes(n: str, unit: str | None, default_unit: str = "hours") -> int:
     unit = (unit or default_unit).lower()
     value = float(n) * (60 if unit.startswith(("h", "g")) else 1)
     return round(value)
+
+
+def weekly_minutes(facts: dict[str, str], texts: list[str] | None = None) -> int | None:
+    """The most the user wants to spend on this goal in a week: "about 15 hours a week", or the fact
+    hours_per_week. "I work 40 hours a week" is about the job, not this goal. None when not said."""
+    if amount := re.search(_AMOUNT, str(facts.get("hours_per_week") or "")):
+        return _minutes(amount["n"], amount["unit"]) or None
+    for text in texts or []:
+        for match in _PER_WEEK.finditer(text):
+            if not _JOB.search(text[: match.start()]):
+                return _minutes(match["n"], match["unit"]) or None
+    return None
 
 
 def daily_minutes(facts: dict[str, str], texts: list[str] | None = None) -> dict[int, int] | None:

@@ -100,6 +100,7 @@ def run_item(item: dict[str, Any], driver: Driver, judge: Judge, links: LinkChec
             run = driver.run(w.opener("a"), "\n".join(texts), answer, max_rounds=2)
         office = _office_blocks()
     scored = score(item, run, judge, links, office)
+    scored["transcript"] = plan_text(run)  # run_evals.py writes it with --transcripts, never in the report
     scored["latency"] = {
         "first_event_s": run.first_event_s,
         "plan_s": run.plan_s,
