@@ -4,6 +4,34 @@ Newest entry first. Every session ends by adding an entry and a **Next action** 
 
 ---
 
+## Production prep for `night/2026-12-11`, 12 Dec 2026 morning (stopped before the merge)
+
+1. **Local models:** `.env` has `LLM_MODEL_SMART`/`FAST=gpt-5.4-mini`, `LLM_MODEL_CRITIC=gpt-5.4-mini`
+   (the code default is `gpt-5.4-nano`; mini works too, it just costs more), `LLM_CRITIC_EFFORT=none`,
+   `CHAT_REASONING_EFFORT=low` and `CHAT_AGENT_PLANNER_EFFORT=low`. All are valid for gpt-5.4; there is no
+   "minimal" in `.env` or in the code defaults. One plan request with only the `.env` settings worked:
+   "3-Week Evening Meditation Routine", 42 s, 8 OpenAI calls, all 200. **PASS.**
+2. **Backup:** `C:\Users\Bhuman Wadekar\aim-prod-backup-0018.sql` (pg_dump 18, 1.31 MB, 26 tables,
+   31 policies, alembic 0018). **PASS.**
+3. **Production migrated 0018 → 0022** (ep-purple-resonance, owner URL): 0019_eval_reports →
+   0020_life_areas → 0021_weekly_checkin → 0022_lookup_cache, no errors. `alembic current` = `0022 (head)`. **PASS.**
+4. **RLS:**
+   - RLS is on for all 28 tables except `alembic_version` and LangGraph's `checkpoint_migrations` (no user data). There are 33 policies.
+   - `pilot_app` is not superuser, has no BYPASSRLS and owns no table. `PROD_DB_URL` connects as `pilot_app` and sees 0 goals with no user set.
+   - The demo user `demo|aim-explorer` is still there (3 goals, 3 events, 18 sessions). **PASS.**
+5. **QA:**
+   - Backend: 699 unit and 94 DB tests pass. Frontend: 183 vitest tests pass, build clean.
+   - **e2e:** 93 of 94 pass in each full run, but a different test fails each time, and each passes alone:
+     - WebKit "browser has been closed" during the axe check (`phone-states`);
+     - next run, `phone-a11y /you`: element not found.
+   - Last night: `legal.spec` (WebKit crash, then a 60 s page-load timeout).
+   - **Not all green → stopped here, as asked. Not merged, not deployed.**
+- **Production is safe as it is.** The four migrations are additive and the old code keeps working:
+  `./scripts/smoke.sh https://aim-api-qu7c.onrender.com https://aim-six-psi.vercel.app` → **21/21 PASS** on
+  the old code with the 0022 schema.
+
+---
+
 ## ☀ Morning summary: night run 11→12 Dec 2026, AIm v2 + real-user test (branch `night/2026-12-11`, pushed, not merged)
 
 ### ⚠ Needs you first: production chat is probably broken
