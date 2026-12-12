@@ -1,15 +1,17 @@
 """
-document_service.py — Upload, list and delete the user's notes (PDFs), and search them.
+document_service.py — Upload, list and delete the user's notes (PDFs), attach one to a plan, and search them.
 
 Called by: api/routes/document_routes.py, services/chat_service.py (NotesSearcher for the agents)
 Calls:     rag/pdf_reader.py, rag/chunker.py, rag/embedder.py, rag/retriever.py,
            repositories/document_repository.py, repositories/goal_repository.py, services/space_access.py,
-           integrations/object_storage.py (R2, optional)
+           integrations/object_storage.py (R2, optional), agents/relevance_agent.py (upload to a plan)
 Tested in: tests/unit/services/test_document_service.py, tests/unit/services/test_document_files.py,
            tests/integration/test_documents.py, tests/integration/test_document_files.py
 
 Upload, step by step:
   1. A short transaction checks the user may write (consent accepted, the goal is theirs).
+     Uploaded to a plan: one FAST model call (agents/relevance_agent.py) on the first pages; a file
+     clearly about something else is kept in the Library instead, and `relevance` says so.
   2. With NO transaction open: read the PDF page by page, cut page-tagged chunks, embed them
      (the slow, paid part: one request per ~96 chunks, each counted by the cost guard,
      core/usage_limit.py; the whole upload is refused if today's calls can't cover it).
@@ -35,9 +37,12 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import PurePath
+from typing import Any
 
 from pgvector import Vector as PgVector
 
+from app.agents import relevance_agent
+from app.agents.schemas import UploadRelevance
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NoStoredFileError, NotFoundError, ValidationFailedError
 from app.core.usage_limit import get_budget
@@ -55,7 +60,7 @@ from app.rag.embedder import BATCH_SIZE, Embedder, OpenAIEmbedder
 from app.rag.pdf_reader import UnreadablePdfError, read_pdf_pages
 from app.rag.retriever import Passage, retrieve
 from app.repositories import document_repository, goal_repository, user_repository
-from app.schemas.document_schemas import DocumentFileOut, DocumentOut
+from app.schemas.document_schemas import DocumentFileOut, DocumentOut, RelevanceOut
 from app.services.space_access import resolve_writable_space
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
@@ -71,6 +76,8 @@ logger = logging.getLogger(__name__)
 Storage = Callable[[], ObjectStorage | None]
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
+# (plan "title (domain)", file title, file text) -> is the file about that plan? (agents/relevance_agent.py)
+Relevance = Callable[[str, str, str], UploadRelevance]
 
 
 @lru_cache
@@ -78,10 +85,18 @@ def default_embedder() -> Embedder:
     return OpenAIEmbedder(get_settings())
 
 
+def default_relevance(goal: str, title: str, text: str) -> UploadRelevance:
+    from app.services.chat_service import default_gateway  # the same metered OpenAI gateway as the chat
+
+    return relevance_agent.judge(default_gateway(), goal, title, text)
+
+
 @dataclass(frozen=True)
 class _Target:
     space_id: uuid.UUID
     goal_id: uuid.UUID | None
+    goal_title: str = ""
+    goal_domain: str | None = None
 
 
 def upload(
@@ -91,6 +106,7 @@ def upload(
     goal_id: uuid.UUID | None = None,
     embedder: Callable[[], Embedder] = default_embedder,
     storage: Storage = get_object_storage,
+    relevance: Relevance = default_relevance,
 ) -> DocumentOut:
     if len(data) > MAX_UPLOAD_BYTES:
         raise ValidationFailedError(f"That file is over {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
@@ -104,9 +120,12 @@ def upload(
     except UnreadablePdfError as error:
         raise ValidationFailedError(str(error)) from error
     pieces = chunk_pages(pages)
+    name = PurePath(filename or "notes.pdf").name[:300] or "notes.pdf"
+    judged = _judge(relevance, target, _title(name), pages, budget, user_id)
+    if judged is not None and not judged.relevant:  # kept, but in the Library; the user may attach it
+        target = _Target(target.space_id, None)
     budget.charge(user_id, math.ceil(len(pieces) / BATCH_SIZE))  # one call per embeddings request
     vectors = embed_compact(embedder(), [p.text for p in pieces])
-    name = PurePath(filename or "notes.pdf").name[:300] or "notes.pdf"
     document_id = uuid.uuid4()
     file_key, note = _keep_file(storage(), user_id, document_id, data)  # 3. the PDF itself, if R2 is set
     try:
@@ -134,7 +153,44 @@ def upload(
         if file_key:
             _remove_file(storage(), file_key)
         raise
-    return out.model_copy(update={"note": note})
+    return out.model_copy(update={"note": note, "relevance": judged})
+
+
+def _judge(
+    relevance: Relevance, target: _Target, title: str, pages: list[str], budget: Any, user_id: uuid.UUID
+) -> RelevanceOut | None:
+    """Uploaded to a plan: does the file belong to it? One FAST model call, counted by the cost guard.
+    A failed check never blocks the upload: the file then stays where the user put it."""
+    if target.goal_id is None:
+        return None
+    budget.charge(user_id, 1)
+    goal = f"{target.goal_title} ({target.goal_domain})" if target.goal_domain else target.goal_title
+    try:
+        verdict = relevance(goal, title, " ".join(pages[:3]))
+    except Exception as error:  # noqa: BLE001 - the check is a courtesy; the upload goes on
+        logger.warning("Relevance check failed (%s)", type(error).__name__)
+        return None
+    return RelevanceOut(
+        relevant=verdict.relevant,
+        about=" ".join(verdict.about.split())[:80],
+        goal_id=target.goal_id,
+        goal_title=target.goal_title,
+    )
+
+
+def attach_to_goal(ctx: UserContext, document_id: uuid.UUID, goal_id: uuid.UUID) -> DocumentOut:
+    """ "Use it for this plan anyway": the user's own file joins one of the plans they may edit."""
+    document = document_repository.get_document(ctx.db, document_id)
+    if document is None or document.owner_id != ctx.user_id:
+        raise NotFoundError("Document")
+    goal = goal_repository.get_goal(ctx.db, goal_id)
+    if goal is None:
+        raise NotFoundError("Goal")
+    document.space_id = resolve_writable_space(ctx, goal.space_id)
+    document.goal_id = goal.id
+    ctx.db.flush()
+    counts = dict((d.id, n) for d, n in document_repository.list_documents(ctx.db))
+    return _out(document, counts.get(document.id, 0))
 
 
 def _keep_file(
@@ -253,7 +309,7 @@ def _check_target(ctx: UserContext, goal_id: uuid.UUID | None) -> _Target:
     goal = goal_repository.get_goal(ctx.db, goal_id)
     if goal is None:
         raise NotFoundError("Goal")
-    return _Target(resolve_writable_space(ctx, goal.space_id), goal.id)
+    return _Target(resolve_writable_space(ctx, goal.space_id), goal.id, goal.title, goal.domain)
 
 
 def _title(filename: str) -> str:

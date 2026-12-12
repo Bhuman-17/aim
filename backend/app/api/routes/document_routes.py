@@ -5,8 +5,11 @@ Called by: main.py (mounted under /api/v1)
 Calls:     services/document_service.py, api/deps.py
 Tested in: tests/integration/test_documents.py
 
-  POST    /api/v1/documents            multipart: file (PDF) [+ goal_id]; read, chunked, embedded
+  POST    /api/v1/documents            multipart: file (PDF) [+ goal_id]; read, chunked, embedded; with a
+                                       goal_id, a file clearly about something else is kept in the Library
+                                       and the answer's `relevance` says so
   GET     /api/v1/documents            your notes, newest first
+  PATCH   /api/v1/documents/{id}       {goal_id}: attach your own file to a plan ("Use it anyway")
   GET     /api/v1/documents/{id}/file  a 5-minute signed link to your OWN kept PDF (R2); 404 otherwise
   DELETE  /api/v1/documents/{id}       deletes the document, its chunks and its kept PDF
 
@@ -22,7 +25,7 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
 from app.api.deps import get_claims, get_user_context, open_user_context
 from app.core.security import AuthClaims
 from app.core.user_context import UserContext
-from app.schemas.document_schemas import DocumentFileOut, DocumentOut
+from app.schemas.document_schemas import AttachDocumentIn, DocumentFileOut, DocumentOut
 from app.services import document_service
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -41,6 +44,13 @@ def upload_document(
 @router.get("", response_model=list[DocumentOut])
 def list_documents(ctx: UserContext = Depends(get_user_context)) -> list[DocumentOut]:
     return document_service.list_documents(ctx)
+
+
+@router.patch("/{document_id}", response_model=DocumentOut)
+def attach_document(
+    document_id: uuid.UUID, body: AttachDocumentIn, ctx: UserContext = Depends(get_user_context)
+) -> DocumentOut:
+    return document_service.attach_to_goal(ctx, document_id, body.goal_id)
 
 
 @router.get("/{document_id}/file", response_model=DocumentFileOut)

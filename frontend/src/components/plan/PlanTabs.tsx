@@ -10,7 +10,7 @@ import { Link, useNavigate } from "react-router";
 import { chatApi } from "../../api/chatApi";
 import { MAX_UPLOAD_MB, documentsApi } from "../../api/documentsApi";
 import { goalsApi, planChangesApi } from "../../api/pilotApi";
-import { useDocuments, useUploadDocument } from "../../hooks/useDocuments";
+import { useAttachDocument, useDocuments, useUploadDocument } from "../../hooks/useDocuments";
 import { useChats } from "../../hooks/usePilotData";
 import type { Goal } from "../../types/api";
 import { formatDay, formatTime } from "../../utils/time";
@@ -84,7 +84,9 @@ export function PlanConversation({ goal }: { goal: Goal }) {
 export function PlanFiles({ goalId }: { goalId: string }) {
   const docs = useDocuments();
   const upload = useUploadDocument(goalId);
+  const attach = useAttachDocument();
   const input = useRef<HTMLInputElement>(null);
+  const kept = upload.data?.relevance && !upload.data.relevance.relevant && !attach.isSuccess ? upload.data : null;
   const [opening, setOpening] = useState<string | null>(null);
   const mine = (docs.data ?? []).filter((d) => d.goal_id === goalId);
 
@@ -146,6 +148,28 @@ export function PlanFiles({ goalId }: { goalId: string }) {
       </button>
       <p className="text-xs text-muted">PDF, up to {MAX_UPLOAD_MB} MB. Ask about it from any Ask AIm box: "When does my flight land?" finds it in the e-ticket.</p>
       {upload.isError && <p role="alert" className="text-sm text-danger-ink">{upload.error.message}</p>}
+      {kept?.relevance && (
+        <div role="status" aria-label="Kept in your Library" className="flex flex-col gap-2 rounded-xl border border-accent-line bg-accent-soft p-3 text-sm">
+          <p>
+            This looks like {kept.relevance.about || "something else"}, not your “{kept.relevance.goal_title}” plan, so I kept it in your
+            Library.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => attach.mutate({ documentId: kept.id, goalId })}
+              disabled={attach.isPending}
+              className="min-h-11 rounded-xl border border-border px-3 font-medium"
+            >
+              {attach.isPending ? "Adding…" : "Use it for this plan anyway"}
+            </button>
+            <Link to="/library" className="flex min-h-11 items-center rounded-xl px-3 text-accent underline">
+              Open the Library
+            </Link>
+          </div>
+          {attach.isError && <p role="alert" className="text-danger-ink">{attach.error.message}</p>}
+        </div>
+      )}
     </section>
   );
 }

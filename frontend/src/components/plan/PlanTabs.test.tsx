@@ -56,6 +56,24 @@ test("Files lists only this plan's PDFs; a new one is linked to the plan", async
   await waitFor(() => expect(upload).toHaveBeenCalledWith(file, "g1"));
 });
 
+test("a file that isn't about the plan is kept in the Library, and can be used for the plan anyway", async () => {
+  vi.spyOn(documentsApi, "list").mockResolvedValue([]);
+  vi.spyOn(documentsApi, "upload").mockResolvedValue({
+    ...doc("payslip", null),
+    relevance: { relevant: false, about: "a salary slip from March", goal_id: "g1", goal_title: "Dubai trip" },
+  });
+  const attach = vi.spyOn(documentsApi, "attach").mockResolvedValue(doc("payslip", "g1"));
+  renderWithProviders(<PlanFiles goalId="g1" />);
+  const file = new File(["%PDF"], "payslip.pdf", { type: "application/pdf" });
+  fireEvent.change(await screen.findByLabelText("Add a PDF to this plan"), { target: { files: [file] } });
+  const notice = await screen.findByRole("status", { name: "Kept in your Library" });
+  expect(notice).toHaveTextContent("This looks like a salary slip from March, not your “Dubai trip” plan, so I kept it in your Library.");
+  expect(within(notice).getByRole("link", { name: "Open the Library" })).toHaveAttribute("href", "/library");
+  fireEvent.click(within(notice).getByRole("button", { name: "Use it for this plan anyway" }));
+  await waitFor(() => expect(attach).toHaveBeenCalledWith("payslip", "g1"));
+  await waitFor(() => expect(screen.queryByRole("status", { name: "Kept in your Library" })).not.toBeInTheDocument());
+});
+
 test("Changes lists edits and re-plans newest first, with Undo for applied ones", async () => {
   vi.spyOn(goalsApi, "revisions").mockResolvedValue([
     { id: "r1", goal_id: "g1", source: "page", status: "applied", summary: ["Hotel changed to luxury"], fits: true,

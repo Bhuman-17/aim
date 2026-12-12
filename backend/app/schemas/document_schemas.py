@@ -14,6 +14,15 @@ from datetime import datetime
 from pydantic import BaseModel
 
 
+class RelevanceOut(BaseModel):
+    """Upload to a plan only: does the file belong to it? Not relevant -> it was kept in the Library."""
+
+    relevant: bool
+    about: str  # what the file seems to be, at most 8 words ("notes on cell biology")
+    goal_id: uuid.UUID  # the plan it was uploaded to (for "Use it for this plan anyway")
+    goal_title: str
+
+
 class DocumentOut(BaseModel):
     id: uuid.UUID
     title: str
@@ -25,6 +34,7 @@ class DocumentOut(BaseModel):
     created_at: datetime
     has_file: bool = False  # the original PDF is kept, so citations can open it
     note: str | None = None  # upload only: a short note when the file could not be kept
+    relevance: RelevanceOut | None = None  # upload to a plan only
 
 
 class DocumentFileOut(BaseModel):
@@ -32,3 +42,7 @@ class DocumentFileOut(BaseModel):
 
     url: str
     expires_in: int
+
+
+class AttachDocumentIn(BaseModel):
+    goal_id: uuid.UUID

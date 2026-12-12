@@ -1,4 +1,5 @@
-// documentsApi.ts — Your notes: upload a PDF (multipart), list them, delete one, get a link to open one.
+// documentsApi.ts — Your notes: upload a PDF (multipart), list them, attach one to a plan, delete one, get a
+// link to open one.
 // Called by: hooks/useDocuments.ts.  Calls: api/wake.ts fetchWithWakeup with apiClient's auth token;
 // apiClient.apiRequest.
 // Tested in: components/chat/NotesPicker.test.tsx (mocked).
@@ -12,6 +13,9 @@ export const MAX_UPLOAD_MB = 15;
 export const documentsApi = {
   list: () => apiRequest<NoteDocument[]>("/documents"),
   remove: (documentId: string) => apiRequest<void>(`/documents/${documentId}`, { method: "DELETE" }),
+  /** "Use it for this plan anyway": attach your own file to one of your plans. */
+  attach: (documentId: string, goalId: string) =>
+    apiRequest<NoteDocument>(`/documents/${documentId}`, { method: "PATCH", body: JSON.stringify({ goal_id: goalId }) }),
   /** A 5-minute signed link to your own kept PDF (404 when it wasn't kept or isn't yours). */
   fileLink: (documentId: string) => apiRequest<NoteFileLink>(`/documents/${documentId}/file`),
   upload: async (file: File, goalId?: string): Promise<NoteDocument> => {

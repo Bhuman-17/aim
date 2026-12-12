@@ -344,6 +344,15 @@ export interface NoteDocument {
   created_at: string;
   has_file?: boolean; // the original PDF is kept (R2), so its citations can open it
   note?: string | null; // upload only: why the PDF itself couldn't be kept
+  relevance?: UploadRelevance | null; // upload to a plan only
+}
+
+/** Upload to a plan: does the file belong to it? Not relevant -> it was kept in the Library. */
+export interface UploadRelevance {
+  relevant: boolean;
+  about: string; // what the file seems to be ("a salary slip from March")
+  goal_id: string;
+  goal_title: string;
 }
 
 /** A short-lived signed link to your own kept PDF. */

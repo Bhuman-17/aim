@@ -280,3 +280,10 @@ class MemoryOutput(BaseModel):
 
     facts: list[RememberedFact] = Field(default_factory=list, max_length=6)
     forget: list[str] = Field(default_factory=list, description="keys the user asked AIm to forget")
+
+
+class UploadRelevance(BaseModel):
+    """agents/relevance_agent.py: does an uploaded file belong to the plan it was uploaded to?"""
+
+    relevant: bool = Field(description="false only when the file is clearly about something else")
+    about: str = Field(default="", description="what the file is, at most 8 plain words")

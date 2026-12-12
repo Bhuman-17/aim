@@ -108,3 +108,68 @@ def test_bad_files_are_refused_before_any_embedding(db):
     with pytest.raises(ValidationFailedError, match="No text found"):
         document_service.upload(_opener(alice), "scan.pdf", make_pdf(["", ""]), embedder=lambda: embedder)
     assert embedder.calls == []
+
+
+def _running_goal(ctx: UserContext) -> uuid.UUID:
+    from datetime import timedelta
+
+    from app.models.goal import Goal
+    from app.repositories import goal_repository
+    from app.services.space_access import resolve_writable_space
+
+    goal = Goal(
+        space_id=resolve_writable_space(ctx, None),
+        created_by=ctx.user_id,
+        domain="fitness",
+        plan_shape="routine",
+        title="Run 5 km in 8 weeks",
+        deadline=datetime.now(UTC) + timedelta(days=56),
+    )
+    return goal_repository.add_goal(ctx.db, goal).id
+
+
+def _relevance(relevant: bool, about: str):
+    from app.agents.schemas import UploadRelevance
+
+    seen: list[tuple[str, str]] = []
+
+    def judge(goal: str, title: str, text_: str) -> UploadRelevance:
+        seen.append((goal, title))
+        return UploadRelevance(relevant=relevant, about=about)
+
+    return judge, seen
+
+
+def test_a_file_that_does_not_belong_to_the_plan_goes_to_the_library_and_can_be_attached(db):
+    dana = _user(db, "dana")
+    goal_id = _running_goal(dana)
+    judge, seen = _relevance(False, "notes on cell biology")
+    doc = document_service.upload(
+        _opener(dana), "Biology_notes.pdf", make_pdf(PAGES), goal_id, embedder=FakeEmbedder, relevance=judge
+    )
+    assert seen == [("Run 5 km in 8 weeks (fitness)", "Biology notes")]
+    assert doc.goal_id is None  # kept, in the Library
+    assert doc.relevance is not None and doc.relevance.relevant is False
+    assert doc.relevance.about == "notes on cell biology" and doc.relevance.goal_id == goal_id
+    assert doc.relevance.goal_title == "Run 5 km in 8 weeks"
+
+    moved = document_service.attach_to_goal(dana, doc.id, goal_id)  # "Use it for this plan anyway"
+    assert moved.goal_id == goal_id
+
+
+def test_a_file_that_belongs_stays_on_the_plan_and_a_library_upload_is_not_judged(db):
+    erin = _user(db, "erin")
+    goal_id = _running_goal(erin)
+    judge, seen = _relevance(True, "a couch to 5k plan")
+    doc = document_service.upload(
+        _opener(erin), "C25K.pdf", make_pdf(PAGES), goal_id, embedder=FakeEmbedder, relevance=judge
+    )
+    assert doc.goal_id == goal_id and doc.relevance is not None and doc.relevance.relevant
+    library = document_service.upload(
+        _opener(erin), "Other.pdf", make_pdf(PAGES), embedder=FakeEmbedder, relevance=judge
+    )
+    assert library.relevance is None and len(seen) == 1  # no plan, nothing to judge against
+
+    frank = _user(db, "frank")  # someone else can't attach Erin's file, or attach to Erin's goal
+    with pytest.raises(NotFoundError):
+        document_service.attach_to_goal(frank, library.id, goal_id)

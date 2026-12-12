@@ -18,6 +18,7 @@ Plan first, check alongside (11 Dec 2026): `early_screen` runs the moderation en
 - `schemas.py`: the Pydantic outputs each agent must return.
 - `interrupt()` is only called in nodes that do nothing else (`ask_questions`, `await_approval`), so resuming never repeats a model call.
 - Agents choose labels (shape, step size, lead time, source index) and write text. Every number comes from `skills/`. No SQL here: booking happens in `services/plan_service.py`.
+- `relevance_agent.py` (FAST, outside the graph): does a file uploaded to a plan belong to it? Only the file name and its first 2,500 characters are sent; unsure counts as relevant. `services/document_service.py` keeps a clearly unrelated file in the Library and the plan's Files tab offers "Use it for this plan anyway".
 - `memory_agent.py` (FAST, outside the graph): proposes lasting facts from the user's latest message; `services/memory_service.py` applies `skills/memory_rules.py` and saves them. A saved home city answers the departure-city question (`memory_rules.remembered_facts`).
 
 `busy_agent.py`: a busy time told in the chat ("office offsite tomorrow 9 to 7", intent quick_event): the FAST model copies the user's own day and times, `skills/busy_time.py` checks them, the event goes into the calendar like the Calendar's Quick event, and clashing sessions are re-planned (proposed, with Approve, under approval mode ask).
