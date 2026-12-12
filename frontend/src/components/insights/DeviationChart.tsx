@@ -6,7 +6,7 @@
 // skills/life_areas.py); this file only turns them into SVG coordinates. "Show as table" lists the numbers.
 // Called by: pages/DashboardPage.tsx.  Calls: hooks/useProgress.ts, hooks/usePilotData.ts, content/areas.ts,
 // components/progress/ChartFrame.tsx, components/calendar/ReplanCard.tsx.  Tested in: pages/DashboardPage.test.tsx.
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AREA_COLOURS } from "../../content/areas";
 import { usePlanChangeAction } from "../../hooks/usePilotData";
@@ -16,12 +16,11 @@ import { ReplanCard } from "../calendar/ReplanCard";
 import { ChartFrame } from "../progress/ChartFrame";
 import { dayText } from "../progress/format";
 
-const W = 720;
-const H = 236;
+const FIRST_WIDTH = 720; // until the box is measured
+const H = 264;
 const X0 = 44;
-const X1 = 700;
-const Y0 = 200;
-const Y1 = 16;
+const Y0 = 226;
+const Y1 = 30; // room for "Today" above the plot, so it never runs into the Start or Deadline label
 const DAY = 86_400_000;
 
 /** A calendar day as a number: "YYYY-MM-DD" as written, a full timestamp by its local date. */
@@ -107,7 +106,25 @@ export function DeviationChart({ goals }: { goals: GoalProgress[] }) {
 
 const pct = (total: number, left: number) => (total > 0 ? Math.round((100 * (total - left)) / total) : 0);
 
+/** The plot's own width in px: drawn 1:1, so the labels stay 12 px on a phone and on a wide screen. */
+function useWidth() {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(FIRST_WIDTH);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => el.clientWidth > 0 && setWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { box, width };
+}
+
 function Plot({ g }: { g: GoalProgress }) {
+  const { box, width: W } = useWidth();
+  const X1 = W - 12;
   const colour = AREA_COLOURS[g.area ?? "personal"].main;
   const start = dayMs(g.start ?? g.burndown[0]?.day ?? g.deadline);
   const end = Math.max(dayMs(g.deadline), start + DAY);
@@ -134,16 +151,19 @@ function Plot({ g }: { g: GoalProgress }) {
   }
 
   return (
+    <div ref={box} className="w-full min-w-0">
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="h-auto w-full"
+      width={W}
+      height={H}
+      className="block max-w-full"
       role="img"
       aria-label={`${g.title}: progress compared with the plan. ${statusText(g).text}. ${forecastText(g)}`}
     >
       {[0, 0.5, 1].map((v) => (
         <g key={v}>
           <line x1={X0} x2={X1} y1={y(v)} y2={y(v)} stroke="var(--color-border)" strokeWidth="1" />
-          <text x={X0 - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="var(--color-muted)">
+          <text x={X0 - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="var(--color-muted)">
             {v * 100}%
           </text>
         </g>
@@ -158,18 +178,19 @@ function Plot({ g }: { g: GoalProgress }) {
           <circle cx={x(last.t)} cy={y(last.you)} r="5" fill={colour} stroke="var(--color-surface)" strokeWidth="2" />
         </>
       )}
-      <text x={X0} y={H - 10} fontSize="11" fill="var(--color-muted)">
+      <text x={X0} y={H - 10} fontSize="12" fill="var(--color-muted)">
         Start · {dayText(new Date(start).toISOString())}
       </text>
       {last && last.t > start && last.t < end && (
-        <text x={x(last.t)} y={H - 10} fontSize="11" textAnchor="middle" fill="var(--color-ink)" fontWeight="600">
+        <text x={Math.min(Math.max(x(last.t), X0 + 18), X1 - 18)} y={Y1 - 12} fontSize="12" textAnchor="middle" fill="var(--color-ink)" fontWeight="600">
           Today
         </text>
       )}
-      <text x={X1} y={H - 10} fontSize="11" textAnchor="end" fill="var(--color-muted)">
+      <text x={X1} y={H - 10} fontSize="12" textAnchor="end" fill="var(--color-muted)">
         Deadline · {dayText(new Date(dayMs(g.deadline)).toISOString())}
       </text>
     </svg>
+    </div>
   );
 }
 

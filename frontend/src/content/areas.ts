@@ -33,6 +33,11 @@ export function areaName(area: Area | null | undefined, prefs?: Pick<Preferences
   return own || DEFAULT_AREA_NAMES[key];
 }
 
+/** "travel" → "Travel", "competitive exam" → "Competitive exam"; names like "GATE" keep their capitals. */
+export function sentenceCase(text: string | null | undefined): string {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+}
+
 /** Minutes as "6h" / "1h 30m" / "45m" for the area cards. */
 export function hoursText(minutes: number): string {
   const h = Math.floor(minutes / 60);

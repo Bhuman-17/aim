@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { meApi, planChangesApi } from "../../api/pilotApi";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import type { Notifications, PlanChange } from "../../types/api";
-import { NotificationsBell } from "./NotificationsBell";
+import { NotificationsBell, popupPlace } from "./NotificationsBell";
 
 const data: Notifications = {
   unread: 1,
@@ -79,5 +79,34 @@ test("reminders are marked new and open where they point", async () => {
   expect(open.map((a) => a.getAttribute("href"))).toEqual(["/plans/g1", "/calendar"]);
   expect(screen.getByRole("link", { name: "Reminder settings" })).toHaveAttribute("href", "/you");
   fireEvent.click(open[0]);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("the popup stays inside the screen wherever the bell is, and flips up at the bottom", () => {
+  const spots: [number, number, number, number][] = [
+    [214, 24, 1920, 1080], // the sidebar's bell: it used to open to the left, off the screen
+    [214, 24, 1366, 768],
+    [338, 6, 390, 844], // the phone's bell, at the right edge
+    [200, 760, 1280, 820],
+  ];
+  for (const [left, top, width, height] of spots) {
+    const place = popupPlace({ left, top, bottom: top + 44 }, width, height);
+    expect(place.left).toBeGreaterThanOrEqual(12);
+    expect(place.left + place.width).toBeLessThanOrEqual(width - 12);
+    const free = place.top !== undefined ? height - place.top : height - place.bottom!;
+    expect(place.maxHeight).toBeLessThanOrEqual(free - 12);
+    expect(place.maxHeight).toBeGreaterThan(240);
+  }
+  expect(popupPlace({ left: 214, top: 24, bottom: 68 }, 1920, 1080)).toMatchObject({ left: 214, top: 76 });
+  expect(popupPlace({ left: 200, top: 760, bottom: 804 }, 1280, 820).bottom).toBe(68);
+});
+
+test("a tap outside closes it, a tap inside doesn't", async () => {
+  vi.spyOn(meApi, "notifications").mockResolvedValue({ unread: 0, items: [] });
+  renderWithProviders(<NotificationsBell />);
+  fireEvent.click(await screen.findByRole("button", { name: "Notifications" }));
+  fireEvent.pointerDown(screen.getByRole("heading", { name: "Notifications" }));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  fireEvent.pointerDown(document.body);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

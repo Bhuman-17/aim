@@ -11,6 +11,7 @@
 //        hooks/useProgress.ts (GET /progress), api/pilotApi.ts (GET /goals/{id}/export.ics),
 //        components/progress/ProgressCards + StepProgressList + BurndownChart, components/chat/BookAndBudget.
 // Tested in: pages/GoalDetailPage.test.tsx.
+import { sentenceCase } from "../content/areas";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { DeviationChart } from "../components/insights/DeviationChart";
@@ -59,7 +60,7 @@ export function GoalDetailPage() {
   if (goal.error) {
     const missing = goal.error instanceof ApiError && (goal.error.status === 404 || goal.error.status === 403);
     return (
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <BackLink />
         <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">
           {missing ? "This goal doesn't exist or isn't yours." : "Couldn't load this goal. Please refresh."}
@@ -79,15 +80,15 @@ export function GoalDetailPage() {
     .slice(0, UPCOMING_MAX);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <BackLink />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold break-words">{g.title}</h1>
           <p className="text-sm text-muted">
-            {[g.domain, SHAPE_TEXT[g.plan_shape], `due ${formatDay(g.deadline)}`].filter(Boolean).join(" · ")}
+            {[sentenceCase(g.domain), SHAPE_TEXT[g.plan_shape], `due ${formatDay(g.deadline)}`].filter(Boolean).join(" · ")}
           </p>
-          {g.area && <AreaPicker goalId={g.id} area={g.area} />}
+          <AreaPicker goalId={g.id} area={g.area ?? "personal"} />
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {goalProgress && <CompletionRing percent={goalProgress.percent} />}

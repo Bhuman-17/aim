@@ -1,10 +1,11 @@
-// TripMap.tsx — The trip's map (design V2PlanDetail): OpenStreetMap tiles through Leaflet, one numbered pin
+// TripMap.tsx — The trip's map (design V2PlanDetail): Leaflet with English labels
+// (englishMap.ts: OpenFreeMap vector tiles; plain OpenStreetMap tiles when those can't run), one numbered pin
 // per day card and a dashed route joining them in day order; zoomed to fit. Loaded lazily (its own chunk,
 // with Leaflet's CSS), so pages without a trip never download Leaflet. The © OpenStreetMap contributors
 // credit is always visible (Leaflet's attribution control). Animations are off under prefers-reduced-motion.
 // The pins are also listed as text next to the map (components/plan/TripPanel.tsx), so nothing is map-only.
 // Called by: components/plan/TripPanel.tsx (React.lazy).
-// Calls: leaflet.
+// Calls: leaflet, components/plan/englishMap.ts.
 // Tested in: e2e/trip.spec.ts (a real browser; jsdom can't draw a map), TripPanel.test.tsx mocks it.
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -13,7 +14,7 @@ import type { TripPin } from "../../types/api";
 
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 // Plain text on the map (a tiny link there would be under 44 px); the linked credit sits right below it.
-const CREDIT = "&copy; OpenStreetMap contributors";
+const CREDIT = "&copy; OpenStreetMap contributors, OpenMapTiles, OpenFreeMap";
 const TRAVEL = "#EA580C"; // the Travel area colour
 
 export default function TripMap({ lat, lon, pins, place }: { lat: number; lon: number; pins: TripPin[]; place: string }) {
@@ -29,7 +30,13 @@ export default function TripMap({ lat, lon, pins, place }: { lat: number; lon: n
       markerZoomAnimation: !still,
     });
     map.attributionControl.setPrefix(false);
-    L.tileLayer(TILES, { maxZoom: 18, attribution: CREDIT }).addTo(map);
+    map.attributionControl.addAttribution(CREDIT);
+    let open = true;
+    import("./englishMap")
+      .then((m) => m.addEnglishMap(map, () => open))
+      .catch(() => {
+        if (open) L.tileLayer(TILES, { maxZoom: 18 }).addTo(map); // the map still shows, with local names
+      });
     const points = pins.map((p) => L.latLng(p.lat, p.lon));
     pins.forEach((p, i) => {
       const icon = L.divIcon({
@@ -50,7 +57,11 @@ export default function TripMap({ lat, lon, pins, place }: { lat: number; lon: n
     } else {
       map.setView([lat, lon], 11, { animate: false });
     }
+    const fit = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    fit.observe(box.current);
     return () => {
+      open = false;
+      fit.disconnect();
       map.remove();
     };
   }, [lat, lon, pins]);
@@ -60,7 +71,7 @@ export default function TripMap({ lat, lon, pins, place }: { lat: number; lon: n
       ref={box}
       role="region"
       aria-label={`Map of ${place} with ${pins.length} numbered stops`}
-      className="h-64 w-full overflow-hidden rounded-xl border border-border sm:h-72"
+      className="relative z-0 min-h-72 w-full flex-1 overflow-hidden rounded-xl border border-border"
       data-testid="trip-map"
     />
   );

@@ -1,7 +1,8 @@
 // trip.spec.ts — A travel plan's Overview in a real browser (laptop Chromium + iPhone WebKit): the Leaflet
 // map draws numbered day pins and a route with the © OpenStreetMap credit, Day by day shows the weather,
 // the money line shows the rate's date; at 375 px it passes the phone checks (sizes, tap targets, axe).
-// Map tiles are answered by a blank image here, so nothing reaches tile.openstreetmap.org.
+// The map's background is answered here too (a tiny vector style, or a blank picture tile when the browser
+// has no WebGL2), so nothing reaches openfreemap.org or openstreetmap.org.
 // Called by: npm run e2e (playwright.config.ts).  Calls: e2e/fakeApi.ts, e2e/phoneChecks.ts.
 import { expect, test, type Page } from "./test";
 import type { Goal, Trip } from "../src/types/api";
@@ -35,11 +36,16 @@ const TRIP: Trip = {
   money: { code: "AED", inr_per_unit: 25.196, date: day(-1), budget_inr: 300000, budget_local: 11907 },
 };
 
-async function openTrip(page: Page) {
+const STYLE = { version: 8, sources: {}, layers: [{ id: "land", type: "background", paint: { "background-color": "#f2efe9" } }] };
+
+async function openTrip(page: Page, styleWorks = true) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.route("https://tile.openstreetmap.org/**", (route) => route.fulfill({ contentType: "image/png", body: TILE }));
+  await page.route("https://tiles.openfreemap.org/**", (route) =>
+    styleWorks ? route.fulfill({ json: STYLE }) : route.fulfill({ status: 204, body: "" }),
+  );
   const api = await installFakeApi(page, ({ method, path }) => {
     if (method === "GET" && path === "/goals") return { json: [GOAL] };
     if (method === "GET" && path === "/goals/g1") return { json: GOAL };
@@ -64,6 +70,11 @@ test("a trip's map has numbered pins, a route and the OpenStreetMap credit", asy
   await expect(page.getByText(/≈ AED 11,907/)).toBeVisible();
   expect(api.unknown).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("without the English-label map the plain OpenStreetMap tiles still show", async ({ page }) => {
+  await openTrip(page, false);
+  await expect(page.getByTestId("trip-map").locator("img.leaflet-tile").first()).toBeAttached();
 });
 
 test.describe("on a phone", () => {

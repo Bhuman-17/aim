@@ -100,7 +100,7 @@ function Conversation({ thread, fresh }: { thread: string | null; fresh: boolean
   };
 
   return (
-    <div className={`mx-auto grid gap-6 ${chat.plan ? "max-w-[1200px] lg:grid-cols-2" : "max-w-2xl"}`}>
+    <div className={`mx-auto grid gap-6 ${chat.plan ? "lg:grid-cols-2" : "max-w-4xl"}`}>
       <section aria-label="Conversation" className="flex min-w-0 flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">

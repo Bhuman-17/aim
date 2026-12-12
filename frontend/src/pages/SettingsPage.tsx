@@ -58,12 +58,14 @@ export function SettingsPage() {
     });
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <header>
         <PageHeader title={YOU.title} hint={YOU.hint} />
         {me.data?.email && <p className="text-sm text-muted">Signed in with {me.data.email}</p>}
       </header>
 
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-4">
       <section aria-label="Your name" className="rounded-2xl border border-border bg-surface p-4">
         <NameForm key={me.data?.display_name ?? ""} initial={me.data?.display_name ?? ""} submitLabel="Save name" />
       </section>
@@ -155,6 +157,8 @@ export function SettingsPage() {
       </button>
       {save.error && <p className="rounded-xl bg-care px-3 py-2 text-sm text-care-ink">{save.error.message}</p>}
 
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
       <MemorySection />
 
       <NotesList />
@@ -170,6 +174,8 @@ export function SettingsPage() {
         <h2 className="font-semibold">About AIm</h2>
         <LegalLinks className="text-sm" />
       </section>
+      </div>
+      </div>
     </div>
   );
 }

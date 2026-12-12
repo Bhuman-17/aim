@@ -17,7 +17,7 @@ export function TeamPage() {
   const team = useTeam(teamId);
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <Link to="/teams" className="inline-flex min-h-11 items-center gap-1 self-start text-sm text-muted hover:text-ink">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />

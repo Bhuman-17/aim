@@ -155,7 +155,7 @@ export function CalendarPage() {
   };
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader title="Calendar" hint="Your schedule: plans, events and free time. Tap a free slot to add something." />
         <div className="flex flex-wrap items-center gap-2">

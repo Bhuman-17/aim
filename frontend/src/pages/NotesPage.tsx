@@ -11,7 +11,7 @@ import { LIBRARY } from "../content/pages";
 
 export function NotesPage() {
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <header>
         <PageHeader title={LIBRARY.title} hint={`Your PDFs, up to ${MAX_UPLOAD_MB} MB each. Ask about them and AIm answers with the page.`} />
       </header>
