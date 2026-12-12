@@ -30,6 +30,9 @@ Playbook rules:
 - Use "clarify" alone (with intent new_goal) when the message is too vague to know what to plan
   ("help", "hi, can you help me?", "I need a plan").
 - A weight-loss or diet request is "fitness"; saving or budgeting is "money" (also when they ask
-  for stock tips); a party, wedding or offsite is "event"; a website, app, thesis or renovation is "project".
+  for stock tips), but a budget that is part of another goal stays inside that goal's playbook (a
+  Manali trip "₹30k for the two of us" is ["travel"] alone; add "money" only when saving up is
+  itself a goal); a party, wedding or offsite is "event"; a website, app, thesis or renovation is
+  "project".
 - Hinglish or other languages: understand the meaning ("mujhe Goa jana hai" is travel).
 - For other intents, playbooks may be empty.

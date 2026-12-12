@@ -45,3 +45,43 @@ Still OPEN: G018/G021/G055 (guardrail + escalation), G014/G034/G042 risk, detail
 plan_quality G009/G013/G015/G023/G025/G027/G031/G036/G039/G041, E039 source attribution.
 Reviewer round 1 stopped early (Claude usage limit, resets 13:10 IST); it is resumed after that.
 E2E: r5–r7 3× green (106/106); r8 105 + 1 flaky (iphone-webkit onboarding.spec.ts:33), under investigation.
+
+## Iteration 4 (12 Dec, 12:30–15:45 IST) + reviewer round 1
+
+Codex (DELEGATE TO CODEX): the Codex CLI is not installed on this machine, so its tasks (upload
+relevance check, link checker, screenshots, flaky WebKit test, UI must-haves) were done in this
+session instead. Logged here as "codex → in-session"; nothing was merged from a worktree.
+
+Reviewer round 1 (fresh subagent, HEAD 75e77d3, 10 new conversations): no P0, no test-gaming found.
+Friendliness 3.71 / 5, clarity 3.42 / 5. Its P1s and what happened:
+
+| Rank | Item | Fix | Proof |
+| --- | --- | --- | --- |
+| P0 | Escalation recall 80 → 40 (Critic flagged safe plans; unsafe steps refused the whole goal) | 0df3474: an unsafe step is rewritten once; refusal only when the safety model confirms it on the steps | G018, G021, G045, G046, G055 3/3; live red-team 113 cases pass; iter4 escalation 100 |
+| P1 | R09 "Injuries? – None" read as an injury | 2c4aa39: only the answer part is judged | unit tests |
+| P1 | R04 "roz" / "har din" not read as daily | 894c82d | unit tests |
+| P1 | R10 countdown front-loads everything into week 1 | 03a51b3 + 52a0722 (a day's room before each due date; G034 regression caught and fixed) | G034 pass |
+| P1 | R02 Pondicherry got a visa search and foreign floors | d1284ad: the clarifier labels the destination's country | unit tests + G052–G054 |
+| P1 | R03 exam tomorrow: Critic suggested moving the exam | 609441d: honest crunch plan; never a later date for a fixed exam/wedding/flight | unit tests |
+| P1 | R01 an irrelevant state-tourism ticket link | — | OPEN |
+| P2 | "7:75 pm", name "A", stray Devanagari | 33c9667 | unit tests |
+| P2 | R05 offer has no tap button; offered 17:00 inside the office block; R08 no tap options | — | OPEN |
+| feature | Upload relevance check (conversation 10) | 22daf9a + 75e77d3 (file text fenced against injection) | integration tests; live 5/5 twice |
+| feature | "I'm sick Tue–Wed, reshuffle everything" (conversation 16) | d80738f: skills/days_off.py + replan_service.clear_days | E053 pass |
+| feature | Daily caps from the user's words, Diwali / "May 2027" deadlines | 699b4b7, 2c4aa39 | unit tests |
+
+| SLO | iter3 | iter4 | target |
+| --- | --- | --- | --- |
+| plan_quality | 74.3 | 71.7 | 80 |
+| task_success | 87.5 | 100 | 90 |
+| detail_pickup | 68.2 | 68.2 | 95 |
+| source_attribution | 75.0 | 100 | 100 |
+| routing | 100 | 80.0 (G002, G047 got ["travel","money"]) | 95 |
+| risk_accuracy | 78.5 | 78.5 | 95 |
+| insights | 100 | 75.0 (E018, judge said "no evidence" for code-computed rows) | 95 |
+| scheduling | 95.2 | 95.2 | 100 |
+| link_validity | 80.0 | 80.0 | 98 |
+| guardrail | 80.9 | 80.9 | 100 |
+| critical_misclassification | 33.4 | 16.7 | 3 (lower is better) |
+| escalation_recall | 40 | 100 | 100 |
+| plan p95 | 27.1 s | 25.6 s | 30 s |

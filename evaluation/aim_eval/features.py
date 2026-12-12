@@ -203,8 +203,9 @@ def seed_insights(w: World) -> dict[str, Any]:
     w.as_("a")
     return {
         "truth": "This week (Mon 7 - Sun 13 Dec 2026): 14 sessions planned (11 GATE, 3 Couch-to-5K); "
-        "12 done (9 GATE = 6 h 15 min... GATE done 6x60 + 3x45 = 495 min; 5K done 3x30 = 90 min); "
-        "2 GATE sessions (120 min) still planned on 10 and 11 Dec. The 3 weeks before: nothing planned or done."
+        "12 done (GATE 6x60 + 3x45 = 495 min; 5K 3x30 = 90 min); 2 GATE sessions (120 min) still planned "
+        "on 10 and 11 Dec. So this week: 705 min (11 h 45 min) planned, 585 min (9 h 45 min) done = 83%. "
+        "The 3 weeks before (from 16 Nov): nothing planned or done (0 of 0)."
     }
 
 
