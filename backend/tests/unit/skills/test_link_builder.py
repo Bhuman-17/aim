@@ -222,3 +222,23 @@ def test_visa_searches_look_at_the_destinations_government_sites():
     assert set(visa_search_domains("Dubai")) == {"u.ae", "gov.ae"}
     assert "europa.eu" in visa_search_domains("Paris") and "gouv.fr" in visa_search_domains("Paris")
     assert visa_search_domains("Atlantis") == OFFICIAL_SEARCH_DOMAINS  # unknown: every official site
+
+
+def test_a_visa_need_with_no_official_page_gets_an_official_site_search() -> None:
+    # every visa result was dead or unofficial: the user still gets a way to the government site
+    asked = ["Thailand tourist visa official website"]
+    results = [{"query": asked[0], "title": "Blog", "url": "https://blog.example.com/thai-visa"}]
+    (link,) = search_links(results, destination="Thailand", asked=asked)
+    assert link.kind == "visa" and link.source == f"search: {asked[0]}"
+    assert link.url.startswith("https://www.google.com/search?q=")
+    assert "site%3Ago.th" in link.url
+    assert link.label == "Search Thailand's official visa sites"
+
+
+def test_no_official_site_search_when_an_official_page_was_found_or_the_country_is_unknown() -> None:
+    asked = ["Dubai tourist visa official website"]
+    found = [{"query": asked[0], "title": "ICP", "url": "https://icp.gov.ae/en/"}]
+    assert [link.url for link in search_links(found, destination="Dubai", asked=asked)] == [
+        "https://icp.gov.ae/en/"
+    ]
+    assert search_links([], destination="Atlantis", asked=["Atlantis visa official website"]) == []

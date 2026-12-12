@@ -183,7 +183,12 @@ def plan_extras(
     values = fact_values(state, memory)
     links = template_links(kinds, values)
     found = [s for s in sources if s.get("query") and query_kind(s["query"]) in kinds]
-    links += search_links(found, topic=official_topic(state), destination=values.get("destination"))
+    links += search_links(
+        found,
+        topic=official_topic(state),
+        destination=values.get("destination"),
+        asked=playbook_queries(state),
+    )
     extras: dict[str, Any] = {
         "links": [link.as_dict() for link in links],
         "budget": None,

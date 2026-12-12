@@ -459,12 +459,17 @@ def query_kind(query: str) -> str:
 
 
 def search_links(
-    results: Iterable[Mapping[str, str]], per_kind: int = 1, topic: str = "", destination: str | None = None
+    results: Iterable[Mapping[str, str]],
+    per_kind: int = 1,
+    topic: str = "",
+    destination: str | None = None,
+    asked: Iterable[str] = (),
 ) -> list[Link]:
     """Links from search results (each result carries 'query', 'title', 'url').
 
     Visa links need an official domain; the rest take the first result of their query, the topic's
-    official site first (labelled "Official: ...").
+    official site first (labelled "Official: ..."). A visa query in `asked` that kept no official page
+    (dead, unofficial or no result) gets a web search limited to the destination's government sites.
     """
     links: list[Link] = []
     domain = country_domain(destination)
@@ -491,7 +496,25 @@ def search_links(
         links.append(Link(kind, title, url, f"search: {query}"))
         taken[kind] = taken.get(kind, 0) + 1
         seen.add(url)
+    visa_query = next((q for q in asked if query_kind(q) == "visa"), None)
+    if visa_query and not taken.get("visa"):
+        fallback = official_site_search(visa_query, destination)
+        if fallback is not None:
+            links.append(fallback)
     return links
+
+
+def official_site_search(query: str, destination: str | None) -> Link | None:
+    """A web search limited to the destination country's government sites; None when the country (and
+    so its official domain) is unknown."""
+    domain = country_domain(destination)
+    if domain is None or not destination:
+        return None
+    sites = " OR ".join(f"site:{d}" for d in visa_search_domains(destination))
+    url = "https://www.google.com/search?" + urlencode({"q": f"{query} {sites}"})
+    return Link(
+        "visa", f"Search {destination.strip().title()}'s official visa sites", url, f"search: {query}"
+    )
 
 
 _TOPIC_STOP = frozenset(

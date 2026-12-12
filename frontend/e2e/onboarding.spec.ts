@@ -42,7 +42,7 @@ test("an example goal is sent to the Chat, and the empty Plans screen says what 
   );
   await page.goto("/");
   await page.getByRole("button", { name: "Run 5 km in 8 weeks" }).click();
-  // The Chat is a lazy page: the dev server compiles it on first use (slow on WebKit), as in the other specs.
+  // The first reply streams from e2e/fakeApi.ts; WebKit on Windows is slow under load, hence the long wait.
   await expect(page.getByText("Can you run 10 minutes without stopping?")).toBeVisible({ timeout: 30_000 });
   expect(sent.some((body) => body.includes("Run 5 km in 8 weeks"))).toBe(true);
 
