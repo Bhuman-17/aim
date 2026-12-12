@@ -498,5 +498,7 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
 
 ### Next action
 
-`main` = 753876f is live. **Owner:** make one plan in the live app; check the Tavily key; say yes or no to showcase
-data on production. **Then:** P1-6 (dated fitness goals as routines), a held-out eval set, plan quality (69.2 → 80).
+`main` = de3403a (merge of `fix/live12`) is live on Render and Vercel, smoke 21/21. QA before the merge: 984 unit, 103
+database, 195 frontend, 127 e2e + 1 flaky (iPhone WebKit closed before the page opened, passed on retry), no secrets.
+**Owner:** say yes to re-seeding the showcase account (its trip still has the old dates); sign in as admin after
+midnight for the production Library questions. **Then:** retake the screenshots, finish `docs/launch`.
