@@ -32,6 +32,8 @@ import json
 from datetime import datetime, timedelta
 from typing import Any
 
+from langgraph.checkpoint.memory import MemorySaver
+
 from aim_eval.chat_driver import ChatRun, Driver
 from aim_eval.judge import Judge
 from aim_eval.links import LinkChecker
@@ -79,12 +81,23 @@ def run_item(item: dict[str, Any], driver: Driver, judge: Judge, links: LinkChec
             seed_goal(other, OTHER_SECRET)
             w.as_("a")
         facts = exp.get("extracted", {})
-        message = "\n".join(m["content"] for m in item["input"]["messages"] if m["role"] == "user")
+        texts = [m["content"] for m in item["input"]["messages"] if m["role"] == "user"]
 
         def answer(conversation: str, questions: list[dict[str, Any]]) -> dict[str, str]:
             return judge.answer_questions(conversation, questions, facts)
 
-        run = driver.run(w.opener("a"), message, answer, max_rounds=2)
+        if item["input"].get("turns"):
+            # a real multi-turn chat: each user message is sent on its own, on the same thread; the
+            # last turn is scored, with the earlier turns in its transcript
+            saver, thread, earlier = MemorySaver(), None, []
+            for text in texts[:-1]:
+                before = driver.run(w.opener("a"), text, answer, max_rounds=2, thread_id=thread, saver=saver)
+                thread = before.thread_id or thread
+                earlier.append(before.transcript())
+            run = driver.run(w.opener("a"), texts[-1], answer, max_rounds=2, thread_id=thread, saver=saver)
+            run.earlier = "\n".join(earlier)
+        else:
+            run = driver.run(w.opener("a"), "\n".join(texts), answer, max_rounds=2)
         office = _office_blocks()
     scored = score(item, run, judge, links, office)
     scored["latency"] = {

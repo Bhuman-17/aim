@@ -44,13 +44,14 @@ class ChatRun:
     checked_plan_s: float | None = None
     error: str | None = None
     thread_id: str | None = None
+    earlier: str = ""  # the transcript of the earlier turns of a multi-turn item (golden "turns")
 
     @property
     def replies(self) -> list[str]:
         return [e["data"].get("text", "") for e in self.events if e["event"] == "message"]
 
     def transcript(self) -> str:
-        lines = []
+        lines = [self.earlier] if self.earlier else []
         for e in self.events:
             if e["event"] == "message":
                 lines.append(f"AIm: {e['data'].get('text', '')}")
