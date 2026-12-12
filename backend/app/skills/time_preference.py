@@ -193,6 +193,18 @@ def _is_an_events_time(value: str, clauses: list[str]) -> bool:
     return bool(said) and all(_about_something_else(c) for c in said)
 
 
+def _window_in_words(texts: list[str] | None, clauses: list[str]) -> TimeWindow | None:
+    """The session time in the user's own messages. In a message that also names an event, a bare time
+    ("college hai, subah 9 baje") is the event's, so only a clause about the sessions counts."""
+    habit = any(_about_something_else(t) for t in texts or [])
+    for clause in clauses:
+        if _own_time(clause) and (not habit or _OWN_CUE.search(clause)):
+            found = parse_window(clause)
+            if found:
+                return found
+    return None
+
+
 def window_from(
     facts: dict[str, str],
     memory: dict[str, str] | None = None,
@@ -206,19 +218,17 @@ def window_from(
     is read from a clause that is clearly about the sessions (`read_texts`: not for a trip)."""
     clauses = _clauses(texts)
     named = {re.sub(r"^q\d+_", "", key): str(value) for key, value in facts.items() if value}
+    own = _window_in_words(texts, clauses) if read_texts else None
     for key in FACT_KEYS:
         value = named.get(key)
         if value and not _about_something_else(value) and not _is_an_events_time(value, clauses):
             found = parse_window(value)
+            if found and own and own.exact and not found.exact and found.start <= own.start < found.end:
+                return own  # "subah 6 baje" that the extractor shortened to "morning"
             if found:
                 return found
-    habit = any(_about_something_else(t) for t in texts or [])
-    for clause in clauses if read_texts else []:
-        # in a message that also names an event, a bare time ("college hai, subah 9 baje") is its time
-        if _own_time(clause) and (not habit or _OWN_CUE.search(clause)):
-            found = parse_window(clause)
-            if found:
-                return found
+    if own:
+        return own
     for key, value in (memory or {}).items():
         if any(h in f"{key} {value}".lower() for h in MEMORY_HINTS) and not _about_something_else(str(value)):
             found = parse_window(str(value))

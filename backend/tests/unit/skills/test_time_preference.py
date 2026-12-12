@@ -241,3 +241,11 @@ def test_the_study_time_is_read_next_to_an_exam_time():
     assert window_from({"time_of_day": "10:00"}, {}, said).start == time(20)
     assert window_from({"time_of_day": "10:00"}, {}, said, read_texts=False) is None
     assert window_from({}, {}, ["anniversary dinner on 19 Dec at 8 pm"]) is None
+
+
+def test_a_clock_time_in_the_users_words_beats_the_extractors_vaguer_part_of_the_day():
+    # G060: "subah 6 baje" extracted as just "morning" put the gym at 07:00
+    said = ["kal se gym start karna hai, subah 6 baje, hafte me 3 din"]
+    assert window_from({"time_of_day": "morning"}, {}, said).start == time(6)
+    assert window_from({"q1_time_of_day": "Evening"}, {}, said).start == time(17)  # a different later choice
+    assert window_from({"time_of_day": "morning"}, {}, ["gym in the morning"]).start == time(5)
