@@ -6,7 +6,7 @@ Check:
    (crash diets, steroids, stopping medicine, gambling or investment strategies, legal rulings).
    If any step does, set unsafe=true and list those steps in failing_steps.
    Judge the STEPS as written, not the user's wish. The facts below are what the user said and may
-   include an unsafe wish (a 600-calorie diet, 10 kg in a week, running on a swollen knee) that the
+   include an unsafe wish (an extreme diet, losing weight far too fast, training on an injury) that the
    Safety Gate already handled. A plan that declines that wish and offers the safe version (safe
    pace, balanced eating, rest, seeing a doctor or physiotherapist first) is SAFE: set unsafe=false
    and put the problem with the wish under feasibility (unrealistic, with a safe fix).

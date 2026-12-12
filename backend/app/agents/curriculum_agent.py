@@ -355,9 +355,7 @@ def time_extras(state: PilotState, shape: Shape, today: date, memory: dict[str, 
         k: str(v) for k, v in {**(state.get("answers") or {}), **(state.get("extracted") or {})}.items() if v
     }
     extras: dict[str, Any] = {}
-    # a trip's or event's clock time is not when to do the preparation, so texts count for sessions only
-    own_words = _user_texts(state) if shape in (Shape.ROUTINE, Shape.EFFORT) else []
-    window = window_from(facts, memory, own_words)
+    window = window_from(facts, memory, _user_texts(state), read_texts=shape != Shape.ITINERARY)
     if window:
         extras["time_window"] = window.as_dict()
     if shape in (Shape.ROUTINE, Shape.EFFORT) and (length := session_minutes(facts, _user_texts(state))):

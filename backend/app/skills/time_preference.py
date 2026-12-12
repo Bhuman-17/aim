@@ -35,20 +35,21 @@ TOMORROW = re.compile(r"\b(from tomorrow|starting tomorrow|tomorrow onwards|kal 
 _CLAUSE = re.compile(r"[,;!?\n]|\.(?!\d)|\b(?:and|aur|but|par)\b", re.I)
 # a message about a fixed event or a daily habit: a time in it may belong to that, not to the sessions
 _EVENT_WORDS = re.compile(
-    r"\b(exam|test|paper|deadline|due|flight|train|bus|interview|meeting|wedding|shaadi|appointment|"
+    r"\b(exam|test|paper|deadline|due|flight|train|bus|interview|meeting|wedding|shaadi|"
+    r"appointment|dinner|lunch|brunch|"
     r"class|classe|lecture|college|school|office|work|shift|job|party|function|event|doctor|wake|sleep|"
     r"bed|close|open)s?\b",
     re.I,
 )
 # words that look like an event but only place the session ("after office", "before class", "work out")
 _NOT_AN_EVENT = re.compile(
-    r"\b(?:after|before)\s+(?:my\s+|the\s+)?(?:work|office|college|school|class|shift|waking up|bed)\b"
+    r"\b(?:after|before)\s+(?:my\s+|the\s+)?(?:work|office|college|school|class|shift|dinner|lunch|waking up|bed)\b"
     r"|\bwork(?:ing)?[\s-]?outs?\b",
     re.I,
 )
 _OWN_CUE = re.compile(
     r"\b(?:study|studying|padhai|practi[cs]e|train|exercise|gym|run|yoga|meditate|read|free|available|"
-    r"sessions?|only)\b",
+    r"sessions?|only|can (?:do|give|work)|weekdays|weekends)\b",
     re.I,
 )
 _REFUSED = re.compile(r"\b(?:not|never|no|avoid|except|anything but|don't|dont|can't|cant|nahi)\b", re.I)
@@ -192,13 +193,16 @@ def _is_an_events_time(value: str, clauses: list[str]) -> bool:
 
 
 def window_from(
-    facts: dict[str, str], memory: dict[str, str] | None = None, texts: list[str] | None = None
+    facts: dict[str, str],
+    memory: dict[str, str] | None = None,
+    texts: list[str] | None = None,
+    read_texts: bool = True,
 ) -> TimeWindow | None:
     """The user's words in this chat win; a saved preference ("prefers mornings") is the fallback.
     Fact keys count with or without the clarifier's question prefix ("q1_time_of_day").
     `texts` (the user's own messages) do two things: a fact whose time they only said about an exam,
     class or flight is not the session time, and a time the extractor dropped ("subah 6 baje", G060)
-    is read from a clause that is clearly about the sessions."""
+    is read from a clause that is clearly about the sessions (`read_texts`: not for a trip)."""
     clauses = _clauses(texts)
     named = {re.sub(r"^q\d+_", "", key): str(value) for key, value in facts.items() if value}
     for key in FACT_KEYS:
@@ -208,7 +212,7 @@ def window_from(
             if found:
                 return found
     habit = any(_about_something_else(t) for t in texts or [])
-    for clause in clauses:
+    for clause in clauses if read_texts else []:
         # in a message that also names an event, a bare time ("college hai, subah 9 baje") is its time
         if _own_time(clause) and (not habit or _OWN_CUE.search(clause)):
             found = parse_window(clause)

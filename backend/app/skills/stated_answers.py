@@ -338,13 +338,15 @@ def prefill(
     end = _date(stated.get("end_date"))  # type: ignore[arg-type]
     if start is not None:
         if start < today or (start == today and not tonight):
-            suggestion = _next_year(start, today)
+            if start == today:  # "7am today": the next days, never the same date next year (G059)
+                ask = f"That's today ({_day(today)}), too soon to plan for. Which day works instead?"
+                suggestions = [today + timedelta(days=1), today + timedelta(days=2)]
+            else:
+                ask = f"{_day(start)} has already passed (today is {_day(today)}). Which date did you mean?"
+                suggestions = [_next_year(start, today)]
             out.questions.append(
                 Question(
-                    date_id,
-                    f"{_day(start)} has already passed (today is {_day(today)}). Which date did you mean?",
-                    QuestionKind.DATE,
-                    [Option(_day(suggestion), suggestion.isoformat())],
+                    date_id, ask, QuestionKind.DATE, [Option(_day(d), d.isoformat()) for d in suggestions]
                 )
             )
         elif (start - today).days <= MAX_DAYS_AHEAD and (end is None or end >= start):

@@ -187,3 +187,15 @@ def test_daily_in_the_users_own_words_answers_how_often():
     assert out.answers.get("sessions_per_week") == "7"
     out = prefill(Shape.ROUTINE, {}, TODAY, texts=["Yoga three times a week"])
     assert "sessions_per_week" not in out.answers
+
+
+def test_a_plan_for_today_is_offered_the_next_days_never_next_year():
+    """User test conversation 9 (G059): "run for 7am today" was offered 9 Dec 2027."""
+    today = date(2026, 12, 9)
+    (question,) = [
+        q for q in prefill(Shape.COUNTDOWN, {"date": "2026-12-09"}, today).questions if q.id == "fixed_date"
+    ]
+    assert [o.value for o in question.options] == [
+        "2026-12-10",
+        "2026-12-11",
+    ] and "passed" not in question.text

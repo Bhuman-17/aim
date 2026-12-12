@@ -232,3 +232,12 @@ def test_an_events_time_the_extractor_copied_is_not_the_session_time():
     assert window_from({}, {"routine": "sleeps at 11 pm"}) is None
     assert window_from({"time_of_day": "7 pm"}, {}, ["gym after office at 7 pm"]).start == time(19)
     assert window_from({"time_of_day": "6 am"}, {}, ["I want to work out at 6 am"]).start == time(6)
+
+
+def test_the_study_time_is_read_next_to_an_exam_time():
+    said = [
+        "The exam is on 22 Dec at 10 am. I can do 1.5 hours on weekdays after 8 pm and 4 hours on Sundays"
+    ]
+    assert window_from({"time_of_day": "10:00"}, {}, said).start == time(20)
+    assert window_from({"time_of_day": "10:00"}, {}, said, read_texts=False) is None
+    assert window_from({}, {}, ["anniversary dinner on 19 Dec at 8 pm"]) is None
