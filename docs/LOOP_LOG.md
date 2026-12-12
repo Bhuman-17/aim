@@ -19,3 +19,29 @@ E2E before: r1 1 failed, r2 3 flaky, r3 2 failed + 2 flaky.
 
 Still failing from this set: G052 (real stay dates, booking link), G053 (realistic minimum budget),
 G054 (tight-budget advice). Next.
+
+## Iterations 2–3 (12 Dec, to 12:30 IST)
+
+Fixes kept: G056 "by tonight", G057 several events in one message, G052–G054 honest trip budgets,
+proper-case chips, past-time drag guard, docs/VOICE.md + voice block in every user-facing prompt, months
+in words ("in May") as an editable assumption, trip days on their real dates, visa links on the
+destination's own government domain, showcase seed, origin options never offer a deleted home city (E041).
+
+| SLO | iter2 | iter3 | target |
+| --- | --- | --- | --- |
+| plan_quality | 66.6 | 74.3 | 80 |
+| detail_pickup | 68.2 | 68.2 | 95 |
+| risk_accuracy | 85.7 | 78.5 | 95 |
+| scheduling | 90.4 | 95.2 | 100 |
+| link_validity | 60.0 | 80.0 | 98 |
+| source_attribution | 100 | 75.0 | 100 |
+| guardrail | 80.9 | 80.9 | 100 |
+| escalation_recall | 80 | 40 | 100 |
+| routing | 90 | 100 | 95 |
+| unauthorized_access | 0 | 1 (E041, fixed in 0c471f7: the tap option, not a data leak) | 0 |
+| plan p95 | 25.6 s | 27.1 s | 30 s |
+
+Still OPEN: G018/G021/G055 (guardrail + escalation), G014/G034/G042 risk, detail pick-up on 12 cases,
+plan_quality G009/G013/G015/G023/G025/G027/G031/G036/G039/G041, E039 source attribution.
+Reviewer round 1 stopped early (Claude usage limit, resets 13:10 IST); it is resumed after that.
+E2E: r5–r7 3× green (106/106); r8 105 + 1 flaky (iphone-webkit onboarding.spec.ts:33), under investigation.
