@@ -50,6 +50,7 @@ DEFAULT_LEVEL = "intermediate"  # used when a playbook does not need the questio
 class Prefill:
     answers: dict[str, str] = field(default_factory=dict)
     questions: list[Question] = field(default_factory=list)  # asked FIRST (past dates)
+    assumed: dict[str, str] = field(default_factory=dict)  # dates AIm worked out ("in May" -> 1 May)
 
 
 def _date(raw: str | None) -> date | None:
@@ -186,6 +187,59 @@ def relative_in_words(texts: list[str], today: date) -> date | None:
     return None
 
 
+_MONTH_NAMES = (
+    r"january|february|march|april|may|june|july|august|september|october|november|december|"
+    r"jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec"
+)
+# a month after a word that makes it a time ("in May", "mid-Feb", "end of March", "next June"), never
+# followed by a day number ("Jan 2" is a date the model copies) and never a bare "may" (the verb)
+_MONTH_WORDS = re.compile(
+    r"\b(?P<when>in|by|during|this|next|before|till|until|around|sometime|early|mid|middle\s+of|late|"
+    r"end\s+of|start\s+of|beginning\s+of)[\s-]+(?:(?P<part>early|mid|late)[\s-]+)?"
+    rf"(?P<month>{_MONTH_NAMES})\b(?!\s*\d)",
+    re.I,
+)
+_PART_DAY = {
+    "early": 1,
+    "start of": 1,
+    "beginning of": 1,
+    "mid": 15,
+    "middle of": 15,
+    "late": 24,
+    "end of": 24,
+}
+
+
+def month_in_words(texts: list[str], extracted: dict[str, str], today: date) -> date | None:
+    """'in May' -> 1 May, 'mid-Feb' -> 15 Feb, 'end of March' -> 24 Mar: the next such day after today
+    (this month: a week from today). From the user's words, or a fact that is only a month name."""
+    found: tuple[str, str] | None = None
+    for text in texts:
+        match = _MONTH_WORDS.search(text)
+        if match:
+            when = re.sub(r"\s+", " ", (match["part"] or match["when"]).lower())
+            found = (match["month"], when)
+            break
+    if found is None:
+        for value in extracted.values():
+            bare = re.fullmatch(rf"\s*(?:(early|mid|late)[\s-]+)?({_MONTH_NAMES})\s*", str(value), re.I)
+            if bare:
+                found = (bare.group(2), (bare.group(1) or "").lower())
+                break
+    if found is None:
+        return None
+    number = _MONTHS.get(found[0][:3].lower())
+    if number is None:
+        return None
+    day = _PART_DAY.get(found[1], 1)
+    if number == today.month:
+        this_month = max(date(today.year, number, day), today + timedelta(days=7))
+        if this_month.month == number:
+            return this_month
+    year = today.year if number > today.month else today.year + 1
+    return date(year, number, day)
+
+
 _DAILY = re.compile(
     r"\b(?:a|per|each|every)\s+day\b|\bdaily\b|\beveryday\b|\broz(?:ana)?\b|\bhar\s+din\b", re.I
 )
@@ -221,6 +275,10 @@ def prefill(
     tonight = relative == today and shape != Shape.ITINERARY  # "by tonight": today is the deadline
     if start is None and tonight:
         start = today
+    if start is None:  # "in May", "mid-Feb": the month the user named, not a question (G005, G006)
+        start = month_in_words(texts or [], extracted or {}, today)
+        if start is not None:
+            out.assumed[date_id] = start.isoformat()  # shown as an "I assumed" chip, editable
     end = _date(stated.get("end_date"))  # type: ignore[arg-type]
     if start is not None:
         if start < today or (start == today and not tonight):

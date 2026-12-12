@@ -98,6 +98,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             for k, v in fixed_defaults(playbooks).items()
             if answers.get(k) == v and stated.get(k) in (None, "")
         }
+        defaults_used.update({k: v for k, v in filled.assumed.items() if answers.get(k) == v})
         first = [question_dict(q) for q in filled.questions]
         if out.conflict is not None and len(out.conflict.options) >= 2:
             options = tap_options(out.conflict.options)

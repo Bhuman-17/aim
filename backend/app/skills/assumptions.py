@@ -31,6 +31,8 @@ DEFAULT_LABELS = {
     "weeks": "Plan length (weeks)",
     "sessions_per_week": "Sessions a week",
     "level": "Level",
+    "fixed_date": "Date (from the month you said)",
+    "deadline": "Deadline (from the month you said)",
 }
 
 FIXED_ANSWER_KEYS = set(DEFAULT_LABELS)

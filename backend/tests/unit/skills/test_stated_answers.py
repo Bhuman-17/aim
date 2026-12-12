@@ -5,7 +5,7 @@ skills/stated_answers.py: values the user already said become answers only when 
 from datetime import date
 
 from app.skills.plan_inputs import Shape
-from app.skills.stated_answers import date_conflict, prefill
+from app.skills.stated_answers import date_conflict, month_in_words, prefill
 
 TODAY = date(2026, 12, 9)
 
@@ -132,3 +132,18 @@ def test_relative_time_in_the_users_words_is_read_when_the_model_left_it_empty()
     trip = prefill(Shape.ITINERARY, {}, TODAY, texts=["a 10-day trip to Bali two weeks from now"])
     assert trip.answers["fixed_date"] == "2026-12-23"  # the start, not the 10-day length
     assert "fixed_date" not in prefill(Shape.ITINERARY, {}, TODAY, texts=["a 10-day trip to Bali"]).answers
+
+
+def test_a_month_in_the_users_words_is_the_date_with_early_mid_late():
+    # golden G005 "Kedarnath yatra in May", G006 "sometime mid-Feb", G033 "in February" (today 9 Dec 2026)
+    assert month_in_words(["Kedarnath yatra in May with my parents"], {}, TODAY) == date(2027, 5, 1)
+    assert month_in_words(["Solo Thailand trip sometime mid-Feb"], {}, TODAY) == date(2027, 2, 15)
+    assert month_in_words([], {"month": "February"}, TODAY) == date(2027, 2, 1)
+    assert month_in_words(["wedding at the end of March"], {}, TODAY) == date(2027, 3, 24)
+    assert month_in_words(["a trip in December"], {}, TODAY) == date(2026, 12, 16)  # this month: a week on
+    # "may" the verb and a day with the month are not this rule's business
+    assert month_in_words(["you may plan it for me"], {}, TODAY) is None
+    assert month_in_words(["trip on 2 Jan"], {}, TODAY) is None
+    out = prefill(Shape.ITINERARY, {}, TODAY, texts=["Kedarnath yatra in May"])
+    assert out.answers["fixed_date"] == "2027-05-01" and out.questions == []
+    assert out.assumed == {"fixed_date": "2027-05-01"}  # shown as an "I assumed" chip
