@@ -17,7 +17,7 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from app.agents.common import AgentDeps
+from app.agents.common import AgentDeps, AreaSessions
 from app.agents.graph import build_graph
 from app.agents.notes_agent import FILES_DONT_COVER, GENERAL_TIPS, NO_NOTES, asks_progress, mentions_files
 from app.agents.schemas import (
@@ -104,54 +104,135 @@ def test_water_before_a_run_cites_page_2():
     assert reply_of(result) == f"Drink about 500 ml of water 2 h before the run [{TITLE}, p. 2]."
 
 
-def test_my_guide_says_how_many_runs_am_i_on_track_gives_the_cited_target_and_the_real_numbers():
-    seen = {}
+CHECK_C = "My guide says how many runs per week? Am I on track this week?"  # production, 13 Dec 2026
+FITNESS = [AreaSessions("fitness", "Fitness", 8, 5), AreaSessions("learning", "Learning", 3, 1)]
 
-    def worded(system, messages):
-        seen["system"] = system
-        return InsightAnswer(
-            text="Your guide's target is 4 runs a week; this week 5 of 8 fitness sessions are done (63%)."
+
+def realistic_notes(seen: dict) -> object:
+    """What the real notes model did in production (check c): it answered the WHOLE question it got,
+    including the progress half ("I can't tell if you're on track")."""
+
+    def answer(system, messages):
+        seen.setdefault("questions", []).append(str(messages[-1].content))
+        return NotesAnswer(
+            text=(
+                "Your guide says to run 4 times per week in the normal weeks, with week 4 and week 8 "
+                "dropping to 3 runs [1, 3]. I can't tell if you're on track this week because the notes "
+                "don't say which week you're in or what runs you've done [1]."
+            ),
+            found=True,
+            used=[1, 3],
         )
 
-    insights = FakeInsights(WEEK, period_label="this week")
-    result, _ = run(
-        {
-            "RouterDecision": route(Intent.PROGRESS_QUESTION),  # the model may well call it progress
-            "NotesAnswer": [NotesAnswer(text="Your guide plans 4 runs a week [1].", found=True, used=[1])],
-            "InsightChoice": [InsightChoice(query="time_done", period="this_week")],
-            "InsightAnswer": worded,
-        },
+    return answer
+
+
+def test_check_c_a_realistic_notes_model_still_gives_the_citation_and_the_sql_numbers():
+    seen: dict = {}
+    insights = FakeInsights(areas=FITNESS)
+    decision = RouterDecision(
+        intent=Intent.NOTES_PROGRESS,
+        file_question="How many runs per week does my guide say?",
+        progress_question="Am I on track this week?",
+    )
+    result, llm = run(
+        {"RouterDecision": [decision], "NotesAnswer": realistic_notes(seen)},
         FakeNotes(guide_pages()),
         insights,
-        text="My 10K guide says how many runs per week? Am I on track this week?",
+        text=CHECK_C,
     )
     reply = reply_of(result)
-    assert reply.startswith(f"From your file: Your guide plans 4 runs a week [{TITLE}, p. 1].")
-    assert reply.endswith("5 of 8 fitness sessions are done (63%).")
-    assert (
-        "From the user's file (say it comes from their file when you compare): Your guide plans 4"
-        in (seen["system"])
+    assert reply == (
+        f"From your file: Your guide says to run 4 times per week in the normal weeks, with week 4 and "
+        f"week 8 dropping to 3 runs [{TITLE}, p. 1; {TITLE}, p. 3].\n\n"
+        "This week: 5 of 8 fitness sessions done (63%). That meets your guide's 4 times a week."
     )
-    assert insights.calls == [("time_done", "this_week")]
+    assert "can't tell" not in reply.lower() and "on track" not in reply.lower()
+    assert seen["questions"] == ["How many runs per week does my guide say?"]  # only the file part
+    assert insights.calls == [("sessions_by_area", "this_week")]  # the numbers: allow-listed SQL
+    assert llm.count("InsightAnswer") == 0  # no model words any progress number
+
+
+def test_check_c_split_in_code_when_the_router_calls_it_progress():
+    seen: dict = {}
+    insights = FakeInsights(areas=[AreaSessions("fitness", "Fitness", 8, 1)])
+    result, _ = run(
+        {"RouterDecision": route(Intent.PROGRESS_QUESTION), "NotesAnswer": realistic_notes(seen)},
+        FakeNotes(guide_pages()),
+        insights,
+        text=CHECK_C,
+    )
+    reply = reply_of(result)
+    assert seen["questions"] == ["My guide says how many runs per week?"]
+    assert f"[{TITLE}, p. 1; {TITLE}, p. 3]" in reply and "can't tell" not in reply
+    assert reply.endswith(
+        "This week: 1 of 8 fitness sessions done (13%). "
+        "Your guide says 4 times a week, so 3 more to go this week."
+    )
+
+
+def test_no_fitness_sessions_this_week_is_said_plainly():
+    seen: dict = {}
+    insights = FakeInsights(areas=[AreaSessions("learning", "Learning", 3, 1)])
+    result, _ = run(
+        {"RouterDecision": route(Intent.NOTES_PROGRESS), "NotesAnswer": realistic_notes(seen)},
+        FakeNotes(guide_pages()),
+        insights,
+        text=CHECK_C,
+    )
+    assert reply_of(result).endswith(
+        "You have no fitness sessions planned this week yet. "
+        "Your guide says 4 times a week: none are booked yet."
+    )
+
+
+def test_a_renamed_area_keeps_the_users_name():
+    seen: dict = {}
+    insights = FakeInsights(areas=[AreaSessions("fitness", "Running", 4, 2)])
+    result, _ = run(
+        {"RouterDecision": route(Intent.NOTES_PROGRESS), "NotesAnswer": realistic_notes(seen)},
+        FakeNotes(guide_pages()),
+        insights,
+        text=CHECK_C,
+    )
+    assert "This week: 2 of 4 Running sessions done (50%)." in reply_of(result)
 
 
 def test_a_number_the_model_made_up_is_never_shown():
-    insights = FakeInsights(WEEK, period_label="this week")
+    insights = FakeInsights(areas=FITNESS)
     result, _ = run(
         {
             "RouterDecision": route(Intent.NOTES_PROGRESS),
             "NotesAnswer": [NotesAnswer(text="Your guide plans 9 runs a week [1].", found=True, used=[1])],
-            "InsightChoice": [InsightChoice(query="time_done", period="this_week")],
-            "InsightAnswer": [InsightAnswer(text="You did 7 of 9 runs.")],
         },
         FakeNotes(guide_pages()),
         insights,
         text="My guide says how many runs a week, am I on track?",
     )
     reply = reply_of(result)
-    assert "9 runs" not in reply and "7 of 9" not in reply
+    assert "9 runs" not in reply
     assert '"Your weekly rhythm Run 4 times per week' in reply and f"[{TITLE}, p. 1]" in reply
-    assert reply.endswith("• Fitness: 8 sessions planned this week, 5 done (63%)")  # the plain facts
+    assert reply.endswith(
+        "This week: 5 of 8 fitness sessions done (63%). That meets your guide's 4 times a week."
+    )
+
+
+def test_the_files_not_covering_the_hybrid_question_still_gives_the_numbers():
+    insights = FakeInsights(WEEK, period_label="this week")
+    result, _ = run(
+        {
+            "RouterDecision": route(Intent.NOTES_PROGRESS),
+            "NotesAnswer": [NotesAnswer(text="", found=False)],
+            "InsightChoice": [InsightChoice(query="sessions_by_area", period="this_week")],
+            "InsightAnswer": [InsightAnswer(text="8 planned, 5 done (63%).")],
+        },
+        FakeNotes(guide_pages()),
+        insights,
+        text="Does my guide say how much to stretch? Am I on track?",
+    )
+    assert reply_of(result) == (
+        "Your files don't cover that, so here are your own numbers only.\n\n8 planned, 5 done (63%)."
+    )
 
 
 def test_a_progress_question_that_names_no_file_stays_with_the_numbers():

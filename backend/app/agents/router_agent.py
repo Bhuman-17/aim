@@ -4,7 +4,8 @@ router_agent.py — Decides what the user's message is: a new goal, a plan chang
 Called by: agents/graph.py (node "router", right after the Safety Gate allows a message)
 Calls:     agents/llm.py (FAST model, structured RouterDecision), AgentDeps.notes (the titles of the
            user's Library files, so a question their files can answer is routed to them)
-Tested in: tests/unit/agents/test_graph.py
+Tested in: tests/unit/agents/test_graph.py, tests/unit/agents/test_rag_chat.py (notes_progress: the
+           question split into its file part and its progress part)
 
 The Orchestrator: besides the intent it picks the goal's PLAYBOOKS (agents/playbooks/*.json), which
 the one Clarifier / Planner / Critic read. "clarify" alone = too vague to plan: a friendly prompt.
@@ -27,6 +28,7 @@ from app.agents.state import PilotState
 
 logger = logging.getLogger(__name__)
 MAX_TITLES = 10
+MAX_PART = 300  # one half of a notes_progress question
 
 FRESH_GOAL: dict[str, Any] = {
     "phase": "clarify",
@@ -53,6 +55,9 @@ def route(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     system = load_prompt("router").format(playbooks=router_menu(), files=files_fact(titles))
     decision = deps.llm.structured(Tier.FAST, RouterDecision, system, conversation(state))
     update: dict[str, Any] = {"intent": decision.intent.value, "library_files": titles}
+    hybrid = decision.intent == Intent.NOTES_PROGRESS
+    update["file_question"] = " ".join(decision.file_question.split())[:MAX_PART] if hybrid else ""
+    update["progress_question"] = " ".join(decision.progress_question.split())[:MAX_PART] if hybrid else ""
     if decision.intent == Intent.REPLAN:
         update["replan_kind"] = decision.replan_kind or "clear_today"
     playbooks = list(dict.fromkeys(p.value for p in decision.playbooks))

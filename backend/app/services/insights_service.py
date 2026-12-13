@@ -26,7 +26,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 
 from app.agents import insights_agent, safety_gate_agent
-from app.agents.common import AgentDeps
+from app.agents.common import AgentDeps, AreaSessions
 from app.agents.llm import LlmGateway, MeteredGateway
 from app.core.errors import ForbiddenError, ValidationFailedError
 from app.core.usage_limit import get_budget
@@ -40,6 +40,7 @@ from app.guardrails.input_guard import (
 from app.integrations.web_search import WebSearch
 from app.repositories import insights_repository, user_repository
 from app.services import progress_service
+from app.skills import life_areas
 from app.skills.periods import LABELS, Period, period_range
 
 OpenContext = Callable[[], AbstractContextManager[UserContext]]
@@ -91,6 +92,11 @@ def facts_for(query: str, rows: list[dict[str, Any]], truncated: bool, tz: Any) 
             + (f" ({percent(r['minutes_done'], r['minutes_booked'])}%)" if r["minutes_booked"] else "")
             for r in rows
         ]
+    elif query == "sessions_by_area":
+        lines = [
+            f"{life_areas.DEFAULT_NAMES[area]}: {done} of {planned} sessions done ({percent(done, planned)}%)"
+            for area, (planned, done) in area_totals(rows).items()
+        ]
     elif query == "time_by_weekday":
         lines = [f"{r['weekday']}: {minutes_text(r['minutes_done'])} done" for r in rows]
     elif query == "missed_sessions":
@@ -106,6 +112,17 @@ def facts_for(query: str, rows: list[dict[str, Any]], truncated: bool, tz: Any) 
     if truncated:
         lines.append(f"(only the first {len(rows)} shown)")
     return lines
+
+
+def area_totals(rows: list[dict[str, Any]]) -> dict[str, tuple[int, int]]:
+    """(planned, done) sessions per life area, in the areas' fixed order, from the per-goal rows of
+    "sessions_by_area". A goal without a stored area gets one from its words (skills/life_areas.py)."""
+    totals: dict[str, tuple[int, int]] = {}
+    for r in rows:
+        area = r.get("area") or life_areas.area_for(r.get("domain"), (), r.get("goal"))
+        planned, done = totals.get(area, (0, 0))
+        totals[area] = (planned + int(r["sessions_planned"]), done + int(r["sessions_done"]))
+    return {a: totals[a] for a in life_areas.AREAS if a in totals}
 
 
 def _when(moment: datetime, tz: Any) -> str:
@@ -139,6 +156,17 @@ class InsightsRunner:
             result = insights_repository.run_query(ctx.db, query, start, end, ctx.timezone)
             tz = ctx.tz
         return Facts(LABELS[label], facts_for(query, result.rows, result.truncated, tz))
+
+    def area_sessions(self, period: str) -> list[AreaSessions]:
+        with self._open_ctx() as ctx:
+            start, end = period_range(Period(period), ctx.now())
+            result = insights_repository.run_query(ctx.db, "sessions_by_area", start, end, ctx.timezone)
+            prefs = user_repository.get_preferences(ctx.db, ctx.user_id)
+            renamed = (prefs.area_names if prefs is not None else None) or {}
+        return [
+            AreaSessions(area, renamed.get(area) or life_areas.DEFAULT_NAMES[area], planned, done)
+            for area, (planned, done) in area_totals(result.rows).items()
+        ]
 
 
 def ask(

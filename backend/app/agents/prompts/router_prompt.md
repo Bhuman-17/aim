@@ -22,6 +22,9 @@ using the conversation for context.
   long should my warm-up be?", "should I drink water before a run?", "what shoes should I buy?").
 - notes_progress: a question that needs BOTH a fact from their files AND their own progress ("my guide
   says how many runs a week, am I on track?", "does my plan PDF say I should have done more by now?").
+  For notes_progress, also split the message: file_question = only the part their files answer, as
+  its own question ("How many runs per week does my guide say?"); progress_question = only the part
+  about their own progress ("Am I on track this week?"). Leave both empty for every other intent.
 - replan: their day fell apart or they fell behind and the plan must move. Set replan_kind:
   clear_today: they can't work on one or more days that are still ahead, today or any named days or
   dates (unwell, away, travelling, busy all day, in any language), and the sessions there should move.

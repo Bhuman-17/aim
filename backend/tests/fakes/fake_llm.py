@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from app.agents.common import AreaSessions
 from app.agents.llm import ModerationResult, Tier
 from app.integrations.web_search import SearchResult
 
@@ -118,11 +119,17 @@ class FakeFacts:
 class FakeInsights:
     """A stand-in for services/insights_service.py InsightsRunner: fixed facts, calls recorded."""
 
-    def __init__(self, lines: list[str] | None = None, period_label: str = "last week") -> None:
+    def __init__(
+        self,
+        lines: list[str] | None = None,
+        period_label: str = "last week",
+        areas: list[AreaSessions] | None = None,
+    ) -> None:
         self.lines = (
             lines if lines is not None else ["Time done: 3 h 20 min of 5 h booked", "Sessions done: 4 of 6"]
         )
         self.period_label = period_label
+        self.areas = areas if areas is not None else []  # what "sessions_by_area" counted, per area
         self.calls: list[tuple[str, str]] = []
 
     def describe(self) -> list[tuple[str, str]]:
@@ -131,3 +138,7 @@ class FakeInsights:
     def run(self, query: str, period: str) -> FakeFacts:
         self.calls.append((query, period))
         return FakeFacts(self.period_label, list(self.lines))
+
+    def area_sessions(self, period: str) -> list[AreaSessions]:
+        self.calls.append(("sessions_by_area", period))
+        return list(self.areas)

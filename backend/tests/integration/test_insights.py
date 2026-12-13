@@ -19,7 +19,7 @@ from app.models.goal import Goal, GoalStatus
 from app.models.step import Step
 from app.models.work_session import WorkSession
 from app.repositories import insights_repository, user_repository
-from app.services import progress_service
+from app.services import insights_service, progress_service
 from app.skills.periods import Period, period_range
 from tests.integration.db_target import OWNER_URL, SKIP_REASON
 
@@ -99,6 +99,9 @@ def test_every_query_runs_and_sees_only_my_sessions(db):
     ahead = period_range(Period.NEXT_7_DAYS, alice.now())
     upcoming = insights_repository.run_query(db, "upcoming_sessions", *ahead, alice.timezone).rows
     assert upcoming[0]["sessions"] == 1 and upcoming[0]["minutes"] == 60
+    areas = insights_repository.run_query(db, "sessions_by_area", start, end, alice.timezone).rows
+    assert [(r["goal"], r["sessions_planned"], r["sessions_done"]) for r in areas] == [("alice goal", 1, 1)]
+    assert insights_service.area_totals(areas) == {"learning": (1, 1)}  # no stored area: "exam" words
 
     progress = progress_service.get_progress(alice)
     assert [g.title for g in progress.goals] == ["alice goal"]

@@ -82,14 +82,21 @@ _PLAYBOOK: dict[str, str] = {
 
 def area_for(domain: str | None, playbooks: Iterable[str] = (), title: str | None = None) -> str:
     """The life area of a goal: its domain (and title) words, then the playbook, else personal."""
-    text = " ".join(t for t in (domain, title) if t)
-    for area, words in _WORDS:
-        if text and words.search(text):
-            return area
+    found = area_in_text(" ".join(t for t in (domain, title) if t))
+    if found:
+        return found
     for name in playbooks:
         if name in _PLAYBOOK:
             return _PLAYBOOK[name]
     return "personal"
+
+
+def area_in_text(text: str) -> str | None:
+    """The area whose words the text uses ("AIm 10K Training Guide" -> fitness); None when none."""
+    for area, words in _WORDS:
+        if text and words.search(text):
+            return area
+    return None
 
 
 def clean_names(names: Mapping[str, str] | None) -> dict[str, str]:
