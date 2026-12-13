@@ -65,7 +65,6 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             onMouseEnter={() => prefetch(page.to)}
             onFocus={() => prefetch(page.to)}
-            aria-label={page.title}
           >
             {({ isActive }) => (
               <>
@@ -86,7 +85,6 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           onClick={onNavigate}
           onMouseEnter={() => prefetch(LIBRARY.to)}
           onFocus={() => prefetch(LIBRARY.to)}
-          aria-label={LIBRARY.title}
         >
           <span className="text-sm">{LIBRARY.title}</span>{" "}
           <span aria-hidden="true" className="text-xs text-muted">
