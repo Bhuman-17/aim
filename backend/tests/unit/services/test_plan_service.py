@@ -198,3 +198,26 @@ def test_a_three_day_trip_is_three_days_in_a_row_and_due_on_its_last_day(shape):
         assert out.due is not None and out.due.date() == start + timedelta(days=last)
         assert out.sessions and {pos for pos, _ in out.sessions} == {1}
         assert all(block.end.date() < start for _, block in out.sessions)
+
+
+def test_the_free_time_shown_and_does_it_fit_use_one_number():
+    """Work left over by the daily limits: "you have" is what can really be booked."""
+    short = plan_service.ScheduleOutcome(
+        sessions=[], needed_minutes=240, available_minutes=3060, leftover_minutes=60, ends_on=NOW
+    )
+    assert not short.fits and short.available_minutes == 180
+    fits = plan_service.ScheduleOutcome(
+        sessions=[], needed_minutes=240, available_minutes=3060, leftover_minutes=0, ends_on=NOW
+    )
+    assert fits.fits and fits.available_minutes == 3060
+
+
+def test_a_hotel_errand_of_15_minutes_is_booked_and_the_stay_is_not_work():
+    """Production, 12 Dec 2026: a hotel stay counted its days as hours and did not fit in 51 free hours."""
+    plan = draft("countdown", minutes=(15, 180), leads=("early", "late"))
+    plan["area"] = "travel"
+    plan["steps"][0]["title"], plan["steps"][1]["title"] = "Book the hotel", "Day 1: Check in"
+    inputs = PlanInputs(shape=Shape.COUNTDOWN, fixed_date=date(2026, 12, 14))
+    out = compute_schedule(plan, inputs, evenings(7), FocusLevel.MEDIUM, 3, NOW, TZ)
+    assert (out.needed_minutes, out.leftover_minutes, out.fits) == (15, 0, True)
+    assert list(out.trip_days.values()) == [date(2026, 12, 14)]

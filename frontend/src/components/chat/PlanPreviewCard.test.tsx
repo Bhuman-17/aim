@@ -91,3 +91,16 @@ test("a trip's days show on their real dates, apart from the prep sessions (day 
   expect(days).toHaveTextContent(formatDay("2026-12-25T12:00:00"));
   expect(days).toHaveTextContent(formatDay("2026-12-26T12:00:00"));
 });
+
+test("a plan of events shows no hours of work; a trip day is a whole day, a booking is minutes", () => {
+  const step = { description: "", optional: false, latest_by: null, source_ref: null };
+  const steps = [
+    { ...step, position: 1, title: "Book the hotel", est_minutes: 15 },
+    { ...step, position: 2, title: "Day 1: Arrive", est_minutes: 180 },
+  ] as unknown as PlanPreview["steps"];
+  const trip = { ...plan, needed_minutes: 0, steps, trip_days: [{ step_position: 2, title: "Day 1: Arrive", day: "2026-12-22" }] };
+  renderWithProviders(<PlanPreviewCard plan={trip as PlanPreview} onApprove={() => {}} onChange={() => {}} />);
+  expect(screen.queryByRole("region", { name: "Time needed" })).not.toBeInTheDocument();
+  expect(screen.getByText("15 min")).toBeInTheDocument();
+  expect(screen.getByText("Whole day")).toBeInTheDocument();
+});
