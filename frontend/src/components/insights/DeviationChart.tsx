@@ -37,6 +37,7 @@ const dayMs = (iso: string) => {
 export function statusText(g: GoalProgress): { text: string; tone: string } {
   const pts = g.points_behind ?? 0;
   if (g.pace === "done") return { text: "Done", tone: "text-success-ink" };
+  if (g.at_risk) return { text: "At risk", tone: "text-danger-ink" };
   if (g.pace === "not_started") return { text: "Not started yet", tone: "text-muted" };
   if (g.pace === "behind") {
     const missed = g.sessions_missed ? ` · ${g.sessions_missed} missed` : "";
@@ -51,6 +52,7 @@ export function statusText(g: GoalProgress): { text: string; tone: string } {
 /** "At this pace you finish on 9 Feb, 8 days after the deadline." from forecast_finish (backend). */
 export function forecastText(g: GoalProgress): string {
   if (g.pace === "done") return "All the work is done.";
+  if (g.at_risk) return "The preparation won't be done before the trip ends. Free up time, or drop the optional steps.";
   if (!g.forecast_finish) return "The forecast shows after your first session is done.";
   const late = Math.round((dayMs(g.forecast_finish) - dayMs(g.deadline)) / DAY);
   const when = dayText(g.forecast_finish);
@@ -200,7 +202,7 @@ function Verdict({ g }: { g: GoalProgress }) {
   const act = usePlanChangeAction();
   const [change, setChange] = useState<PlanChange | null>(null);
   const [nothing, setNothing] = useState(false);
-  const behind = g.pace === "behind";
+  const behind = g.pace === "behind" || Boolean(g.at_risk);
   const run = (action: "approve" | "reject" | "undo") =>
     change && act.mutate({ id: change.id, action }, { onSuccess: (c) => setChange(action === "reject" ? null : c) });
 

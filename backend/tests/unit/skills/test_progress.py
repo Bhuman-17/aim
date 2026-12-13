@@ -16,7 +16,9 @@ from app.skills.progress import (
     planned_vs_actual,
     step_progress,
     summarise,
+    trip_forecast,
     week_start,
+    work_steps,
 )
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -133,3 +135,22 @@ def test_properties(sessions, today_day):
     assert len(weeks) <= MAX_WEEKS
     assert all(w.week_start <= week_start(today) for w in weeks)
     assert sum(b.done_minutes for b in step_progress(STEPS, sessions)) == out.done_minutes
+
+
+def test_trip_days_are_events_not_hours_of_work():
+    steps = [StepFact(1, "Book the hotel", 30), StepFact(2, "Day 1: Arrive", 180), StepFact(3, "Day 2", 180)]
+    assert [s.position for s in work_steps(steps, [], is_trip=True)] == [1]
+    assert len(work_steps(steps, [], is_trip=False)) == 3
+    assert len(work_steps(steps, [session(5, position=2)], is_trip=True)) == 2  # an older plan booked it
+
+
+def test_a_trip_forecast_never_goes_past_the_trip():
+    last, now = at(20).date(), at(10)
+    booked = [session(12, minutes=60)]
+    assert trip_forecast(60, date(2027, 3, 1), booked, last, now) == (
+        at(12).date(),
+        False,
+    )  # booked: done then
+    assert trip_forecast(600, date(2027, 3, 1), booked, last, now) == (None, True)  # can't be done in time
+    assert trip_forecast(60, None, [], last, now) == (None, True)  # work left and nothing booked
+    assert trip_forecast(0, None, [], last, now) == (None, False)

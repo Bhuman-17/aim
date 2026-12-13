@@ -57,6 +57,7 @@ class GoalProgressOut(BaseModel):
     area: str | None = None  # life area (skills/life_areas.py)
     start: date | None = None  # the plan's first day (the ideal line starts here)
     forecast_finish: date | None = None  # at the pace so far; None before any work or when done
+    at_risk: bool = False  # a trip whose preparation can't finish before the trip ends
     points_behind: int = 0  # % points behind (+) or ahead (-) of the ideal line today
     can_catch_up: bool = False  # missed work a "Preview a catch-up" can re-book
 

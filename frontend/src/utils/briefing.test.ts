@@ -27,6 +27,11 @@ const goal = (over: Partial<GoalProgress>): GoalProgress => ({
   ...over,
 });
 
+test("area names on the Active goals card start with a capital", () => {
+  const card = stats([goal({}), goal({ goal_id: "g2", domain: "hotel booking" })], 0, 0, 0, now)[0];
+  expect(card.sub).toBe("Exam, Hotel booking");
+});
+
 const at = (h: number, m = 0) => new Date(2026, 11, 9, h, m).toISOString();
 const item = (over: Partial<CalendarItem>): CalendarItem => ({
   item_type: "work_session",

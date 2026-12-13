@@ -539,6 +539,7 @@ export interface GoalProgress {
   area?: Area | null;
   start?: string | null; // the plan's first day (YYYY-MM-DD)
   forecast_finish?: string | null; // at the pace so far (YYYY-MM-DD); null before any work or when done
+  at_risk?: boolean; // a trip whose preparation can't finish before the trip ends
   points_behind?: number; // % points behind (+) or ahead (-) of the ideal line today
   can_catch_up?: boolean; // missed work that "Preview a catch-up" can re-book
 }

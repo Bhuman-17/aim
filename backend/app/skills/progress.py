@@ -30,6 +30,8 @@ from datetime import date, datetime, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
+from app.skills.trip_extras import day_number
+
 MAX_POINTS = 60  # burndown points; long plans are sampled every few days
 MAX_WEEKS = 12
 SLACK_MINUTES = 30  # within this of the plan counts as on track
@@ -106,6 +108,30 @@ class StepBar:
     est_minutes: int
     done_minutes: int
     percent: int
+
+
+def work_steps(steps: Sequence[StepFact], sessions: Sequence[SessionFact], is_trip: bool) -> list[StepFact]:
+    """The steps that are work. A trip's "Day N" is a whole day on the calendar, not hours to get done;
+    it counts only in older plans that booked a session for it."""
+    booked = {s.step_position for s in sessions}
+    return [s for s in steps if not is_trip or s.position in booked or day_number(s.title) is None]
+
+
+def trip_forecast(
+    left: int, pace_finish: date | None, sessions: Sequence[SessionFact], last_day: date, now: datetime
+) -> tuple[date | None, bool]:
+    """(forecast, at risk) for a trip's preparation: never after the trip. Work that is already booked
+    finishes with its last session; work that can't be done by the trip's end is a risk, not a later date."""
+    if left <= 0:
+        return None, False
+    upcoming = [s for s in sessions if s.status == "planned" and s.ends_at > now]
+    if upcoming and sum(s.booked_minutes for s in upcoming) >= left:
+        finish = max(s.ends_at for s in upcoming).astimezone(now.tzinfo).date()
+    else:
+        finish = pace_finish or last_day
+        if pace_finish is None and not upcoming:
+            return None, True
+    return (finish, False) if finish <= last_day else (None, True)
 
 
 def summarise(steps: Sequence[StepFact], sessions: Sequence[SessionFact], now: datetime) -> Summary:

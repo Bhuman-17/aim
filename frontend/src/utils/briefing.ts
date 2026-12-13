@@ -2,6 +2,7 @@
 // progress per goal (GET /progress), today's calendar and free slots, and notifications.
 // Called by: pages/HomePage.tsx.  Calls: nothing (pure).  Tested in: utils/briefing.test.ts.
 // Only counting and sorting happens here; every minute and percentage comes from the backend skills.
+import { sentenceCase } from "../content/areas";
 import type { AppNotification, CalendarItem, FreeSlot, GoalProgress } from "../types/api";
 
 export type Tone = "neutral" | "good" | "warning" | "danger" | "accent";
@@ -89,7 +90,7 @@ export function stats(goals: GoalProgress[], weekPlanned: number, weekDone: numb
     {
       label: "Active goals",
       value: String(live.length),
-      sub: live.length ? live.slice(0, 3).map((g) => g.domain || g.title).join(", ") : "Start one in the chat",
+      sub: live.length ? live.slice(0, 3).map((g) => sentenceCase(g.domain || g.title)).join(", ") : "Start one in the chat",
       tone: "neutral",
     },
     {

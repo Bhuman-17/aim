@@ -59,7 +59,9 @@ def get_progress(ctx: UserContext) -> ProgressOut:
     today = now.date()
     out = []
     for goal in sorted(goals, key=lambda g: g.deadline):
-        goal_steps, goal_sessions = steps[goal.id], sessions[goal.id]
+        goal_sessions = sessions[goal.id]
+        is_trip = goal.area == "travel"
+        goal_steps = progress.work_steps(steps[goal.id], goal_sessions, is_trip)
         summary = progress.summarise(goal_steps, goal_sessions, now)
         start = goal.created_at.astimezone(ctx.tz).date()
         if goal_sessions:
@@ -72,6 +74,13 @@ def get_progress(ctx: UserContext) -> ProgressOut:
             today,
             ctx.tz,
         )
+        forecast = life_areas.forecast_finish(summary.total_minutes, summary.done_minutes, start, today)
+        at_risk = False
+        if is_trip:
+            last_day = goal.deadline.astimezone(ctx.tz).date()
+            forecast, at_risk = progress.trip_forecast(
+                summary.left_minutes, forecast, goal_sessions, last_day, now
+            )
         out.append(
             GoalProgressOut(
                 goal_id=goal.id,
@@ -103,9 +112,8 @@ def get_progress(ctx: UserContext) -> ProgressOut:
                 ],
                 area=goal.area,
                 start=start,
-                forecast_finish=life_areas.forecast_finish(
-                    summary.total_minutes, summary.done_minutes, start, today
-                ),
+                forecast_finish=forecast,
+                at_risk=at_risk,
                 points_behind=life_areas.points_behind(
                     summary.total_minutes,
                     summary.done_minutes,
@@ -205,9 +213,9 @@ def goal_standings(ctx: UserContext) -> list[tuple[Goal, Standing]]:
     """Each planned goal with its standing (done | on track | ahead | slightly behind | at risk)."""
     goals = [g for g in goal_repository.list_goals(ctx.db) if g.status == GoalStatus.PLANNED]
     ids = [g.id for g in goals]
-    totals: dict = defaultdict(int)
+    steps = defaultdict(list)
     for row in progress_repository.list_steps(ctx.db, ids):
-        totals[row.goal_id] += row.est_minutes
+        steps[row.goal_id].append(progress.StepFact(row.position, row.title, row.est_minutes))
     sessions = defaultdict(list)
     for s in progress_repository.list_sessions(ctx.db, ids):
         sessions[s.goal_id].append(
@@ -222,7 +230,10 @@ def goal_standings(ctx: UserContext) -> list[tuple[Goal, Standing]]:
             start = min(start, min(s.starts_at for s in goal_sessions).astimezone(ctx.tz).date())
         length = round(median(s.booked_minutes for s in goal_sessions)) if goal_sessions else 60
         result = standing(
-            totals[goal.id],
+            sum(
+                s.est_minutes
+                for s in progress.work_steps(steps[goal.id], goal_sessions, goal.area == "travel")
+            ),
             sum(s.done_minutes for s in goal_sessions),
             start,
             goal.deadline.astimezone(ctx.tz).date(),
