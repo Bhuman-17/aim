@@ -98,6 +98,7 @@ NODE_LABELS = {
     "critic": "Double-checking the plan",
     "notes": "Reading your notes",
     "insights": "Looking at your progress",
+    "file_progress": "Reading your files and your progress",
     "replan": "Finding new times",
 }
 
@@ -171,7 +172,16 @@ def stream_message(
 ) -> Iterator[str]:
     attached = [str(i) for i in body.document_ids]
     yield from _run(
-        open_ctx, body.thread_id, None, body.message, gateway, search, checkpointer, notes, attached
+        open_ctx,
+        body.thread_id,
+        None,
+        body.message,
+        gateway,
+        search,
+        checkpointer,
+        notes,
+        attached,
+        body.ask_files,
     )
 
 
@@ -197,6 +207,7 @@ def _run(
     checkpointer: Checkpointer,
     notes: NotesFactory,
     document_ids: list[str] | None = None,
+    ask_files: bool = False,
 ) -> Iterator[str]:
     try:
         goal_id: str | None = None
@@ -254,6 +265,7 @@ def _run(
                 graph_input: Any = {
                     "messages": [HumanMessage(text)],
                     "document_ids": document_ids or [],
+                    "ask_files": ask_files,
                 }
             elif goal_id is not None:
                 graph_input = Command(resume={"approved": True, "goal_id": goal_id, "booked": booked})

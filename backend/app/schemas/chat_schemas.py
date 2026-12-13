@@ -20,6 +20,8 @@ class ChatMessageIn(BaseModel):
     thread_id: str | None = Field(default=None, max_length=80)
     # The notes (PDFs) attached in the composer; they stay attached while listed here.
     document_ids: list[uuid.UUID] = Field(default_factory=list, max_length=5)
+    # Sent from the Library's "Ask your files" box: the question is answered from the files.
+    ask_files: bool = False
 
 
 class ResumeIn(BaseModel):

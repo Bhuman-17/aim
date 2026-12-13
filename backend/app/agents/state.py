@@ -42,6 +42,9 @@ class PlanDraft(TypedDict):
 class PilotState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
     document_ids: list[str]  # notes (PDFs) attached to this conversation
+    ask_files: bool  # asked from the Library's "Ask your files" box: answer from the files
+    library_files: list[str]  # the titles of the user's uploaded files (set by the router)
+    notes_missed: bool  # a chat question tried on the files found nothing: the normal chat answers
     # Safety Gate
     verdict: str  # allow | allow_with_care | clarify | refuse | support
     refuse_category: str  # with refuse: which rule (schemas.RefuseCategory), for the reviewers' queue

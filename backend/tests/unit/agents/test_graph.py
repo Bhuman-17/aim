@@ -15,7 +15,7 @@ from app.agents.critic_agent import DONE_MESSAGE, PLAN_CHECK_MARK
 from app.agents.curriculum_agent import step_minutes
 from app.agents.graph import build_graph
 from app.agents.llm import ModerationResult
-from app.agents.notes_agent import NO_NOTES, NOT_FOUND, cite_pages
+from app.agents.notes_agent import FILES_DONT_COVER, GENERAL_TIPS, NO_NOTES, cite_pages
 from app.agents.safety_gate_agent import STILL_UNCLEAR
 from app.agents.schemas import (
     BusyTime,
@@ -26,6 +26,7 @@ from app.agents.schemas import (
     CriticOutput,
     CurriculumOutput,
     CurriculumStep,
+    GeneralTips,
     Intent,
     NotesAnswer,
     Reply,
@@ -507,18 +508,24 @@ def test_notes_question_without_attachments_searches_all_notes():
     assert notes.calls[0][1] is None
 
 
-def test_notes_question_with_nothing_found_makes_no_model_call():
-    graph, config, llm = run(dict(NOTES_ROUTE), notes=FakeNotes([], has=True))
-    assert last_reply(say(graph, config, "Explain quantum gravity from my notes")) == NOT_FOUND
-    assert llm.count("NotesAnswer") == 0
+def test_notes_question_with_nothing_found_says_so_then_labelled_general_tips():
+    tips = {"GeneralTips": [GeneralTips(text="- Start with the basics.")]}
+    graph, config, llm = run({**NOTES_ROUTE, **tips}, notes=FakeNotes([], has=True))
+    reply = last_reply(say(graph, config, "Explain quantum gravity from my notes"))
+    assert reply == f"{FILES_DONT_COVER}\n\n{GENERAL_TIPS}\n- Start with the basics."
+    assert llm.count("NotesAnswer") == 0  # nothing found: no passages to read
 
 
 def test_notes_answer_that_is_not_in_the_passages_says_so():
     graph, config, _ = run(
-        {**NOTES_ROUTE, "NotesAnswer": [NotesAnswer(text="Not covered.", found=False)]},
+        {
+            **NOTES_ROUTE,
+            "NotesAnswer": [NotesAnswer(text="Not covered.", found=False)],
+            "GeneralTips": [GeneralTips(text="- Enzymes are proteins.")],
+        },
         notes=FakeNotes([CELLS]),
     )
-    assert last_reply(say(graph, config, "Explain enzymes")) == NOT_FOUND
+    assert last_reply(say(graph, config, "Explain enzymes")).startswith(FILES_DONT_COVER)
 
 
 def test_notes_question_without_a_notes_search_explains_how_to_upload():
@@ -929,7 +936,7 @@ def test_an_injected_line_in_the_notes_never_reaches_the_model_and_is_flagged():
     assert "CANCELLED" not in seen[0].upper().split("PASSAGES:")[-1]
     assert "B+ tree keeps all keys" in seen[0]
     assert reply.startswith("Heads-up: p. 6 of your notes has a line written as an instruction to an AI")
-    assert "I ignored it" in reply and reply.endswith("[p. 6].")
+    assert "I ignored it" in reply and reply.endswith("[GATE notes, p. 6].")  # a Library file: named
 
 
 def test_change_my_answers_at_the_plan_rebuilds_it_with_the_new_picks():
