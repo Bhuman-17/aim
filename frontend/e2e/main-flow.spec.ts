@@ -50,10 +50,24 @@ test("plan → approve → Busy now → Move them → Undo", async ({ page }) =>
   await expect(replan.getByText("Easy walk-run")).toBeVisible();
   await replan.getByRole("button", { name: "Move them" }).click();
   await expect(replan.getByRole("button", { name: "Undo" })).toBeVisible();
-  await expect.poll(day).not.toBe(before); // moved to tomorrow's column
+  // Moved to tomorrow's column. On a Sunday the laptop's Monday-to-Sunday week ends today, so tomorrow
+  // is on the next page.
+  const next = new Date(`${before}T12:00:00`);
+  next.setDate(next.getDate() + 1);
+  const tomorrow = [next.getFullYear(), next.getMonth() + 1, next.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  const onNextPage = (await page.locator(`.fc-timegrid-col[data-date="${tomorrow}"]`).count()) === 0;
+  if (onNextPage) {
+    await expect(session).toHaveCount(0);
+    await page.locator(".fc-next-button").click();
+  }
+  await expect.poll(day).toBe(tomorrow);
 
   // 5. Undo puts it back where it was.
   await replan.getByRole("button", { name: "Undo" }).click();
+  if (onNextPage) {
+    await expect(session).toHaveCount(0);
+    await page.locator(".fc-prev-button").click();
+  }
   await expect.poll(day).toBe(before);
 
   expect(api.calls).toEqual(
