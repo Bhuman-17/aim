@@ -64,6 +64,7 @@ def test_standings_say_slightly_behind_with_a_fix(monkeypatch):
     # E044: 30 days in of 60, 38% of the work done in 2-hour sessions
     now = datetime.now(UTC)
     goal = SimpleNamespace(
+        area="exam",
         id=GOAL,
         title="GATE CSE 2027",
         status="planned",

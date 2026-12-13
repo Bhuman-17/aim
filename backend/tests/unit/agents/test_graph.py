@@ -3,6 +3,7 @@ The planning graph end to end with a fake LLM and an in-memory checkpointer (no 
 Each test follows one path through agents/graph.py.
 """
 
+from dataclasses import replace
 from datetime import date, timedelta
 
 from langchain_core.messages import HumanMessage
@@ -11,6 +12,7 @@ from langgraph.types import Command
 
 from app.agents.common import AgentDeps
 from app.agents.critic_agent import DONE_MESSAGE, PLAN_CHECK_MARK
+from app.agents.curriculum_agent import step_minutes
 from app.agents.graph import build_graph
 from app.agents.llm import ModerationResult
 from app.agents.notes_agent import NO_NOTES, NOT_FOUND, cite_pages
@@ -1072,3 +1074,28 @@ def test_plan_my_weekend_is_day_by_day_on_the_coming_weekend_whatever_the_model_
     saturday = TODAY + timedelta(days=(5 - TODAY.weekday()) % 7)
     assert graph.get_state(config).values["answers"]["fixed_date"] == saturday.isoformat()
     assert "ONLY the coming weekend" in llm.last_prompt("CurriculumOutput")
+
+
+def test_a_weekend_planned_on_saturday_evening_is_sunday_only_and_errands_are_minutes():
+    two = STEPS.model_copy(
+        update={
+            "steps": [
+                STEPS.steps[0].model_copy(update={"title": "Book a table", "size": StepSize.SMALL}),
+                STEPS.steps[0].model_copy(update={"title": "Day 1: Brunch and a walk"}),
+                STEPS.steps[0].model_copy(update={"title": "Day 2: Rest"}),
+            ]
+        }
+    )
+    graph, config, llm = run(planner_script(ClarifierOutput=[READY], CurriculumOutput=[two]))
+    saturday = date(2026, 12, 12)
+    config["configurable"]["deps"] = replace(config["configurable"]["deps"], today=saturday, evening=True)
+    plan = interrupt_of(say(graph, config, "plan my weekend"))
+    assert graph.get_state(config).values["answers"]["fixed_date"] == "2026-12-13"
+    assert "Day 2: Rest" not in [s["title"] for s in plan["draft"]["steps"]]
+    assert "plan Sunday only" in llm.last_prompt("CurriculumOutput")
+
+
+def test_trip_errands_are_15_to_60_minutes_and_days_are_not():
+    assert step_minutes(StepSize.SMALL, "Book the hotel", SkillLevel.BEGINNER, errands=True) == 15
+    assert step_minutes(StepSize.MEDIUM, "Compare three stays", SkillLevel.BEGINNER, errands=True) == 30
+    assert step_minutes(StepSize.SMALL, "Revise unit 1", SkillLevel.BEGINNER, errands=False) >= 60

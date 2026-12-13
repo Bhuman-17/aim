@@ -116,15 +116,30 @@ def weeks_of(amount: int, unit: str) -> int:
     return min(MAX_WEEKS, max(1, round(weeks)))
 
 
-def weekend(text: str, today: date) -> tuple[date, date] | None:
+EVENING_HOUR = 18  # from 6 pm a weekend day counts as over
+
+
+def weekend_is_over(text: str, today: date, evening: bool) -> bool:
+    """ "Plan my weekend" said on Sunday evening: nothing is left of it (next weekend is offered)."""
+    match = _WEEKEND.search(text)
+    if not match or _NOT_A_DATE.search(text) or (match["which"] or "").lower() in ("next", "agle", "agla"):
+        return False
+    return evening and today.weekday() == 6
+
+
+def weekend(text: str, today: date, evening: bool = False) -> tuple[date, date] | None:
     """(Saturday, Sunday) of "this weekend", "plan my weekend", "next weekend". Today counts when it is
-    already the weekend. None for "every weekend", "weekend sessions", "a weekend in January"."""
+    already the weekend, but not from 6 pm (`evening`): Saturday evening leaves Sunday, Sunday evening
+    the next weekend. None for "every weekend", "weekend sessions", "a weekend in January"."""
     match = _WEEKEND.search(text)
     if not match or _NOT_A_DATE.search(text):
         return None
     sunday = today + timedelta(days=6 - today.weekday())
     if (match["which"] or "").lower() in ("next", "agle", "agla"):
         sunday += timedelta(days=7)
+    elif evening and today.weekday() >= 5:
+        today += timedelta(days=1)  # Saturday's evening: Sunday is left; Sunday's: the next weekend
+        sunday = today + timedelta(days=6 - today.weekday())
     return max(today, sunday - timedelta(days=1)), sunday
 
 
@@ -136,10 +151,10 @@ _PLAN_WEEKEND = re.compile(
 )
 
 
-def weekend_plan(text: str, today: date) -> tuple[date, date] | None:
+def weekend_plan(text: str, today: date, evening: bool = False) -> tuple[date, date] | None:
     """The two days when the goal IS the weekend ("plan my weekend", "weekend ka plan banao"): a day-by-day
     plan of Saturday and Sunday, never a routine over weeks. None for everything else."""
-    return weekend(text, today) if _PLAN_WEEKEND.search(text) else None
+    return weekend(text, today, evening) if _PLAN_WEEKEND.search(text) else None
 
 
 def _add_months(value: date, months: int) -> date:

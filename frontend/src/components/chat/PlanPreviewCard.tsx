@@ -21,6 +21,7 @@ interface Props {
 }
 
 const hours = (minutes: number) => {
+  if (minutes > 0 && minutes < 60) return `${minutes} min`;
   const h = minutes / 60;
   return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
 };
@@ -36,6 +37,7 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
   const [feedback, setFeedback] = useState("");
   const [photoFailed, setPhotoFailed] = useState(false);
   const share = plan.available_minutes ? Math.min(1, plan.needed_minutes / plan.available_minutes) : 1;
+  const tripDays = new Set((plan.trip_days ?? []).map((d) => d.step_position)); // events, not hours of work
   const feas = plan.feasibility && plan.feasibility.label !== "realistic" ? plan.feasibility : null;
   const links = plan.links ?? [];
 
@@ -73,27 +75,29 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
         {plan.summary && <p className="mt-1 text-sm text-muted">{plan.summary}</p>}
       </header>
 
-      <section aria-label="Time needed">
-        <div className="flex justify-between text-sm">
-          <span>Needs {hours(plan.needed_minutes)}</span>
-          <span className="text-muted">You have {hours(plan.available_minutes)} free</span>
-        </div>
-        <div className="mt-1 h-2 overflow-hidden rounded-full bg-routine" role="presentation">
-          <div className={`h-full ${plan.fits ? "bg-success" : "bg-care-ink"}`} style={{ width: `${share * 100}%` }} />
-        </div>
-        {plan.fits ? (
-          <p className="mt-2 rounded-lg bg-success-soft px-3 py-2 text-sm text-success-ink">Fits in your free time.</p>
-        ) : (
-          <div className="mt-2 rounded-lg bg-care px-3 py-2 text-sm text-care-ink">
-            <p>Doesn't fit: {hours(plan.leftover_minutes)} won't get booked. You could:</p>
-            <ul className="ml-5 list-disc">
-              {plan.options.map((o) => (
-                <li key={o}>{OPTION_TEXT[o] ?? o}</li>
-              ))}
-            </ul>
+      {plan.needed_minutes > 0 && (
+        <section aria-label="Time needed">
+          <div className="flex justify-between text-sm">
+            <span>Needs {hours(plan.needed_minutes)}</span>
+            <span className="text-muted">You have {hours(plan.available_minutes)} free</span>
           </div>
-        )}
-      </section>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-routine" role="presentation">
+            <div className={`h-full ${plan.fits ? "bg-success" : "bg-care-ink"}`} style={{ width: `${share * 100}%` }} />
+          </div>
+          {plan.fits ? (
+            <p className="mt-2 rounded-lg bg-success-soft px-3 py-2 text-sm text-success-ink">Fits in your free time.</p>
+          ) : (
+            <div className="mt-2 rounded-lg bg-care px-3 py-2 text-sm text-care-ink">
+              <p>Doesn't fit: {hours(plan.leftover_minutes)} won't get booked. You could:</p>
+              <ul className="ml-5 list-disc">
+                {plan.options.map((o) => (
+                  <li key={o}>{OPTION_TEXT[o] ?? o}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       {feas && (
         <section aria-label="Is it realistic?" className="rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning-ink">
@@ -128,7 +132,7 @@ export function PlanPreviewCard({ plan, disabled, onApprove, onChange }: Props) 
               </p>
               <p className="text-sm text-muted">{s.description}</p>
               <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
-                {plan.plan_shape !== "routine" && <span>{hours(s.est_minutes)}</span>}
+                {plan.plan_shape !== "routine" && <span>{tripDays.has(s.position) ? "Whole day" : hours(s.est_minutes)}</span>}
                 {s.latest_by && <span>by {formatDay(s.latest_by)}</span>}
                 {s.source_ref?.kind === "document" ? (
                   <NoteCitation className="text-accent-ink" documentId={s.source_ref.document_id} page={s.source_ref.page}>

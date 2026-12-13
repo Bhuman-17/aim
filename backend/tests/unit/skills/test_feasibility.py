@@ -14,7 +14,8 @@ END = NOW + timedelta(days=10)
 
 def test_time_label():
     assert time_label(needed=600, available=1000, leftover=0) == "realistic"
-    assert time_label(needed=900, available=1000, leftover=0) == "at_risk"  # 10% spare
+    assert time_label(needed=900, available=1000, leftover=0) == "realistic"  # it fits: no risk
+    assert time_label(needed=0, available=0, leftover=0) == "realistic"  # events only, no work
     assert time_label(needed=7200, available=1800, leftover=5400) == "unrealistic"
 
 
@@ -77,3 +78,10 @@ def test_a_clash_is_named_and_makes_the_plan_at_risk():
         300, 3000, 0, now, now + timedelta(days=40), clashes=["Clash: your mock is every Saturday."]
     )
     assert result.label == "at_risk" and result.reasons[0].startswith("Clash:")
+
+
+def test_needs_0_h_is_never_shown_with_at_risk():
+    """Production, 12 Dec 2026: "plan my weekend" said "Needs 0 h" and "This is at risk" together."""
+    busy = {date(2026, 12, 12): 1440, date(2026, 12, 13): 1440}
+    out = assess(0, 0, 0, NOW, END, scope_label="at_risk", scope_reason="Tight.", busy_minutes_by_day=busy)
+    assert (out.label, out.reasons, out.wellbeing) == ("realistic", [], None)

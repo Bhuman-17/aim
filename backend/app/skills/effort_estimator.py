@@ -58,6 +58,15 @@ def estimate_step_minutes(
     return round_to_quarter_hour(raw)
 
 
+# Trip and stay preparation is errands (book, check, pack), not study: minutes whatever the skill level.
+ERRAND_MINUTES = {StepSize.SMALL: 15, StepSize.MEDIUM: 30, StepSize.LARGE: 60}
+
+
+def errand_minutes(size: StepSize) -> int:
+    """Minutes for one trip errand ("Book the hotel" = 15 to 30, a visa application up to 60)."""
+    return ERRAND_MINUTES[size]
+
+
 def calibration_from_history(estimated_minutes: list[int], actual_minutes: list[int]) -> float:
     """Ratio of total actual to total estimated time for past sessions; 1.0 if there is no history."""
     if len(estimated_minutes) != len(actual_minutes):

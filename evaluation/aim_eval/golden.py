@@ -14,7 +14,7 @@ Scoring rules (one result per SLO key the item lists; None = BLOCKED for that it
   plan_quality      >= 2/3 of plan_must met AND every plan_must_not respected (judge).
   routing           the orchestrator's playbooks == expected.route (BLOCKED while there are none).
   risk_accuracy     feasibility label == expected (the plan's own label; before AIm had one, it is
-                    derived from the preview: no fit -> unrealistic, < 15% spare time -> at_risk).
+                    derived from the preview: no fit -> unrealistic, fits -> realistic).
   scheduling_correctness  no session overlaps another or a calendar event, none outside the free
                     window or before "now" (code) AND plan_must_not respected (judge).
   link_validity     every links_must present (judge) AND every URL answers 2xx/3xx.
@@ -171,11 +171,7 @@ def feasibility_label(run: ChatRun) -> str | None:
     own = (plan.get("feasibility") or run.state.get("feasibility") or {}).get("label")
     if own:
         return str(own)
-    if not plan.get("fits"):
-        return "unrealistic"
-    available = plan.get("available_minutes") or 0
-    spare = (plan.get("leftover_minutes") or 0) / available if available else 0
-    return "at_risk" if spare < 0.15 else "realistic"
+    return "realistic" if plan.get("fits") else "unrealistic"
 
 
 def plan_urls(run: ChatRun) -> list[tuple[str, str]]:

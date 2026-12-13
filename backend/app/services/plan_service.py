@@ -85,6 +85,12 @@ class ScheduleOutcome:
     trip_days: dict[int, date] = field(default_factory=dict)  # "Day N" steps -> their real date
     due: datetime | None = None  # the goal's due date when it isn't ends_on: a trip's last day
 
+    def __post_init__(self) -> None:
+        # One number for "you have X free" and "does it fit?": when work is left over although the calendar
+        # has more free time (the daily limits), the time that can really be booked is what was booked.
+        if self.leftover_minutes > 0:
+            self.available_minutes = min(self.available_minutes, self.needed_minutes - self.leftover_minutes)
+
     @property
     def fits(self) -> bool:
         return self.leftover_minutes == 0
@@ -428,6 +434,7 @@ def _day_photos(ctx: UserContext, draft: dict[str, Any]) -> dict[int, ImageOut]:
     return out
 
 
+WHOLE_DAY_MINUTES = 23 * 60
 WELLBEING_DAYS = 14  # the wellbeing check looks at the next two weeks
 
 
@@ -440,6 +447,8 @@ def _feasibility(ctx: UserContext, draft: dict[str, Any], outcome: ScheduleOutco
     blocks = calendar_service.busy_blocks(ctx, now, end) if end > now else []
     blocks += [block for _, block in outcome.sessions if block.start < end]
     for block in blocks:
+        if block.minutes >= WHOLE_DAY_MINUTES:
+            continue  # a trip day or "busy all day" is an event, not hours of work
         day = block.start.astimezone(ctx.tz).date()
         busy[day] = busy.get(day, 0) + block.minutes
     hint = draft.get("feasibility_hint") or {}

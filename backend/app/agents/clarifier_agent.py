@@ -81,7 +81,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         )
         out = deps.llm.structured(Tier.SMART, ClarifierOutput, system, conversation(state))
         shape = Shape(out.plan_shape)
-        the_weekend = weekend_plan(user_text(state, last=1), deps.today)
+        the_weekend = weekend_plan(user_text(state, last=1), deps.today, deps.evening)
         if the_weekend:  # the model called it a routine and spread it over a week (DEV, 12 Dec 2026)
             shape = Shape.ITINERARY
         said = {f.key.strip()[:40]: f.value.strip()[:200] for f in out.extracted if f.key.strip()}
@@ -95,6 +95,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
             extracted,
             fixed_defaults(playbooks),
             [str(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)],
+            evening=deps.evening,
         )
         for key, value in filled.answers.items():  # never overwrite what the user answered
             answers.setdefault(key, value)
@@ -102,7 +103,7 @@ def clarify(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         defaults_used = {
             k: v
             for k, v in fixed_defaults(playbooks).items()
-            if answers.get(k) == v and stated.get(k) in (None, "")
+            if not the_weekend and answers.get(k) == v and stated.get(k) in (None, "")
         }
         defaults_used.update({k: v for k, v in filled.assumed.items() if answers.get(k) == v})
         first = [question_dict(q) for q in filled.questions]

@@ -52,7 +52,7 @@ from app.skills.care_rules import (
     saving_facts,
     with_clearance_step,
 )
-from app.skills.effort_estimator import SkillLevel, estimate_step_minutes
+from app.skills.effort_estimator import SkillLevel, StepSize, errand_minutes, estimate_step_minutes
 from app.skills.life_areas import area_for
 from app.skills.link_builder import (
     fill_query,
@@ -76,6 +76,7 @@ from app.skills.plan_inputs import (
 from app.skills.stay_rules import hotel_name_links, hotel_query, is_stay, names_rule, real_names
 from app.skills.time_preference import daily_minutes, session_minutes, start_from, weekly_minutes, window_from
 from app.skills.trip_budget import BudgetNote, budget_note
+from app.skills.trip_extras import day_number
 from app.skills.weekly_clashes import weekly_clashes
 
 logger = logging.getLogger(__name__)
@@ -334,6 +335,21 @@ WEEKEND_RULE = (
 )
 
 
+def weekend_days(answers: dict[str, str]) -> int:
+    """How many days this weekend plan has: 1 when it starts on Sunday (asked late on Saturday)."""
+    try:
+        return 1 if date.fromisoformat(answers.get("fixed_date", "")[:10]).weekday() == 6 else 2
+    except ValueError:
+        return 2
+
+
+def step_minutes(size: StepSize, title: str, level: SkillLevel, errands: bool) -> int:
+    """A trip's preparation is errands (minutes, not hours); everything else is sized as work."""
+    if errands and day_number(title) is None:
+        return errand_minutes(size)
+    return estimate_step_minutes(size, level)
+
+
 def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     deps = deps_from(config)
     sources = state.get("sources", [])
@@ -359,6 +375,8 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     )
     if state.get("weekend_only"):
         system += WEEKEND_RULE
+        if weekend_days(state.get("answers", {})) == 1:
+            system += " Saturday is over: plan Sunday only, as Day 1."
     if stay_goal(state):
         system += names_rule(state.get("hotels") or [])
     system += voice(deps)  # the summary is read by the user
@@ -369,6 +387,11 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     answers = state.get("answers", {})
     level = _level(answers)
 
+    area = area_for(out.domain, state.get("playbooks") or [], out.title)
+    errands = area == "travel" and shape in (Shape.ITINERARY, Shape.COUNTDOWN)
+    if state.get("weekend_only"):
+        days = weekend_days(answers)
+        out.steps = [s for s in out.steps if (day_number(s.title) or 0) <= days]
     steps = []
     for position, step in enumerate(out.steps, start=1):
         index = step.source_index
@@ -382,7 +405,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
                 "lead_time": step.lead_time.value,
                 "prereq_positions": sorted({p for p in step.prereq_positions if 1 <= p < position}),
                 "optional": step.optional,
-                "est_minutes": estimate_step_minutes(step.size, level),
+                "est_minutes": step_minutes(step.size, step.title, level, errands),
                 "source_ref": source_ref(source) if source else None,
             }
         )
@@ -394,7 +417,7 @@ def build_steps(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         "steps": steps,
         **plan_extras(state, sources, deps.memory),
         **care_extras(state, deps.today, deps.memory),
-        "area": area_for(out.domain, state.get("playbooks") or [], out.title),
+        "area": area,
         **time_extras(state, shape, deps.today, deps.memory),
     }
     draft = keep_passing_steps(draft, state.get("revision_keep"))

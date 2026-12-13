@@ -103,3 +103,14 @@ def test_rule_5_never_makes_a_short_countdown_impossible():
     assert result.schedule.fits
     for s in result.schedule.sessions:
         assert s.block.end <= result.latest_by[s.step_id]
+
+
+def test_rule_6_a_missed_latest_by_date_is_booked_later_when_there_is_time_before_the_fixed_date():
+    """Production, 12 Dec 2026: "1 h won't get booked" with 51 h free: the task's own window was busy."""
+    start = datetime(2026, 12, 12, 8)
+    fixed = start + timedelta(days=20)
+    late = start + timedelta(days=15)  # the only free time comes after the early task's latest-by date
+    free = [TimeBlock(late, late + timedelta(hours=6))]
+    result = plan_countdown([task("a", LeadTime.EARLY)], free, SchedulingRules(), start, fixed)
+    assert result.schedule.leftover_minutes == 0
+    assert all(s.block.end <= result.latest_by["a"] <= fixed for s in result.schedule.sessions)

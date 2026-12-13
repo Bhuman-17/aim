@@ -19,6 +19,8 @@ Rules it guarantees (each one has a test):
      waits for the "middle" due date, "final" for the "late" one), so a final fitting is never booked
      months ahead; "early" and "middle" work may start at once. It always leaves at least a day
      before the task's own due date, so a short countdown still fits.
+  6. The latest-by dates are advice, the fixed date is the limit: work that can't be booked by its own date
+     although there is free time later is booked later, up to the day before the fixed date.
 """
 
 from __future__ import annotations
@@ -110,4 +112,15 @@ def plan_countdown(
         )
         for t in tasks
     ]
-    return CountdownResult(schedule=schedule_steps(steps, free_slots, rules, fixed_date), latest_by=latest)
+    schedule = schedule_steps(steps, free_slots, rules, fixed_date)
+    if schedule.leftover_minutes:
+        # Rule 6: the same order again, up to the day before the fixed date
+        relaxed = schedule_steps(
+            [StepToSchedule(t.step_id, t.title, t.minutes) for t in tasks], free_slots, rules, fixed_date
+        )
+        if relaxed.leftover_minutes < schedule.leftover_minutes:
+            last = max(start, fixed_date - timedelta(days=MIN_DAYS_BEFORE))
+            ends = {s.step_id: s.block.end for s in relaxed.sessions}  # the step's last session
+            latest = {k: max(due, last, ends.get(k, due)) for k, due in latest.items()}
+            schedule = relaxed
+    return CountdownResult(schedule=schedule, latest_by=latest)
