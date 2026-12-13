@@ -1,5 +1,9 @@
 ![AIm: your AI planning buddy](docs/media/aim_banner.png)
 
+[![Watch the AIm technical demo (1 min)](docs/media/aim_demo_thumb.png)](docs/media/AIm_README_demo.mp4)
+
+*▶ 1-minute technical demo: architecture, agents, re-planning, RAG with page citations, safety and SLOs.*
+
 **One message in, a checked plan on your calendar out.** Tell AIm a goal in plain words, in English or Hinglish. It asks
 only the questions it needs, builds a plan with a source for every step, fits it into your real week, and re-plans
 when life changes. A team of AI agents does the thinking; tested Python and SQL do every number.
@@ -39,6 +43,7 @@ when life changes. A team of AI agents does the thinking; tested Python and SQL 
 |---|---|
 | Web app (Vercel) | https://aim-six-psi.vercel.app |
 | API health (Render) | https://aim-api-qu7c.onrender.com/api/v1/health |
+| Demo video (1 min) | [docs/media/AIm_README_demo.mp4](docs/media/AIm_README_demo.mp4) |
 | Architecture write-up | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · case study: [docs/CASE_STUDY.md](docs/CASE_STUDY.md) |
 
 Sign-in is through **Auth0** (RS256 tokens, checked on every API call:
