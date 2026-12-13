@@ -496,18 +496,20 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
 - When only `e2e/phone-states.spec.ts` is run, one Chromium test sometimes hangs on its first page
   load (no request leaves the browser). It passes alone and in the full suite (`npm run e2e`, qa.sh).
 
-### Seen on production while taking the screenshots (open)
+### Fix run live13 (13 Dec 2026)
 
-- P2: a hotel plan said "Doesn't fit: 1 h won't get booked" while 51 h were free (a step's latest-by date is the cause
-  to check); the same card says "up to 24 h booked" because a trip's whole-day entries count as work.
-- P3: "Plan my weekend" late on Saturday still plans that Saturday, shows "Needs 0 h", "This is at risk" and "a missed
-  week", and its assumption chips say "Plan length (weeks): 1" and "Sessions a week: 7".
-- P3: the Today card lists areas in lower case ("travel, fitness"); a trip's progress chart forecasts a finish after the
-  trip, because whole trip days have no sessions.
+- Trip and hotel plans: trip days are whole-day events, errands take 15 to 60 minutes, a task that misses its own
+  latest-by date is booked later (before the fixed date), and "you have" and "fits" use one number.
+- "At risk" because of time only when the work does not fit; a plan with no work shows neither "Needs 0 h" nor a risk.
+- Weekend: from 6 pm on Saturday only Sunday is planned; on Sunday evening AIm offers next weekend.
+- Today card: area names start with a capital. A trip's forecast stays inside the trip, otherwise "At risk" and a fix.
+- QA: 993 unit, 103 database, 198 frontend and 127 browser tests passed. One browser test (`main-flow`, laptop)
+  failed because it runs on a Sunday and "tomorrow" is on the next week page; the test was fixed and passes on both
+  devices (that file re-run alone, not the whole suite). gitleaks found no leaks.
+- Checked with the real model on DEV: a hotel plan (four 15-minute errands, all booked) and a weekend plan.
 
 ### Next action
 
-`main` = de3403a is live on Render and Vercel, smoke 21/21. The showcase account was re-seeded (trip 22 to 24 Dec) and
-the screenshots, README and `docs/DEMO_SCRIPT.md` are on `docs/launch`, waiting for review. **Owner:** review and merge
-`docs/launch`; ask the Library questions on production; Tavily credits return on 1 Jan (Exa covers until then).
-**Then:** the open items above, and plan quality (69.2 → 80).
+`fix/live13` and `docs/launch` are merged into `main`. **Owner:** ask the Library questions on production; Tavily
+credits return on 1 Jan (Exa covers until then). **Then:** retake screenshots 02 and 06 (they show the old cards), and
+plan quality (69.2 → 80).
