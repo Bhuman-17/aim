@@ -83,6 +83,7 @@ from app.services import (
 from app.skills import busy_time
 from app.skills.fact_display import proper_value
 from app.skills.trace_mask import mask_for_tracing
+from app.skills.typed_answers import EVENING_HOUR
 
 logger = logging.getLogger(__name__)
 
@@ -223,6 +224,7 @@ def _run(
                 llm=MeteredGateway(gateway(), budget, user_id),
                 search=search(),
                 today=ctx.now().date(),
+                evening=ctx.now().hour >= EVENING_HOUR,
                 preferences_note=_prefs(ctx),
                 profile_note=profile_note(ctx, memory),
                 memory=memory,

@@ -103,6 +103,7 @@ class AgentDeps:
     insights: InsightsLookup | None = None  # the user's own progress numbers (allow-listed SQL)
     links: LinkLookup | None = None  # drops dead search links (None in tests: no network)
     replanner: ChatReplanner | None = None  # clear my day / missed days / a busy time (None in most tests)
+    evening: bool = False  # it is 6 pm or later for the user: today is nearly over
     first_name: str = ""  # what the user asked to be called (users.display_name), for the voice
 
 

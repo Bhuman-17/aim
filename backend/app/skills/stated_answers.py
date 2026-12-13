@@ -41,7 +41,7 @@ from app.skills.plan_inputs import (
     Shape,
     scheduling_shape,
 )
-from app.skills.typed_answers import weekend, weeks_of
+from app.skills.typed_answers import weekend, weekend_is_over, weeks_of
 
 LEVELS = ("beginner", "intermediate", "advanced")
 DEFAULT_LEVEL = "intermediate"  # used when a playbook does not need the question (e.g. a habit)
@@ -323,6 +323,7 @@ def prefill(
     extracted: dict[str, str] | None = None,
     defaults: dict[str, str] | None = None,
     texts: list[str] | None = None,
+    evening: bool = False,
 ) -> Prefill:
     """Answers for the fixed questions from what was said; defaults (a playbook's, e.g. a habit's
     first 4 weeks) fill only what the user did not say."""
@@ -348,7 +349,21 @@ def prefill(
     end = _date(stated.get("end_date"))  # type: ignore[arg-type]
     # "plan my weekend", "this weekend": the coming Saturday and Sunday, today when it is the weekend.
     # For a day-by-day plan the words win over the model's date; elsewhere they only fill a missing one.
-    days_off = next((w for w in (weekend(t, today) for t in reversed(texts or [])) if w), None)
+    days_off = next((w for w in (weekend(t, today, evening) for t in reversed(texts or [])) if w), None)
+    over = weekend_is_over((texts or [""])[-1], today, evening)
+    if days_off and over and (shape == Shape.ITINERARY or start is None):
+        pick = days_off[1] if shape == Shape.EFFORT else days_off[0]
+        later = pick + timedelta(days=7)
+        ask = (
+            "This weekend is as good as over, so rest up tonight. Shall I plan next weekend instead "
+            f"({_day(days_off[0])} and {_day(days_off[1])})?"
+        )
+        yes = Option(f"Yes, {_day(pick)}", pick.isoformat())
+        out.questions.append(
+            Question(date_id, ask, QuestionKind.DATE, [yes, Option(_day(later), later.isoformat())])
+        )
+        start = end = days_off = None
+        out.assumed.pop(date_id, None)
     if days_off and (shape == Shape.ITINERARY or start is None):
         start, end = (days_off[1], None) if shape == Shape.EFFORT else days_off
         tonight = start == today

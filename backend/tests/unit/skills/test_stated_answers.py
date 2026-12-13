@@ -230,3 +230,18 @@ def test_plan_my_weekend_starts_on_the_coming_saturday():
 
 def test_one_month_of_a_routine_is_four_weeks():
     assert prefill(Shape.ROUTINE, {"in_months": 1}, TODAY).answers["weeks"] == "4"
+
+
+def test_this_weekend_asked_in_the_evening():
+    """From 6 pm on Saturday only Sunday is left; on Sunday evening next weekend is offered, kindly."""
+    saturday, sunday, said = date(2026, 12, 12), date(2026, 12, 13), ["plan my weekend"]
+    late = prefill(Shape.ITINERARY, {}, saturday, texts=said, evening=True)
+    assert (late.answers["fixed_date"], late.answers["end_date"]) == ("2026-12-13", "2026-12-13")
+    over = prefill(Shape.ITINERARY, {"date": "2026-12-13"}, sunday, texts=said, evening=True)
+    assert "fixed_date" not in over.answers
+    assert "next weekend" in over.questions[0].text
+    assert [o.value for o in over.questions[0].options] == ["2026-12-19", "2026-12-26"]
+    still = prefill(Shape.ITINERARY, {}, sunday, texts=said)  # Sunday morning: today counts
+    assert still.answers["fixed_date"] == "2026-12-13"
+    asked_next = prefill(Shape.ITINERARY, {}, sunday, texts=["plan my next weekend"], evening=True)
+    assert asked_next.answers["fixed_date"] == "2026-12-19"
