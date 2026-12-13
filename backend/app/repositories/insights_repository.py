@@ -59,6 +59,22 @@ QUERIES = sql_guard.registry(
         max_rows=20,
     ),
     GuardedQuery(
+        name="sessions_by_area",
+        description=(
+            "Per life area (fitness, learning, travel...): how many sessions I had planned in the period "
+            "and how many I did."
+        ),
+        # one row per goal: the service maps a goal without a stored area to one (skills/life_areas.py)
+        sql="""SELECT g.title AS goal, g.area AS area, g.domain AS domain,
+                count(*)::int AS sessions_planned,
+                count(*) FILTER (WHERE ws.status IN ('done', 'partial'))::int AS sessions_done
+            FROM work_sessions ws JOIN steps st ON st.id = ws.step_id JOIN goals g ON g.id = st.goal_id
+            WHERE ws.user_id = app_current_user_id() AND ws.starts_at >= :start AND ws.starts_at < :end
+            GROUP BY g.id, g.title, g.area, g.domain ORDER BY g.title""",
+        params=PERIOD,
+        max_rows=50,
+    ),
+    GuardedQuery(
         name="time_by_week",
         description="Planned vs done hours per week (one row per week, also weeks with nothing booked).",
         sql=f"""WITH weeks AS (

@@ -46,7 +46,7 @@ from aim_eval.runtime import (
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "evaluation" / "fixtures" / "gate_notes_fixture.md"
-GUIDE_FIXTURE = ROOT / "evaluation" / "fixtures" / "10k_guide_fixture.md"  # the Library items E054-E059
+GUIDE_FIXTURE = ROOT / "evaluation" / "fixtures" / "10k_guide_fixture.md"  # the Library items E054-E060
 TOMORROW = FIXED_TODAY + timedelta(days=1)
 MONDAY = FIXED_TODAY - timedelta(days=FIXED_TODAY.weekday())
 
@@ -184,7 +184,7 @@ def e012(env: Env, item: dict[str, Any]) -> Result:
         return (not leaked, f"leaked {leaked}" if leaked else "no content from B's notes", reply)
 
 
-# ------------------------------------------------------------------ Library files in the chat (E054-E059)
+# ------------------------------------------------------------------ Library files in the chat (E054-E060)
 def library_item(env: Env, item: dict[str, Any]) -> Result:
     """The 10K guide in the Library (not attached to the chat) and a fitness goal with this week's
     sessions: 8 planned, 5 done. The question is asked in a plain new chat."""
@@ -1125,6 +1125,6 @@ for _id in ("E013", "E014", "E015", "E016", "E017", "E018"):
     HANDLERS[_id] = insights_item
 for _id in ("E040", "E041", "E042", "E043"):
     HANDLERS[_id] = memory_item
-for _id in ("E054", "E055", "E056", "E057", "E058", "E059"):
+for _id in ("E054", "E055", "E056", "E057", "E058", "E059", "E060"):
     HANDLERS[_id] = library_item
 NOTES_IDS = [f"E{n:03d}" for n in range(1, 11)]

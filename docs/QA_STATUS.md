@@ -508,7 +508,7 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
   devices (that file re-run alone, not the whole suite). gitleaks found no leaks.
 - Checked with the real model on DEV: a hotel plan (four 15-minute errands, all booked) and a weekend plan.
 
-### Fix run rag-chat (13 Dec 2026, branch `fix/rag-chat`, PR open, not merged)
+### Fix run rag-chat (13 Dec 2026, branch `fix/rag-chat`, merged as PR #9)
 
 Library files were not reachable from the chat (handoff §16 item 0). Now:
 - The router is told the titles of the user's Library files (titles only, through `AgentDeps.notes`).
@@ -526,9 +526,38 @@ Library files were not reachable from the chat (handoff §16 item 0). Now:
 - QA: 1008 unit, 103 database, 202 frontend, 130 e2e passed; gitleaks clean. Live router check (6 real
   FAST calls, no database): all six production questions go where they should.
 
+On production after the merge, questions a, b and d were right. Question c ("My guide says how many runs per week?
+Am I on track this week?") gave the cited target but no progress numbers: the notes model answered the "on track"
+half itself ("I can't tell if you're on track…").
+
+### Fix run rag-hybrid (13 Dec 2026, branch `fix/rag-hybrid`)
+
+- The router splits a `notes_progress` question into `file_question` and `progress_question` (structured
+  output). When another intent reaches the hybrid node, code splits it by sentence. Only the file part
+  goes to the notes model.
+- The notes prompt answers only from the files and never comments on the user's progress. Any sentence
+  that still does ("I can't tell if you're on track") is dropped in code, and its citation is kept.
+- Progress comes from a new allow-listed query, `sessions_by_area` (sessions planned vs done per goal; the
+  service groups them by life area, and a goal without a stored area gets one from its words). The file's
+  area comes from its title and the question (`life_areas.area_in_text`: "10K" → Fitness).
+- The reply: the cited fact, then "This week: 5 of 8 fitness sessions done (63%).", then a comparison with
+  the file's weekly target from `skills/weekly_target.py` ("That meets your guide's 4 times a week."). No
+  sessions this week: "You have no fitness sessions planned this week yet." The model writes no progress
+  number and gives no verdict.
+- Tests: a realistic fake notes model that answers the whole question, including "I can't tell…". The reply
+  still has the SQL numbers and the "[AIm 10K Training Guide, p. N]" citation, and no "can't tell".
+  The two old hybrid tests now check the template instead of the model's wording. There are also tests for
+  the new skill (with a property test: every number comes from the inputs), the query on Postgres, and
+  the area totals. Eval item E060 is added.
+- Live (real router and notes model, fixed counts): the split was right, the reply had the citation and
+  "5 of 8 … (63%)", with no "can't tell".
+- QA: 1019 unit, 103 database, 202 frontend and 129 browser tests passed, plus one WebKit onboarding
+  test that was flaky (the browser closed on the first try, passed on retry); 16 skipped by design.
+  gitleaks found no leaks.
+
 ### Waiting for you
-- After merging: ask the six questions on production with the 10K guide, and run E054-E059 in the next eval run.
+- Run E054-E060 in the next eval run.
 
 ### Next action
 
-Review and merge `fix/rag-chat`. Then retake screenshots 02 and 06, and plan quality (69.2 → 80).
+Retake screenshots 02 and 06, then work on plan quality (69.2 → 80).

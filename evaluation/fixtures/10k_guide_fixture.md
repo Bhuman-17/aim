@@ -2,7 +2,7 @@
 
 Turn this file into a 3-page PDF: each "=== Page N ===" section on its own page, in this order, so page
 numbers are known. Upload it to the test user's Library as "AIm_10K_Training_Guide.pdf" (not attached to a
-chat) before running the Library items (E054-E059) in aim_eval_v1.jsonl. Also used by
+chat) before running the Library items (E054-E060) in aim_eval_v1.jsonl. Also used by
 backend/tests/unit/agents/test_rag_chat.py.
 
 === Page 1 ===

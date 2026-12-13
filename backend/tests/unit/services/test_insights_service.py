@@ -25,6 +25,19 @@ def test_minutes_text():
     assert [minutes_text(m) for m in (0, 45, 60, 200)] == ["0 min", "45 min", "1 h", "3 h 20 min"]
 
 
+def test_sessions_by_area_counts_per_area_and_names_goals_without_one():
+    rows = [
+        {"goal": "Run my first 10K", "area": None, "domain": None, "sessions_planned": 5, "sessions_done": 3},
+        {"goal": "Gym", "area": "fitness", "domain": "fitness", "sessions_planned": 3, "sessions_done": 2},
+        {"goal": "GATE", "area": "learning", "domain": "exam", "sessions_planned": 4, "sessions_done": 1},
+    ]
+    assert insights_service.area_totals(rows) == {"learning": (4, 1), "fitness": (8, 5)}
+    assert facts_for("sessions_by_area", rows, False, IST) == [
+        "Learning: 1 of 4 sessions done (25%)",
+        "Fitness: 5 of 8 sessions done (63%)",
+    ]
+
+
 def test_facts_for_each_query():
     assert facts_for(
         "time_done",
@@ -115,3 +128,26 @@ def test_ask_box_refuses_sql_before_any_model_call(env):
     with pytest.raises(ValidationFailedError):
         insights_service.ask(env.open_ctx, "SELECT * FROM goals; DROP TABLE users;", lambda: llm, FakeSearch)
     assert llm.calls == []
+
+
+def test_area_sessions_uses_the_guarded_query_and_the_users_area_names(monkeypatch):
+    rows = [
+        {"goal": "10K", "area": "fitness", "domain": "fitness", "sessions_planned": 8, "sessions_done": 5}
+    ]
+    runs = []
+
+    def run_query(db, name, start, end, zone):
+        runs.append(name)
+        return GuardedResult(rows, False)
+
+    monkeypatch.setattr(insights_service.insights_repository, "run_query", run_query)
+    prefs = SimpleNamespace(area_names={"fitness": "Running"})
+    monkeypatch.setattr(insights_service.user_repository, "get_preferences", lambda db, uid: prefs)
+
+    @contextmanager
+    def open_ctx():
+        yield UserContext(db=None, user_id=USER)  # type: ignore[arg-type]
+
+    got = insights_service.InsightsRunner(open_ctx).area_sessions("this_week")
+    assert runs == ["sessions_by_area"]
+    assert [(a.area, a.name, a.planned, a.done) for a in got] == [("fitness", "Running", 8, 5)]

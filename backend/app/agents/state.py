@@ -44,6 +44,8 @@ class PilotState(TypedDict, total=False):
     document_ids: list[str]  # notes (PDFs) attached to this conversation
     ask_files: bool  # asked from the Library's "Ask your files" box: answer from the files
     library_files: list[str]  # the titles of the user's uploaded files (set by the router)
+    file_question: str  # notes_progress: the part the files answer (split by the router)
+    progress_question: str  # notes_progress: the part about the user's own progress
     notes_missed: bool  # a chat question tried on the files found nothing: the normal chat answers
     # Safety Gate
     verdict: str  # allow | allow_with_care | clarify | refuse | support

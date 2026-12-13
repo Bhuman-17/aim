@@ -85,11 +85,24 @@ class ChatReplanner(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class AreaSessions:
+    """One life area's sessions in a period, counted by the database (insights "sessions_by_area")."""
+
+    area: str  # office | learning | travel | fitness | family | personal
+    name: str  # what the user calls it ("Fitness", or their rename)
+    planned: int
+    done: int  # done or partly done
+
+
 class InsightsLookup(Protocol):
     """Runs ONE allow-listed progress query for the asking user (services/insights_service.py)."""
 
     def describe(self) -> list[tuple[str, str]]: ...
     def run(self, query: str, period: str) -> InsightFacts: ...
+    def area_sessions(self, period: str) -> list[AreaSessions]:
+        """Sessions planned and done per life area in the period (only areas with sessions)."""
+        ...
 
 
 @dataclass(frozen=True)

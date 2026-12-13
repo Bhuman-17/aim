@@ -92,6 +92,19 @@ class RouterDecision(BaseModel):
     replan_kind: Literal["clear_today", "missed"] | None = Field(
         default=None, description="intent replan: clear the rest of today, or re-spread missed sessions"
     )
+    file_question: str = Field(
+        default="",
+        description=(
+            "intent notes_progress only: the part their files answer, as its own question, e.g. "
+            "'How many runs per week does my guide say?'"
+        ),
+    )
+    progress_question: str = Field(
+        default="",
+        description=(
+            "intent notes_progress only: the part about their own progress, e.g. 'Am I on track this week?'"
+        ),
+    )
 
 
 class ClarifierQuestion(BaseModel):
@@ -241,6 +254,7 @@ InsightQuery = Literal[
     "missed_sessions",
     "steps_status",
     "upcoming_sessions",
+    "sessions_by_area",
     "time_by_week",
     "pace",
     "none",
