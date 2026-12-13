@@ -10,6 +10,8 @@ Tested in: tests/unit/agents/test_graph.py (fake LLM + in-memory checkpointer)
                router --chat, edit_plan, ...--> conversation -> END
                  |    \--edit_plan, this chat has a plan--> start_edit -> curriculum (revise it)
                  |    \--notes_question--> notes (answer from the user's PDFs, cites pages) -> END
+                 |    \--chat question + Library files--> notes --nothing relevant--> conversation
+                 |    \--notes_progress--> file_progress (cited file fact + progress numbers) -> END
                  |    \--quick_event--> busy ("busy tomorrow 9-7": calendar event + proposed moves) -> END
                  |    \--replan--> replan ("clear my day" / "I missed two days": proposed moves) -> END
                  |    \--progress_question--> insights (allow-listed SQL, numbers from the DB) -> END
@@ -44,6 +46,7 @@ from app.agents import (
     conversation_agent,
     critic_agent,
     curriculum_agent,
+    file_progress_agent,
     insights_agent,
     notes_agent,
     replan_agent,
@@ -63,17 +66,28 @@ def _after_router(state: PilotState) -> str:
         return "start_edit"  # this chat already made a plan: change it, don't start a new goal
     if intent == "new_goal":
         return "conversation" if state.get("playbooks") == ["clarify"] else "clarifier"
-    if (
-        intent == "chat"
-        and state.get("document_ids")
-        and notes_agent.is_question(notes_agent.last_user_text(state))
-    ):
-        return "notes"  # a question asked with PDFs attached is answered from them, with pages
     if intent == "quick_event":
         return "busy"  # "busy tomorrow 9 to 7": into the calendar, clashing sessions re-planned
+    text = notes_agent.last_user_text(state)
+    files = state.get("library_files") or []
+    if intent == "notes_progress" or (
+        intent in ("chat", "notes_question", "progress_question")
+        and files
+        and notes_agent.mentions_files(text, files)
+        and notes_agent.asks_progress(text)
+    ):
+        return "file_progress" if files else "insights"  # "my guide says 4 runs a week: am I on track?"
+    if intent == "chat" and (
+        state.get("ask_files") or (notes_agent.is_question(text) and (state.get("document_ids") or files))
+    ):
+        return "notes"  # tried on the user's files first; nothing relevant -> the normal chat
     return {"notes_question": "notes", "progress_question": "insights", "replan": "replan"}.get(
         intent or "", "conversation"
     )
+
+
+def _after_notes(state: PilotState) -> str:
+    return "conversation" if state.get("notes_missed") else END
 
 
 def _after_clarifier(state: PilotState) -> str:
@@ -117,6 +131,7 @@ def build_graph(
     graph.add_node("replan", replan_agent.replan)
     graph.add_node("busy", busy_agent.add_busy)
     graph.add_node("insights", insights_agent.answer)
+    graph.add_node("file_progress", file_progress_agent.answer)
     graph.add_node("clarifier", clarifier_agent.clarify)
     graph.add_node("ask_questions", clarifier_agent.ask_questions)
     graph.add_node("research", curriculum_agent.research)
@@ -131,11 +146,12 @@ def build_graph(
     graph.add_conditional_edges(
         "router",
         _after_router,
-        ["clarifier", "conversation", "notes", "insights", "replan", "busy", "start_edit"],
+        ["clarifier", "conversation", "notes", "insights", "file_progress", "replan", "busy", "start_edit"],
     )
     graph.add_edge("start_edit", "curriculum")
     graph.add_edge("conversation", END)
-    graph.add_edge("notes", END)
+    graph.add_conditional_edges("notes", _after_notes, ["conversation", END])
+    graph.add_edge("file_progress", END)
     graph.add_edge("replan", END)
     graph.add_edge("busy", END)
     graph.add_edge("insights", END)

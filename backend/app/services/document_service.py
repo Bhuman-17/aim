@@ -297,6 +297,10 @@ class NotesSearcher:
         with self._open_ctx() as ctx:
             return bool(document_repository.list_documents(ctx.db))
 
+    def titles(self) -> list[str]:
+        with self._open_ctx() as ctx:
+            return [d.title for d, _ in document_repository.list_documents(ctx.db)]
+
 
 def _check_target(ctx: UserContext, goal_id: uuid.UUID | None) -> _Target:
     user = user_repository.get_user(ctx.db, ctx.user_id)

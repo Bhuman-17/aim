@@ -87,17 +87,26 @@ class FakePassage:
 class FakeNotes:
     """A stand-in for services/document_service.py NotesSearcher: fixed passages, calls recorded."""
 
-    def __init__(self, passages: list[FakePassage] | None = None, has: bool | None = None) -> None:
+    def __init__(
+        self, passages: list[FakePassage] | None = None, has: bool | None = None, found: bool = True
+    ) -> None:
         self.passages = passages if passages is not None else []
         self.has = has  # the user has notes (default: when there are passages)
+        self.found = found  # False: the files exist but the search finds nothing for this question
         self.calls: list[tuple[str, list[str] | None]] = []
 
     def search(self, question: str, document_ids: list[str] | None = None) -> list[FakePassage]:
         self.calls.append((question, document_ids))
+        if not self.found:
+            return []
         return [p for p in self.passages if not document_ids or p.document_id in document_ids]
 
     def has_notes(self) -> bool:
         return bool(self.passages) if self.has is None else self.has
+
+    def titles(self) -> list[str]:
+        titles = list(dict.fromkeys(p.document_title for p in self.passages))
+        return titles or (["My notes"] if self.has else [])
 
 
 @dataclass(frozen=True)

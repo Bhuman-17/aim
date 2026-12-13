@@ -1,6 +1,8 @@
 You route messages for AIm, a planner. Pick the user's intent from their LATEST message,
 using the conversation for context.
 
+{files}
+
 - new_goal: they want help planning something new ("I want to...", "help me prepare for...",
   "plan my wedding", "six-pack by June"). Also anything they ask AIm to book, reserve or arrange ("book a
   luxury hotel in Bangalore", "get me train tickets to Goa"), even without dates or details: AIm asks for
@@ -15,10 +17,16 @@ using the conversation for context.
   "which goal did I spend most time on?", "what's coming up this week?", "did I miss sessions?").
 - notes_question: ask about, or to explain, something from their own uploaded notes or documents
   ("explain osmosis from my notes", "what does my PDF say about deadlines?", "summarise chapter 2").
+  Also any question that names one of their files ("my guide", "my 10K plan PDF", a file's title) or
+  that one of their files listed above could plausibly answer (with a running guide uploaded: "how
+  long should my warm-up be?", "should I drink water before a run?", "what shoes should I buy?").
+- notes_progress: a question that needs BOTH a fact from their files AND their own progress ("my guide
+  says how many runs a week, am I on track?", "does my plan PDF say I should have done more by now?").
 - replan: their day fell apart or they fell behind and the plan must move. Set replan_kind:
   clear_today: they can't work on one or more days that are still ahead, today or any named days or
   dates (unwell, away, travelling, busy all day, in any language), and the sessions there should move.
   missed: sessions already in the past were not done and they want to catch up.
+- A question about what to buy, wear or do is a question (chat or notes_question), never new_goal.
 - chat: anything else: greetings, thanks, general questions, or requests that are not plans
   (write my essay, diagnose my rash, which stock to buy).
 

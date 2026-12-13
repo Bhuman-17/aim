@@ -45,7 +45,9 @@ def answer(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     return {"messages": [AIMessage(answer_question(_last_user_text(state), config))]}
 
 
-def answer_question(question: str, config: RunnableConfig) -> str:
+def answer_question(question: str, config: RunnableConfig, extra_facts: tuple[str, ...] = ()) -> str:
+    """`extra_facts`: lines written by code from elsewhere (agents/file_progress_agent.py: the cited fact
+    from the user's file); the answer may use their numbers too."""
     deps = deps_from(config)
     check = check_insights_question(question)
     if not check.ok:
@@ -65,10 +67,12 @@ def answer_question(question: str, config: RunnableConfig) -> str:
         logger.warning("Insights query failed (%s)", type(error).__name__)
         return NOT_AVAILABLE
 
-    listing = "\n".join(f"- {line}" for line in facts.lines) or "- nothing recorded"
+    lines = [*extra_facts, *facts.lines]
+    listing = "\n".join(f"- {line}" for line in lines) or "- nothing recorded"
     system = load_prompt("insights_answer").format(period=facts.period_label, facts=listing) + voice(deps)
     worded = deps.llm.structured(Tier.FAST, InsightAnswer, system, [HumanMessage(question)]).text.strip()
-    return worded if numbers_are_from_facts(worded, facts, question) else plain_facts(facts)
+    known = " ".join([question, *extra_facts])
+    return worded if numbers_are_from_facts(worded, facts, known) else plain_facts(facts)
 
 
 def numbers_are_from_facts(text: str, facts: InsightFacts, question: str = "") -> bool:

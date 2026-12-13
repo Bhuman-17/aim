@@ -2,7 +2,8 @@
 router_agent.py — Decides what the user's message is: a new goal, a plan change, chat...
 
 Called by: agents/graph.py (node "router", right after the Safety Gate allows a message)
-Calls:     agents/llm.py (FAST model, structured RouterDecision)
+Calls:     agents/llm.py (FAST model, structured RouterDecision), AgentDeps.notes (the titles of the
+           user's Library files, so a question their files can answer is routed to them)
 Tested in: tests/unit/agents/test_graph.py
 
 The Orchestrator: besides the intent it picks the goal's PLAYBOOKS (agents/playbooks/*.json), which
@@ -13,15 +14,19 @@ so one conversation can plan several goals one after another.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 
-from app.agents.common import conversation, deps_from, load_prompt
+from app.agents.common import AgentDeps, conversation, deps_from, load_prompt
 from app.agents.llm import Tier
 from app.agents.playbook_library import PlaybookName, router_menu
 from app.agents.schemas import Intent, RouterDecision
 from app.agents.state import PilotState
+
+logger = logging.getLogger(__name__)
+MAX_TITLES = 10
 
 FRESH_GOAL: dict[str, Any] = {
     "phase": "clarify",
@@ -44,9 +49,10 @@ FRESH_GOAL: dict[str, Any] = {
 
 def route(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
     deps = deps_from(config)
-    system = load_prompt("router").format(playbooks=router_menu())
+    titles = library_titles(deps)
+    system = load_prompt("router").format(playbooks=router_menu(), files=files_fact(titles))
     decision = deps.llm.structured(Tier.FAST, RouterDecision, system, conversation(state))
-    update: dict[str, Any] = {"intent": decision.intent.value}
+    update: dict[str, Any] = {"intent": decision.intent.value, "library_files": titles}
     if decision.intent == Intent.REPLAN:
         update["replan_kind"] = decision.replan_kind or "clear_today"
     playbooks = list(dict.fromkeys(p.value for p in decision.playbooks))
@@ -58,3 +64,24 @@ def route(state: PilotState, config: RunnableConfig) -> dict[str, Any]:
         # A care area from this message's verdict stays; one from an older goal does not.
         update["care_area"] = state.get("care_area") if state.get("verdict") == "allow_with_care" else None
     return update
+
+
+def library_titles(deps: AgentDeps) -> list[str]:
+    """The titles of the user's Library files (one short query); [] when there are none or it fails."""
+    if deps.notes is None:
+        return []
+    try:
+        titles = deps.notes.titles()
+    except Exception as error:  # noqa: BLE001 - routing still works, just without the files
+        logger.warning("Library titles failed (%s)", type(error).__name__)
+        return []
+    return [" ".join(t.split())[:80] for t in titles if t.strip()][:MAX_TITLES]
+
+
+def files_fact(titles: list[str]) -> str:
+    """The line the router reads: titles only, never the files' text."""
+    if not titles:
+        return "The user has no uploaded files."
+    return f"The user has {len(titles)} uploaded file(s) in their Library: " + "; ".join(
+        f'"{t}"' for t in titles
+    )

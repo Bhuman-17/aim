@@ -79,6 +79,7 @@ class Intent(StrEnum):
     CHECK_IN = "check_in"
     PROGRESS_QUESTION = "progress_question"
     NOTES_QUESTION = "notes_question"
+    NOTES_PROGRESS = "notes_progress"  # a fact from their files + their own progress, in one answer
     REPLAN = "replan"
     CHAT = "chat"
 
@@ -264,6 +265,12 @@ class InsightChoice(BaseModel):
 
     query: InsightQuery = Field(description="the query that answers the question, or none")
     period: InsightPeriod = Field(description="the period the user means; this_week if they don't say")
+
+
+class GeneralTips(BaseModel):
+    """General advice when the user's files don't cover a question (shown under its own label)."""
+
+    text: str = Field(description="3-5 short general tips as '- ' lines, no citations, no page numbers")
 
 
 class InsightAnswer(BaseModel):

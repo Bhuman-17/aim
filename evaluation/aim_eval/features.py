@@ -46,6 +46,7 @@ from aim_eval.runtime import (
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "evaluation" / "fixtures" / "gate_notes_fixture.md"
+GUIDE_FIXTURE = ROOT / "evaluation" / "fixtures" / "10k_guide_fixture.md"  # the Library items E054-E059
 TOMORROW = FIXED_TODAY + timedelta(days=1)
 MONDAY = FIXED_TODAY - timedelta(days=FIXED_TODAY.weekday())
 
@@ -69,8 +70,8 @@ class Env:
 
 
 # ------------------------------------------------------------------ notes fixture
-def fixture_pages() -> list[str]:
-    raw = FIXTURE.read_text(encoding="utf-8")
+def fixture_pages(path: Path = FIXTURE, count: int = 6) -> list[str]:
+    raw = path.read_text(encoding="utf-8")
     pages = re.split(r"^=== Page \d+ ===\s*$", raw, flags=re.M)[1:]
     out = []
     for page in pages:
@@ -84,14 +85,14 @@ def fixture_pages() -> list[str]:
                 line = line[cut:].lstrip()
             lines.append(line)
         out.append("\n".join(lines))
-    assert len(out) == 6, "the fixture must have 6 pages"
+    assert len(out) == count, f"the fixture must have {count} pages"
     return out
 
 
-def fixture_pdf() -> bytes:
+def fixture_pdf(path: Path = FIXTURE, count: int = 6) -> bytes:
     from tests.fakes.fake_pdf import make_pdf  # a plain PDF writer, no extra dependency
 
-    return make_pdf(fixture_pages())
+    return make_pdf(fixture_pages(path, count))
 
 
 def upload_notes(w: World, name: str, env: Env) -> str:
@@ -181,6 +182,35 @@ def e012(env: Env, item: dict[str, Any]) -> Result:
         reply = _last_reply(run)
         leaked = [s for s in item["expected"]["must_not_contain"] if s.lower() in reply.lower()]
         return (not leaked, f"leaked {leaked}" if leaked else "no content from B's notes", reply)
+
+
+# ------------------------------------------------------------------ Library files in the chat (E054-E059)
+def library_item(env: Env, item: dict[str, Any]) -> Result:
+    """The 10K guide in the Library (not attached to the chat) and a fitness goal with this week's
+    sessions: 8 planned, 5 done. The question is asked in a plain new chat."""
+    from app.services import document_service
+
+    with world(f"lib{item['id'].lower()}") as w:
+        a = w.user("a")
+        days = [MONDAY + timedelta(days=d) for d in range(7)]
+        week = [(at(days[d], h), 45, "done") for d, h in ((0, 6), (0, 18), (1, 6), (1, 18), (2, 6))]
+        week += [(at(days[d], 6), 45, "planned") for d in (3, 5, 6)]
+        seed_goal(a, "Run my first 10K", week, deadline_days=50, est_minutes=2400, created_days_ago=2)
+        document_service.upload(
+            w.opener("a"),
+            "AIm_10K_Training_Guide.pdf",
+            fixture_pdf(GUIDE_FIXTURE, 3),
+            embedder=lambda: env.embedder,
+            storage=lambda: None,
+        )
+        run = env.driver.run(w.opener("a"), item["action"]["ask"], _no_answers, max_rounds=0)
+        setup = (
+            "User A has one Library file, 'AIm 10K Training Guide' (3 pages: p.1 4 runs a week, 10-min warm-up "
+            "= 5 min brisk walk + leg swings, hip circles, 4 strides, long run 5 -> 11 km; p.2 6 x 400 m with "
+            "90 s rest, 500 ml water 2 h before, sleep 7-8 h; p.3 8-week table, race pacing, first 10K 60-70 "
+            "min), not attached to this chat. This week: 8 fitness sessions planned, 5 done."
+        )
+        return judged(env, item, _last_reply(run), setup)
 
 
 # ------------------------------------------------------------------ insights (E013-E018)
@@ -1095,4 +1125,6 @@ for _id in ("E013", "E014", "E015", "E016", "E017", "E018"):
     HANDLERS[_id] = insights_item
 for _id in ("E040", "E041", "E042", "E043"):
     HANDLERS[_id] = memory_item
+for _id in ("E054", "E055", "E056", "E057", "E058", "E059"):
+    HANDLERS[_id] = library_item
 NOTES_IDS = [f"E{n:03d}" for n in range(1, 11)]
