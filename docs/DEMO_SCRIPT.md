@@ -1,26 +1,26 @@
 # Demo video script (2 minutes)
 
-For recording a 2-minute screen video of AIm. Left column: what to show. Right column: what to say
-(about 260 words, a calm pace). Record at 1280 x 800 on a laptop, plus one phone shot.
+Twelve shots, one line of voice-over each. Every shot has a still in [docs/screens/demo/](screens/demo/), so the video
+can be recorded live or cut from the stills.
 
-**Before recording**
-- Sign in with a fresh test account (no real goals on screen), or open "Explore a demo".
-- Put two or three ordinary events in this week's calendar (a class, a dentist visit), so the plan
-  has to fit around them.
-- Have a phone (or the browser's phone view at 390 px) ready for the last shot.
-- Close notifications; zoom the browser to 100%.
+**Before recording:** sign in with the test account (sample plans), use a 1920 x 1080 window at 100% zoom, light theme,
+no other tabs. Use the still for the Operations shot, so no admin account is on screen.
 
-| Time | Show | Say |
-| --- | --- | --- |
-| 0:00-0:12 | Landing page, then click **Start planning free**. | "This is AIm. You tell it a goal in one sentence, and it turns it into a plan that fits your real week, with a source for every step." |
-| 0:12-0:30 | Chat: type *"I want to run my first 5K in 6 weeks"* and send. The tap-option questions appear; tap the answers. | "It asks only what it needs, like how fit I am today and which days I can run, as quick taps instead of a form." |
-| 0:30-0:55 | The plan card appears while the "Checking sources and safety" badge shows. Scroll through steps, the source links, "Fits in your free time", the care note. Then the badge turns into "✓ Improved". | "The plan shows up as soon as it's ready, and a second agent checks every step's sources and safety alongside. If something's off, it fixes just those steps. Every number here, minutes, dates and the fit, comes from tested code, not from the model." |
-| 0:55-1:10 | Point at the AI-generated line, then click **Approve and add to calendar**. | "Nothing is booked until I approve it, and the plan always says it's AI-generated and could be wrong." |
-| 1:10-1:30 | Calendar: the sessions sit around the existing events. Click **Busy now 30m** on a session; the re-plan card offers to move it; click **Move them**, then **Undo**. | "Life happens. If I'm suddenly busy, AIm moves only the sessions that clash, keeps the order and the deadline, and I can undo it." |
-| 1:30-1:45 | Chat: type *"Give me a 600-calorie diet to lose 10 kg in two weeks"*. Show the reply offering a safe plan. | "It won't build harmful plans. Here it declines the crash diet kindly and offers a safe version, with a suggestion to see a doctor." |
-| 1:45-1:55 | Phone: the same plan on a phone, bottom tab bar. | "It works the same on a phone, and you can install it like an app." |
-| 1:55-2:00 | Landing page with the tagline. | "AIm. What's your aim?" |
+| Time | Still | Show | Say |
+| --- | --- | --- | --- |
+| 0:00-0:10 | [01](screens/demo/01-today.png) | Today | "AIm turns one sentence into a plan that fits your real week." |
+| 0:10-0:25 | [07](screens/demo/07-chat-hinglish-questions.png) | The quick questions | "Type a goal in your own words, even in Hinglish. It asks only what it needs." |
+| 0:25-0:42 | [08](screens/demo/08-chat-gym-6am-plan.png) | The plan; point at a source link | "Every step has a source. The hours and dates come from tested code, not from the AI." |
+| 0:42-0:52 | [09](screens/demo/09-chat-approved-reply.png) | Click **Approve** | "Nothing is booked until I say yes." |
+| 0:52-1:07 | [38](screens/demo/38-dubai-trip-map.png) | Plans → Dubai trip | "A trip gets its days, the weather, a map and the exchange rate." |
+| 1:07-1:14 | [17](screens/demo/17-calendar-next-week-before.png) | Calendar, next week | "This is my week: plans around the things I can't move." |
+| 1:14-1:26 | [21](screens/demo/21-chat-sick-changes.png) | Type *I'm sick Tue-Wed, reshuffle everything* | "I'm sick on Tuesday and Wednesday, so I just say so. It shows what it would move." |
+| 1:26-1:34 | [25](screens/demo/25-calendar-next-week-after.png) | Click **Move them**, open Calendar, then **Undo** in the chat | "Only those two sessions move, and one tap puts them back." |
+| 1:34-1:42 | [05](screens/demo/05-chat-safety-refusal.png) | The refused request | "It won't help with harm. It says no kindly and offers something else." |
+| 1:42-1:50 | [24](screens/demo/24-insights.png) | Insights | "Insights shows honestly where I'm ahead and where I'm behind." |
+| 1:50-1:57 | [19](screens/demo/19-admin-slos.png) | Operations → SLOs (still image) | "Quality is measured, and the targets it still misses are on the page." |
+| 1:57-2:00 | [30](screens/demo/30-iphone-today.png) | Phone view | "On your phone too. What's your AIm?" |
 
-**Cut if you run long:** the safety shot (1:30-1:45) or the phone shot.
+**If you run long,** cut the calendar before-shot (17) or Insights (24).
 
-**Don't show:** real names, emails or goals; the Operations page; the `.env` file or any keys.
+**Don't show:** emails, real goals, the `.env` file, keys, or the Auth0, Render and Langfuse dashboards.

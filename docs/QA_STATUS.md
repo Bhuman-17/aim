@@ -496,7 +496,18 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
 - When only `e2e/phone-states.spec.ts` is run, one Chromium test sometimes hangs on its first page
   load (no request leaves the browser). It passes alone and in the full suite (`npm run e2e`, qa.sh).
 
+### Seen on production while taking the screenshots (open)
+
+- P2: a hotel plan said "Doesn't fit: 1 h won't get booked" while 51 h were free (a step's latest-by date is the cause
+  to check); the same card says "up to 24 h booked" because a trip's whole-day entries count as work.
+- P3: "Plan my weekend" late on Saturday still plans that Saturday, shows "Needs 0 h", "This is at risk" and "a missed
+  week", and its assumption chips say "Plan length (weeks): 1" and "Sessions a week: 7".
+- P3: the Today card lists areas in lower case ("travel, fitness"); a trip's progress chart forecasts a finish after the
+  trip, because whole trip days have no sessions.
+
 ### Next action
 
-`main` = 753876f is live. **Owner:** make one plan in the live app; check the Tavily key; say yes or no to showcase
-data on production. **Then:** P1-6 (dated fitness goals as routines), a held-out eval set, plan quality (69.2 → 80).
+`main` = de3403a is live on Render and Vercel, smoke 21/21. The showcase account was re-seeded (trip 22 to 24 Dec) and
+the screenshots, README and `docs/DEMO_SCRIPT.md` are on `docs/launch`, waiting for review. **Owner:** review and merge
+`docs/launch`; ask the Library questions on production; Tavily credits return on 1 Jan (Exa covers until then).
+**Then:** the open items above, and plan quality (69.2 → 80).
