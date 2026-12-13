@@ -508,8 +508,27 @@ New env vars for Render (names only; defaults in `.env.example`): `REVIEWER_ROLE
   devices (that file re-run alone, not the whole suite). gitleaks found no leaks.
 - Checked with the real model on DEV: a hotel plan (four 15-minute errands, all booked) and a weekend plan.
 
+### Fix run rag-chat (13 Dec 2026, branch `fix/rag-chat`, PR open, not merged)
+
+Library files were not reachable from the chat (handoff §16 item 0). Now:
+- The router is told the titles of the user's Library files (titles only, through `AgentDeps.notes`).
+- A chat question from a user who has files is tried on the files first, then goes on to the normal chat
+  when nothing relevant is found.
+- Answers from Library files cite "[file title, p. N]" (pages from the database).
+- "My guide says X, am I on track?" (new intent `notes_progress`) gives the cited fact plus the allow-listed
+  progress numbers in one reply. The numbers are checked against the passages and the facts.
+- A question about the files that they don't answer gets "Your files don't cover that." and then
+  "General tips (not from your files):", never with a page.
+- The Library page has an "Ask your files" box and "Ask about this file" on every file. Both use the chat
+  endpoint, so the Safety Gate still runs.
+- Side-nav links lost an `aria-label` that axe flagged at laptop width.
+- Eval: E054-E059 with `evaluation/fixtures/10k_guide_fixture.md`.
+- QA: 1008 unit, 103 database, 202 frontend, 130 e2e passed; gitleaks clean. Live router check (6 real
+  FAST calls, no database): all six production questions go where they should.
+
+### Waiting for you
+- After merging: ask the six questions on production with the 10K guide, and run E054-E059 in the next eval run.
+
 ### Next action
 
-`fix/live13` and `docs/launch` are merged into `main`. **Owner:** ask the Library questions on production; Tavily
-credits return on 1 Jan (Exa covers until then). **Then:** retake screenshots 02 and 06 (they show the old cards), and
-plan quality (69.2 → 80).
+Review and merge `fix/rag-chat`. Then retake screenshots 02 and 06, and plan quality (69.2 → 80).
