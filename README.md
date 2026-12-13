@@ -1,6 +1,6 @@
 ![AIm: your AI planning buddy](docs/media/aim_banner.png)
 
-[![Watch the AIm technical demo (1 min)](docs/media/aim_demo_thumb.png)](docs/media/AIm_README_demo.mp4)
+https://github.com/user-attachments/assets/c3763950-73ad-4c36-bfbd-1fc52a536249
 
 *▶ 1-minute technical demo: architecture, agents, re-planning, RAG with page citations, safety and SLOs.*
 
@@ -43,7 +43,7 @@ when life changes. A team of AI agents does the thinking; tested Python and SQL 
 |---|---|
 | Web app (Vercel) | https://aim-six-psi.vercel.app |
 | API health (Render) | https://aim-api-qu7c.onrender.com/api/v1/health |
-| Demo video (1 min) | [docs/media/AIm_README_demo.mp4](docs/media/AIm_README_demo.mp4) |
+| Demo video (1 min) | [watch the video](https://github.com/user-attachments/assets/c3763950-73ad-4c36-bfbd-1fc52a536249) |
 | Architecture write-up | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · case study: [docs/CASE_STUDY.md](docs/CASE_STUDY.md) |
 
 Sign-in is through **Auth0** (RS256 tokens, checked on every API call:
